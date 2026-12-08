@@ -72,6 +72,13 @@ class ReceiptController extends Controller
             'allocations.*.amount' => 'required|numeric|min:0.01',
         ]);
 
+        $bankAccount = BankAccount::find($validated['bank_account_id']);
+        if (!$bankAccount || !$bankAccount->is_active || !$bankAccount->account_id) {
+            return back()->withErrors([
+                'bank_account_id' => 'Select an active bank account linked to the chart of accounts.',
+            ])->withInput();
+        }
+
         DB::transaction(function () use ($validated, $request) {
             $receipt = Receipt::create([
                 // 'tenant_id' => 1,

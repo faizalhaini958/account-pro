@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ChartOfAccount;
+use App\Models\Expense;
 use App\Models\JournalLine;
 use App\Services\TenantContext;
 use Illuminate\Support\Facades\DB;
@@ -42,9 +43,24 @@ class ReportService
         
         $expenses = [];
         $totalExpenses = 0;
+
+        // The Expenses form marks records posted without creating journal entries.
+        // Include only records without a linked entry so later posting cannot double count them.
+        $directExpenses = Expense::query()
+            ->leftJoin('expense_categories', function ($join) {
+                $join->on('expense_categories.id', '=', 'expenses.expense_category_id')
+                    ->on('expense_categories.tenant_id', '=', 'expenses.tenant_id');
+            })
+            ->where('expenses.status', 'posted')
+            ->whereNull('expenses.journal_entry_id')
+            ->whereBetween('expenses.date', [$startDate->toDateString(), $endDate->toDateString()])
+            ->selectRaw('expense_categories.account_id as account_id, SUM(expenses.amount) as total')
+            ->groupBy('expense_categories.account_id')
+            ->pluck('total', 'account_id');
         
         foreach ($expenseAccounts as $account) {
-            $balance = $this->getAccountBalance($account, $startDate, $endDate);
+            $balance = $this->getAccountBalance($account, $startDate, $endDate)
+                + (float) ($directExpenses[$account->id] ?? 0);
             if ($balance != 0) {
                 $expenses[] = [
                     'account_code' => $account->code,
@@ -53,6 +69,19 @@ class ReportService
                 ];
                 $totalExpenses += abs($balance);
             }
+        }
+
+        $expenseAccountIds = $expenseAccounts->pluck('id')->map(fn ($id) => (string) $id)->all();
+        $unmappedExpenses = $directExpenses
+            ->reject(fn ($amount, $accountId) => in_array((string) $accountId, $expenseAccountIds, true))
+            ->sum();
+        if ($unmappedExpenses > 0) {
+            $expenses[] = [
+                'account_code' => 'UNMAPPED',
+                'account_name' => 'Expenses without an account mapping',
+                'amount' => $unmappedExpenses,
+            ];
+            $totalExpenses += $unmappedExpenses;
         }
         
         $netProfit = $totalIncome - $totalExpenses;

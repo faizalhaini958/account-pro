@@ -8,7 +8,6 @@ use App\Traits\TenantScoped;
 use App\Traits\TracksUser;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Facades\Storage;
 
 class CashTransaction extends Model
 {
@@ -30,10 +29,9 @@ class CashTransaction extends Model
      */
     public function getReceiptUrlAttribute(): ?string
     {
-        if ($this->receipt_path) {
-            return Storage::url($this->receipt_path);
-        }
-        return null;
+        return $this->receipt_path
+            ? route('sales.cash-transactions.receipt', $this, false)
+            : null;
     }
 
     /**

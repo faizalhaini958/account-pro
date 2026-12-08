@@ -22,7 +22,7 @@ class ReceiptPostingRule implements PostingRuleInterface
         $lines = [];
 
         // Dr: Bank/Cash Account
-        $bankAccountId = $transaction->bankAccount->chart_of_account_id;
+        $bankAccountId = $transaction->bankAccount?->account_id;
         if (!$bankAccountId) {
             throw new \Exception('Bank account not linked to chart of accounts');
         }

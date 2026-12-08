@@ -13,6 +13,7 @@ import {
 import { MoreHorizontal, Eye, Trash2, TrendingUp, TrendingDown, FileText, CheckCircle, XCircle } from "lucide-react"
 import { formatCurrency } from "@/lib/format"
 import { format } from "date-fns"
+import { useTranslation } from "react-i18next"
 
 interface CashTransaction {
     id: number
@@ -35,15 +36,20 @@ interface CashTransaction {
     bank_account?: { id: number; bank_name: string; account_number: string }
 }
 
-const getStatusBadge = (status: string) => {
+const getStatusBadge = (status: string, t: (key: string, fallback: string) => string) => {
     switch (status) {
         case "posted":
-            return <Badge className="bg-green-100 text-green-800 hover:bg-green-100">Posted</Badge>
+            return <Badge className="bg-green-100 text-green-800 hover:bg-green-100">{t("cashTransactions.confirmed", "Confirmed")}</Badge>
         case "void":
-            return <Badge variant="destructive">Void</Badge>
+            return <Badge variant="destructive">{t("cashTransactions.cancelled", "Cancelled")}</Badge>
         default:
-            return <Badge variant="secondary">Draft</Badge>
+            return <Badge variant="secondary">{t("cashTransactions.awaitingConfirmation", "Awaiting confirmation")}</Badge>
     }
+}
+
+const StatusCell = ({ status }: { status: string }) => {
+    const { t } = useTranslation()
+    return getStatusBadge(status, t)
 }
 
 const getTypeBadge = (type: string) => {
@@ -138,7 +144,7 @@ export const columns: ColumnDef<CashTransaction>[] = [
     {
         accessorKey: "status",
         header: "Status",
-        cell: ({ row }) => getStatusBadge(row.getValue("status")),
+        cell: ({ row }) => <StatusCell status={row.getValue("status")} />,
     },
     {
         id: "receipt",
@@ -163,26 +169,25 @@ export const columns: ColumnDef<CashTransaction>[] = [
     },
     {
         id: "actions",
-        cell: ({ row }) => {
-            const tx = row.original
+        cell: ({ row }) => <ActionsCell tx={row.original} />,
+    },
+]
 
-            const handleDelete = () => {
-                if (confirm("Are you sure you want to delete this transaction?")) {
-                    router.delete(route("sales.cash-transactions.destroy", tx.id))
-                }
-            }
+function ActionsCell({ tx }: { tx: CashTransaction }) {
+    const { t } = useTranslation()
+    const handleDelete = () => {
+        if (confirm("Are you sure you want to delete this transaction?")) {
+            router.delete(route("sales.cash-transactions.destroy", tx.id))
+        }
+    }
+    const handlePost = () => router.post(route("sales.cash-transactions.post", tx.id))
+    const handleVoid = () => {
+        if (confirm("Are you sure you want to void this transaction?")) {
+            router.post(route("sales.cash-transactions.void", tx.id))
+        }
+    }
 
-            const handlePost = () => {
-                router.post(route("sales.cash-transactions.post", tx.id))
-            }
-
-            const handleVoid = () => {
-                if (confirm("Are you sure you want to void this transaction?")) {
-                    router.post(route("sales.cash-transactions.void", tx.id))
-                }
-            }
-
-            return (
+    return (
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button variant="ghost" className="h-8 w-8 p-0">
@@ -203,7 +208,7 @@ export const columns: ColumnDef<CashTransaction>[] = [
                             <>
                                 <DropdownMenuItem onClick={handlePost}>
                                     <CheckCircle className="mr-2 h-4 w-4" />
-                                    Post Transaction
+                                    {t(tx.type === "cash_sale" ? "cashTransactions.confirmSale" : "cashTransactions.confirmExpense", tx.type === "cash_sale" ? "Confirm sale" : "Confirm expense")}
                                 </DropdownMenuItem>
                                 <DropdownMenuItem onClick={handleDelete} className="text-destructive">
                                     <Trash2 className="mr-2 h-4 w-4" />
@@ -219,7 +224,5 @@ export const columns: ColumnDef<CashTransaction>[] = [
                         )}
                     </DropdownMenuContent>
                 </DropdownMenu>
-            )
-        },
-    },
-]
+    )
+}

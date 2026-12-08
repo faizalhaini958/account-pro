@@ -113,6 +113,7 @@ Route::middleware('auth')->group(function () {
         Route::resource('receipts', \App\Http\Controllers\Sales\ReceiptController::class);
 
         // Cash Transactions
+        Route::get('cash-transactions/{cashTransaction}/receipt', [\App\Http\Controllers\Sales\CashTransactionController::class, 'receipt'])->name('cash-transactions.receipt');
         Route::post('cash-transactions/{cashTransaction}/post', [\App\Http\Controllers\Sales\CashTransactionController::class, 'post'])->name('cash-transactions.post');
         Route::post('cash-transactions/{cashTransaction}/void', [\App\Http\Controllers\Sales\CashTransactionController::class, 'void'])->name('cash-transactions.void');
         Route::post('cash-transactions/{cashTransaction}/upload-receipt', [\App\Http\Controllers\Sales\CashTransactionController::class, 'uploadReceipt'])->name('cash-transactions.upload-receipt');

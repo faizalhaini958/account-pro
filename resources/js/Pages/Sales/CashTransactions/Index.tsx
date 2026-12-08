@@ -489,7 +489,7 @@ export default function Index({
                                     </Button>
                                     <Button type="submit" disabled={processing}>
                                         {processing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                        {t("common.save", "Save Transaction")}
+                                        {t("cashTransactions.saveDraft", "Save for review")}
                                     </Button>
                                 </DialogFooter>
                             </form>
@@ -497,6 +497,9 @@ export default function Index({
                     </Dialog>
                 </div>
 
+                <p className="text-sm text-muted-foreground">
+                    {t("cashTransactions.summaryHint", "These totals include confirmed transactions only. Saved transactions awaiting confirmation are not counted.")}
+                </p>
                 {/* Summary Cards */}
                 <div className="grid gap-4 md:grid-cols-4">
                     <Card>

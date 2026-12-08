@@ -64,14 +64,14 @@ interface ShowProps {
     transaction: CashTransaction
 }
 
-const getStatusBadge = (status: string) => {
+const getStatusBadge = (status: string, t: (key: string, fallback: string) => string) => {
     switch (status) {
         case "posted":
-            return <Badge className="bg-green-100 text-green-800 hover:bg-green-100">Posted</Badge>
+            return <Badge className="bg-green-100 text-green-800 hover:bg-green-100">{t("cashTransactions.confirmed", "Confirmed")}</Badge>
         case "void":
-            return <Badge variant="destructive">Void</Badge>
+            return <Badge variant="destructive">{t("cashTransactions.cancelled", "Cancelled")}</Badge>
         default:
-            return <Badge variant="secondary">Draft</Badge>
+            return <Badge variant="secondary">{t("cashTransactions.awaitingConfirmation", "Awaiting confirmation")}</Badge>
     }
 }
 
@@ -139,7 +139,7 @@ export default function Show({ transaction }: ShowProps) {
                         <div>
                             <div className="flex items-center gap-3">
                                 <h2 className="text-3xl font-bold tracking-tight">{transaction.number}</h2>
-                                {getStatusBadge(transaction.status)}
+                                {getStatusBadge(transaction.status, t)}
                                 {isSale ? (
                                     <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100">
                                         <TrendingUp className="mr-1 h-3 w-3" />
@@ -160,7 +160,7 @@ export default function Show({ transaction }: ShowProps) {
                             <>
                                 <Button onClick={handlePost}>
                                     <CheckCircle className="mr-2 h-4 w-4" />
-                                    {t("common.post", "Post")}
+                                    {t(isSale ? "cashTransactions.confirmSale" : "cashTransactions.confirmExpense", isSale ? "Confirm sale" : "Confirm expense")}
                                 </Button>
                                 <Button variant="destructive" onClick={handleDelete}>
                                     <Trash2 className="mr-2 h-4 w-4" />
@@ -176,6 +176,12 @@ export default function Show({ transaction }: ShowProps) {
                         )}
                     </div>
                 </div>
+
+                {transaction.status === "draft" && (
+                    <p className="text-sm text-muted-foreground">
+                        {t("cashTransactions.confirmHint", "This transaction is saved for review. Confirm it to include it in the totals and accounting records.")}
+                    </p>
+                )}
 
                 <div className="grid gap-6 md:grid-cols-3">
                     {/* Transaction Details */}

@@ -146,7 +146,7 @@ class CashTransactionController extends Controller
 
         $typeLabel = $validated['type'] === 'cash_sale' ? 'Cash sale' : 'Cash expense';
         return redirect()->route('sales.cash-transactions.index')
-            ->with('success', "{$typeLabel} recorded successfully.");
+            ->with('success', "{$typeLabel} saved for review. Confirm it to include it in the totals.");
     }
 
     /**
@@ -161,6 +161,24 @@ class CashTransactionController extends Controller
         return Inertia::render('Sales/CashTransactions/Show', [
             'transaction' => $cashTransaction,
         ]);
+    }
+
+    /**
+     * Display a receipt through the authenticated, tenant-scoped application route.
+     */
+    public function receipt(CashTransaction $cashTransaction)
+    {
+        $this->authorize('sales.view');
+
+        abort_unless(
+            $cashTransaction->receipt_path && Storage::disk('public')->exists($cashTransaction->receipt_path),
+            404
+        );
+
+        return Storage::disk('public')->response(
+            $cashTransaction->receipt_path,
+            $cashTransaction->receipt_filename ?: basename($cashTransaction->receipt_path)
+        );
     }
 
     /**
@@ -321,7 +339,7 @@ class CashTransactionController extends Controller
             return back()->with('error', $exception->getMessage());
         }
 
-        return back()->with('success', 'Transaction posted successfully.');
+        return back()->with('success', 'Transaction confirmed and included in the totals.');
     }
 
     /**
