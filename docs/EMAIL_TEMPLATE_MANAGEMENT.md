@@ -62,7 +62,7 @@ Templates support dynamic content using double curly braces: `{{variable_name}}`
 ### Common Variables
 
 **All Templates:**
-- `{{app_name}}` - Application name (BukuKira)
+- `{{app_name}}` - Application name (Buku Kira)
 - `{{app_url}}` - Base URL
 
 **User-related:**
@@ -236,7 +236,7 @@ php artisan db:seed --class=EmailTemplateSeeder
 1. **Email Triggered** - User action triggers notification
 2. **Load Template** - System queries database for template by key
 3. **Render Content** - Variables replaced with actual data
-4. **Wrap Layout** - Content wrapped with BukuKira email layout
+4. **Wrap Layout** - Content wrapped with Buku Kira email layout
 5. **Send Email** - Email sent via configured SMTP
 
 ### Fallback System

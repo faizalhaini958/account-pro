@@ -12,7 +12,7 @@
     <p style="margin-bottom: 0; margin-top: 8px;">You can still view your data, but you won't be able to create or edit records until you reactivate your subscription.</p>
 </div>
 
-<p><strong>To continue using BukuKira:</strong></p>
+<p><strong>To continue using Buku Kira:</strong></p>
 <ol style="padding-left: 20px; margin: 16px 0;">
     <li style="margin-bottom: 8px;">Choose a subscription plan</li>
     <li style="margin-bottom: 8px;">Complete the payment</li>

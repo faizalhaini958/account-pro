@@ -2,7 +2,7 @@
 
 ## ✅ Completed
 
-I've successfully replicated the router.so landing page template for your BukuKira accounting application. Here's what was implemented:
+I've successfully replicated the router.so landing page template for your Buku Kira accounting application. Here's what was implemented:
 
 ### New Files Created
 
@@ -56,7 +56,7 @@ I've successfully replicated the router.so landing page template for your BukuKi
 - Buttons stack on mobile
 - Header remains functional on all devices
 
-### Content Adapted for BukuKira
+### Content Adapted for Buku Kira
 
 **Features Section:**
 1. Invoice Management

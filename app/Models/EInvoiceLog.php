@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class EInvoiceLog extends Model
 {
+    protected $table = 'einvoice_logs';
+
     protected $guarded = ['id'];
 
     public function document(): BelongsTo

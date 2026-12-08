@@ -57,7 +57,8 @@ class ReportController extends Controller
 
     public function stock(Request $request)
     {
-        $products = Product::where('track_inventory', true)
+        $products = Product::where('type', 'product')
+            ->where('track_inventory', true)
             ->where('is_active', true)
             ->orderBy('name')
             ->get()

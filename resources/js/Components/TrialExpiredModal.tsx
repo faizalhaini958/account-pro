@@ -44,7 +44,7 @@ export default function TrialExpiredModal() {
                 <DialogHeader>
                     <DialogTitle>Your Trial Has Ended</DialogTitle>
                     <DialogDescription>
-                        Your 14-day trial period has expired. You can still subscribe now to keep your data and continue using AccountPro.
+                        Your 14-day trial period has expired. You can still subscribe now to keep your data and continue using Buku Kira.
                         <br />
                         <span className="text-xs text-muted-foreground mt-2 block">
                             Note: This reminder will appear for 3 days after expiration.

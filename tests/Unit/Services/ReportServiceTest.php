@@ -31,7 +31,10 @@ class ReportServiceTest extends TestCase
         
         $this->tenant = Tenant::factory()->create();
         TenantContext::setTenant($this->tenant);
-        
+
+        // TenantObserver seeds default COAs; remove them so this test manages its own
+        ChartOfAccount::where('tenant_id', $this->tenant->id)->forceDelete();
+
         // Setup basic COAs
         $this->coas = [
             'sales' => ChartOfAccount::factory()->create([
@@ -128,7 +131,7 @@ class ReportServiceTest extends TestCase
             'due_date' => now()->addDays(5),
             'total' => 100,
             'outstanding_amount' => 100,
-            'status' => 'sent'
+            'status' => 'posted'
         ]);
 
         // Overdue 35 days (31-60 bucket)
@@ -138,7 +141,7 @@ class ReportServiceTest extends TestCase
             'due_date' => now()->subDays(35),
             'total' => 200,
             'outstanding_amount' => 200,
-            'status' => 'sent'
+            'status' => 'posted'
         ]);
 
         $report = $this->service->arAging();

@@ -12,7 +12,7 @@ class ChartOfAccountPolicy extends BasePolicy
     /**
      * Determine whether the user can delete the account.
      */
-    public function delete(User $user, ChartOfAccount $account): bool
+    public function delete(User $user, $account): bool
     {
         if (!$user->hasPermission('accounting.delete')) {
             return false;
@@ -34,7 +34,7 @@ class ChartOfAccountPolicy extends BasePolicy
     /**
      * Determine whether the user can update the account.
      */
-    public function update(User $user, ChartOfAccount $account): bool
+    public function update(User $user, $account): bool
     {
         if (!$user->hasPermission('accounting.edit')) {
             return false;

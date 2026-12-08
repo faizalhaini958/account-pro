@@ -23,21 +23,18 @@ interface Plan {
     price_yearly: string;
 }
 
-interface Subscription {
-    billing_cycle: 'monthly' | 'yearly';
-    status: string;
-}
-
 interface Props {
     plan: Plan;
-    subscription: Subscription;
     gateways: Gateway[];
     billable_amount: number;
+    billing_cycle: 'monthly' | 'yearly';
 }
 
-export default function CheckoutIndex({ plan, subscription, gateways, billable_amount }: Props) {
+export default function CheckoutIndex({ plan, gateways, billable_amount, billing_cycle }: Props) {
     const { data, setData, post, processing, errors } = useForm({
         gateway: '',
+        plan_id: plan.id,
+        billing_cycle,
     });
 
     const submit = (e: React.FormEvent) => {
@@ -62,11 +59,11 @@ export default function CheckoutIndex({ plan, subscription, gateways, billable_a
                                 <div className="flex justify-between items-start pb-4 border-b">
                                     <div>
                                         <h3 className="font-semibold text-lg">{plan.name} Plan</h3>
-                                        <p className="text-muted-foreground capitalize">{subscription.billing_cycle} billing</p>
+                                        <p className="text-muted-foreground capitalize">{billing_cycle} billing</p>
                                     </div>
                                     <div className="text-right">
                                         <div className="font-bold text-xl">RM {billable_amount}</div>
-                                        <p className="text-xs text-muted-foreground">per {subscription.billing_cycle === 'monthly' ? 'month' : 'year'}</p>
+                                        <p className="text-xs text-muted-foreground">per {billing_cycle === 'monthly' ? 'month' : 'year'}</p>
                                     </div>
                                 </div>
 
@@ -134,6 +131,7 @@ export default function CheckoutIndex({ plan, subscription, gateways, billable_a
                                     {errors.gateway && (
                                         <p className="text-sm font-medium text-destructive mt-2">{errors.gateway}</p>
                                     )}
+                                    {errors.plan_id && <p className="text-sm font-medium text-destructive mt-2">{errors.plan_id}</p>}
                                 </form>
                             </CardContent>
                             <CardFooter>

@@ -131,7 +131,7 @@ class SalesInvoiceController extends Controller
                 'total' => $total,
                 'outstanding_amount' => $total,
                 'status' => 'draft',
-                'notes' => $validated['notes'],
+                'notes' => $validated['notes'] ?? null,
                 'include_qr_code' => $request->boolean('include_qr_code', true),
             ]);
 
@@ -247,7 +247,7 @@ class SalesInvoiceController extends Controller
                 'tax_amount' => $taxAmount,
                 'total' => $total,
                 'outstanding_amount' => $total, // Reset outstanding to total since it's draft upgrade
-                'notes' => $validated['notes'],
+                'notes' => $validated['notes'] ?? null,
             ]);
         });
 
@@ -291,7 +291,7 @@ class SalesInvoiceController extends Controller
             foreach ($invoice->items as $item) {
                 if ($item->product_id) {
                     $product = Product::find($item->product_id);
-                    if ($product && $product->track_inventory) {
+                    if ($product && $product->type === 'product' && $product->track_inventory) {
                         $this->inventoryService->stockOut(
                             $product,
                             $item->quantity,
@@ -334,7 +334,7 @@ class SalesInvoiceController extends Controller
             foreach ($invoice->items as $item) {
                 if ($item->product_id) {
                     $product = Product::find($item->product_id);
-                    if ($product && $product->track_inventory) {
+                    if ($product && $product->type === 'product' && $product->track_inventory) {
                         $this->inventoryService->stockIn(
                             $product,
                             $item->quantity,

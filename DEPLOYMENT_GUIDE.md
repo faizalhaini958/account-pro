@@ -66,7 +66,7 @@ php artisan view:cache
 Create a new file `.env.production` with these settings:
 
 ```env
-APP_NAME=BukuKira
+APP_NAME="Buku Kira"
 APP_ENV=production
 APP_KEY=base64:t/dG67Rv0JrThMDoV1Rpoirb4I7qF8t/o89piCm3WIs=
 APP_DEBUG=false

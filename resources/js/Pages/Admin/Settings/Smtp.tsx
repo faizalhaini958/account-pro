@@ -227,7 +227,7 @@ export default function SmtpSettingsPage({ settings }: SmtpPageProps) {
                                         id="mail_from_name"
                                         value={data.mail_from_name}
                                         onChange={(e) => setData('mail_from_name', e.target.value)}
-                                        placeholder="AccountPro"
+                                        placeholder="Buku Kira"
                                     />
                                     {errors.mail_from_name && (
                                         <p className="text-sm text-destructive">{errors.mail_from_name}</p>

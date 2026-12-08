@@ -19,7 +19,7 @@ class AuditLogPolicy extends BasePolicy
     /**
      * Determine whether the user can view the audit log.
      */
-    public function view(User $user, AuditLog $auditLog): bool
+    public function view(User $user, $auditLog): bool
     {
         return $user->can('audit-log.view');
     }
@@ -35,7 +35,7 @@ class AuditLogPolicy extends BasePolicy
     /**
      * Audit logs should never be updated
      */
-    public function update(User $user, AuditLog $auditLog): bool
+    public function update(User $user, $auditLog): bool
     {
         return false;
     }
@@ -43,7 +43,7 @@ class AuditLogPolicy extends BasePolicy
     /**
      * Only system admins can delete audit logs (for compliance cleanup)
      */
-    public function delete(User $user, AuditLog $auditLog): bool
+    public function delete(User $user, $auditLog): bool
     {
         return $user->can('audit-log.delete');
     }

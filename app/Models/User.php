@@ -134,6 +134,25 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Alias for hasPermission to work with Laravel's authorization
+     */
+    public function can($ability, $arguments = []): bool
+    {
+        // If it's super admin, allow everything
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
+        // For permission strings, use hasPermission
+        if (is_string($ability)) {
+            return $this->hasPermission($ability);
+        }
+
+        // Fall back to parent authorization
+        return parent::can($ability, $arguments);
+    }
+
+    /**
      * Check if user has any of the given permissions
      */
     public function hasAnyPermission(array $permissions): bool
@@ -188,7 +207,7 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function isSuperAdmin(): bool
     {
-        return $this->is_super_admin;
+        return (bool) ($this->is_super_admin ?? false);
     }
 
     /**

@@ -31,7 +31,7 @@ class VerifyEmail extends BaseVerifyEmail
     protected function fallbackMessage(string $templateKey, array $data): MailMessage
     {
         return (new MailMessage)
-            ->subject('Verify Your Email Address - BukuKira')
+            ->subject('Verify Your Email Address - Buku Kira')
             ->view('emails.auth.verify-email', [
                 'user' => (object)['name' => $data['user_name']],
                 'verificationUrl' => $data['verification_url'],

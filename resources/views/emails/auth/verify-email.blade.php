@@ -5,7 +5,7 @@
 
 <p>Hello {{ $user->name }},</p>
 
-<p>Thank you for registering with BukuKira! Please verify your email address by clicking the button below:</p>
+<p>Thank you for registering with Buku Kira! Please verify your email address by clicking the button below:</p>
 
 <a href="{{ $verificationUrl }}" class="button">Verify Email Address</a>
 

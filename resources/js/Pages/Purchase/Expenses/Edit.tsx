@@ -15,6 +15,7 @@ import { useForm as useReactHookForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
 import { useTranslation } from "react-i18next";
+import { useState } from "react"
 
 const expenseSchema = z.object({
     date: z.date(),
@@ -39,6 +40,7 @@ interface Props {
 
 export default function Edit({ expense, categories, suppliers, bankAccounts }: Props) {
     const { t } = useTranslation()
+    const [attachmentFile, setAttachmentFile] = useState<File | null>(null)
     const form = useReactHookForm<ExpenseFormValues>({
         resolver: zodResolver(expenseSchema) as any,
         defaultValues: {
@@ -56,12 +58,14 @@ export default function Edit({ expense, categories, suppliers, bankAccounts }: P
 
     const onSubmit = (values: ExpenseFormValues) => {
         import('@inertiajs/react').then(({ router }) => {
-            router.put(route('purchase.expenses.update', expense.id), {
+            router.post(route('purchase.expenses.update', expense.id), {
                 ...values,
+                _method: 'put',
+                attachment_file: attachmentFile,
                 expense_category_id: parseInt(values.expense_category_id),
                 supplier_id: values.supplier_id && values.supplier_id !== "0" ? parseInt(values.supplier_id) : null,
                 bank_account_id: values.bank_account_id ? parseInt(values.bank_account_id) : null,
-            } as any)
+            } as any, { forceFormData: true })
         })
     }
 
@@ -72,6 +76,10 @@ export default function Edit({ expense, categories, suppliers, bankAccounts }: P
             <div className="max-w-4xl mx-auto py-6">
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+                        <div className="space-y-2">
+                            {expense.attachment && <a className="text-primary underline" href={route('purchase.expenses.attachment', expense.id)}>Download current attachment</a>}
+                            <Input aria-label="Expense attachment" type="file" accept=".jpg,.jpeg,.png,.pdf" onChange={e => setAttachmentFile(e.target.files?.[0] ?? null)} />
+                        </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             {/* Left Column: Details */}
                             <Card className="h-full">

@@ -41,5 +41,5 @@
 
 <p class="text-muted">Processing typically takes a few minutes, but may take longer during peak times.</p>
 
-<p>You can check the status anytime in your BukuKira dashboard under e-Invoice Management.</p>
+<p>You can check the status anytime in your Buku Kira dashboard under e-Invoice Management.</p>
 @endsection

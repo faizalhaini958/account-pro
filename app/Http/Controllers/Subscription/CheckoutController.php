@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Subscription;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Validation\Rule;
 
 use App\Models\PaymentGateway;
 use App\Models\SubscriptionPlan;
@@ -12,7 +14,7 @@ use Inertia\Response;
 
 class CheckoutController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request): Response|RedirectResponse
     {
         $user = $request->user();
         $subscription = $user->subscription;
@@ -26,13 +28,17 @@ class CheckoutController extends Controller
         // 1. Query param 'plan_id' (Change Plan)
         // 2. Current subscription plan (Renewal/Default)
         if ($request->has('plan_id')) {
-            $plan = SubscriptionPlan::findOrFail($request->plan_id);
+            $plan = SubscriptionPlan::active()->findOrFail($request->query('plan_id'));
         } else {
             $plan = $subscription->plan;
         }
+
+        if (!$plan || ($plan->price_monthly <= 0 && $plan->price_yearly <= 0)) {
+            return redirect()->route('profile.edit')->with('error', 'Please choose a paid plan.');
+        }
         
         // Get active gateways
-        $gateways = PaymentGateway::active()->get()->map(function ($gateway) {
+        $gateways = PaymentGateway::active()->where('code', 'chip')->get()->map(function ($gateway) {
             return [
                 'code' => $gateway->code,
                 'name' => $gateway->name,
@@ -42,17 +48,13 @@ class CheckoutController extends Controller
         });
 
         // Determine billable amount and cycle
-        // If changing plan, default to monthly for now or allow selection? 
-        // For simplicity, let's assume we maintain the current cycle unless specified?
-        // Actually, usually changing plan gives a fresh start. Let's default to monthly if not specified, 
-        // or just use the plan's defining cycle if possible.
-        // For now, let's stick to the subscription's cycle if it exists, otherwise monthly.
+        // Keep the selected cycle on the checkout page and submit it with the plan.
         $cycle = $request->query('cycle', $subscription->billing_cycle);
+        abort_unless(in_array($cycle, ['monthly', 'yearly'], true), 422);
         $amount = $cycle === 'monthly' ? $plan->price_monthly : $plan->price_yearly;
 
         return Inertia::render('Subscription/Checkout/Index', [
             'plan' => $plan,
-            'subscription' => $subscription,
             'gateways' => $gateways,
             'billable_amount' => $amount,
             'billing_cycle' => $cycle,
@@ -62,7 +64,9 @@ class CheckoutController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'gateway' => 'required|exists:payment_gateways,code',
+            'gateway' => ['required', Rule::in(['chip'])],
+            'plan_id' => ['required', 'integer', Rule::exists('subscription_plans', 'id')->where('is_active', true)],
+            'billing_cycle' => ['required', Rule::in(['monthly', 'yearly'])],
         ]);
 
         $user = $request->user();
@@ -72,23 +76,21 @@ class CheckoutController extends Controller
             return redirect()->route('dashboard');
         }
 
-        $gatewayModel = PaymentGateway::where('code', $validated['gateway'])->firstOrFail();
-        $plan = $subscription->plan;
-        $amount = $subscription->billing_cycle === 'monthly' ? $plan->price_monthly : $plan->price_yearly;
+        $gatewayModel = PaymentGateway::active()->where('code', $validated['gateway'])->firstOrFail();
+        $plan = SubscriptionPlan::active()->findOrFail($validated['plan_id']);
+        $amount = $validated['billing_cycle'] === 'monthly' ? $plan->price_monthly : $plan->price_yearly;
+        if ($amount <= 0 || !$gatewayModel->supportsCurrency('MYR') || !$gatewayModel->isAmountValid((float) $amount)) {
+            return back()->withErrors(['plan_id' => 'This plan cannot be paid through the selected gateway.']);
+        }
 
         try {
-            // Simple Factory Logic
-            $gatewayService = match ($gatewayModel->code) {
-                'chip' => new \App\Services\Payment\ChipGateway($gatewayModel),
-                'kipple_pay' => new \App\Services\Payment\KipplePayGateway($gatewayModel),
-                default => throw new \Exception('Gateway implementation not found'),
-            };
+            $gatewayService = new \App\Services\Payment\ChipGateway($gatewayModel);
 
             $result = $gatewayService->createPayment(
                 $user, 
                 $amount, 
                 'MYR', 
-                ['plan_id' => $plan->id, 'billing_cycle' => $subscription->billing_cycle]
+                ['plan_id' => $plan->id, 'billing_cycle' => $validated['billing_cycle']]
             );
 
             // Create local transaction record
@@ -101,7 +103,7 @@ class CheckoutController extends Controller
                     'amount' => $amount,
                     'currency' => 'MYR',
                     'status' => 'pending',
-                    'metadata' => $result['metadata'] ?? null,
+                    'metadata' => array_merge($result['metadata'] ?? [], ['billing_cycle' => $validated['billing_cycle']]),
                 ]);
             }
 

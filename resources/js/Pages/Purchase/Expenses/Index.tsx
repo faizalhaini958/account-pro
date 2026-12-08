@@ -43,6 +43,7 @@ export default function Index({ expenses, categories, suppliers, bankAccounts }:
         supplier_id: "0",
         bank_account_id: "",
         payment_method: "Bank Transfer",
+        attachment_file: null as File | null,
     })
 
     const { t } = useTranslation()
@@ -53,6 +54,7 @@ export default function Index({ expenses, categories, suppliers, bankAccounts }:
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
         post(route('purchase.expenses.store'), {
+            forceFormData: true,
             onSuccess: () => {
                 setOpen(false)
                 reset()
@@ -145,6 +147,7 @@ export default function Index({ expenses, categories, suppliers, bankAccounts }:
                                                         ))}
                                                     </SelectContent>
                                                 </Select>
+                                                {categories.length === 0 && <p className="text-sm text-muted-foreground">No active expense categories. <Link className="text-primary underline" href={route('purchase.expense-categories.index')}>Manage categories</Link></p>}
                                                 {errors.expense_category_id && <p className="text-sm text-red-500">{errors.expense_category_id}</p>}
                                             </div>
 
@@ -232,6 +235,11 @@ export default function Index({ expenses, categories, suppliers, bankAccounts }:
                                                     </SelectContent>
                                                 </Select>
                                             </div>
+                                            <div className="space-y-2">
+                                                <Label htmlFor="expense-attachment">Attachment (optional)</Label>
+                                                <Input id="expense-attachment" type="file" accept=".jpg,.jpeg,.png,.pdf" onChange={e => setData('attachment_file', e.target.files?.[0] ?? null)} />
+                                                {errors.attachment_file && <p className="text-sm text-red-500">{errors.attachment_file}</p>}
+                                            </div>
                                         </div>
                                     </div>
 
@@ -249,11 +257,16 @@ export default function Index({ expenses, categories, suppliers, bankAccounts }:
                     </div>
                 </div>
 
-                <div className="hidden h-full flex-1 flex-col space-y-8 md:flex">
+                <div className="h-full flex-1 flex-col space-y-8 overflow-x-auto">
                     <DataTable
                         columns={columns}
                         data={expenses.data}
                     />
+                    <div className="flex flex-wrap gap-2">
+                        {expenses.links?.map((link: any, index: number) => link.url ? (
+                            <Link key={index} href={link.url} className={cn('rounded border px-3 py-1 text-sm', link.active && 'bg-primary text-primary-foreground')}>{link.label.replace(/&laquo;|&raquo;/g, '')}</Link>
+                        ) : null)}
+                    </div>
                 </div>
             </div>
         </DashboardLayout>

@@ -99,10 +99,10 @@ class SmtpSettingsController extends Controller
                 'mail.from.name' => $settings['mail_from_name'] ?? config('app.name'),
             ]);
 
-            Mail::raw('This is a test email from AccountPro to verify SMTP settings.', function ($message) use ($validated, $settings) {
+            Mail::raw('This is a test email from Buku Kira to verify SMTP settings.', function ($message) use ($validated, $settings) {
                 $message->to($validated['test_email'])
                     ->from($settings['mail_from_address'] ?? config('mail.from.address'), $settings['mail_from_name'] ?? config('mail.from.name'))
-                    ->subject('AccountPro - SMTP Test Email');
+                    ->subject('Buku Kira - SMTP Test Email');
             });
 
             return back()->with('success', 'Test email sent successfully! Please check your inbox.');

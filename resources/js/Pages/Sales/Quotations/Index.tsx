@@ -5,7 +5,7 @@ import { DataTable } from "@/Components/ui/data-table"
 import { columns, Quotation } from "./columns"
 import { Button } from "@/Components/ui/button"
 import { PlusCircle, Plus, CalendarIcon, Loader2, Trash2, FileSignature } from "lucide-react"
-import { useState } from "react"
+import { Fragment, useState } from "react"
 import {
     Dialog,
     DialogContent,
@@ -291,6 +291,7 @@ export default function Index({ quotations, customers, products, tenant }: Index
                                     </div>
 
                                     {/* Items Table */}
+                                    {errors.items && <p className="text-sm text-red-500">{errors.items}</p>}
                                     <div className="border rounded-md p-4 bg-muted/20">
                                         <div className="flex justify-between items-center mb-4">
                                             <h3 className="text-lg font-medium">{t('quotations.items')}</h3>
@@ -307,6 +308,7 @@ export default function Index({ quotations, customers, products, tenant }: Index
                                             </TableHeader>
                                             <TableBody>
                                                 {data.items.map((item, index) => (
+                                                    <Fragment key={index}>
                                                     <TableRow key={index}>
                                                         <TableCell>
                                                             <Select
@@ -366,6 +368,10 @@ export default function Index({ quotations, customers, products, tenant }: Index
                                                             </Button>
                                                         </TableCell>
                                                     </TableRow>
+                                                    {Object.entries(errors).filter(([key]) => key.startsWith(`items.${index}.`)).map(([key, message]) => (
+                                                        <TableRow key={key}><TableCell colSpan={5} className="text-sm text-red-500">{message}</TableCell></TableRow>
+                                                    ))}
+                                                    </Fragment>
                                                 ))}
                                             </TableBody>
                                         </Table>

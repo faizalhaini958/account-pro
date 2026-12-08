@@ -80,13 +80,15 @@ class PostingService
      * 
      * @param JournalEntry $entry
      * @param string $reason
+     * @param bool $voidOriginal Keep the original posted when a balancing reversal is required in reports.
      * @return JournalEntry
      */
-    public function reverse(JournalEntry $entry, string $reason = 'Reversal'): JournalEntry
+    public function reverse(JournalEntry $entry, string $reason = 'Reversal', bool $voidOriginal = true): JournalEntry
     {
-        return DB::transaction(function () use ($entry, $reason) {
-            // Mark original as void
-            $entry->update(['status' => 'void']);
+        return DB::transaction(function () use ($entry, $reason, $voidOriginal) {
+            if ($voidOriginal) {
+                $entry->update(['status' => 'void']);
+            }
 
             // Create reversal entry
             $reversalEntry = JournalEntry::create([

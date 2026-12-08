@@ -17,6 +17,8 @@ class Invoice extends Model
 
     protected $guarded = ['id'];
 
+    protected $appends = ['reference_number'];
+
     /**
      * Fields to exclude from audit logging
      */
@@ -37,6 +39,13 @@ class Invoice extends Model
         'signed_at' => 'datetime',
         'include_qr_code' => 'boolean',
     ];
+
+    protected function referenceNumber(): \Illuminate\Database\Eloquent\Casts\Attribute
+    {
+        return \Illuminate\Database\Eloquent\Casts\Attribute::make(
+            get: fn () => $this->number,
+        );
+    }
 
     public function customer(): BelongsTo
     {

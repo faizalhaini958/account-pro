@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Purchase;
 use App\Http\Controllers\Controller;
 use App\Models\ChartOfAccount;
 use App\Models\ExpenseCategory;
+use App\Services\ExpenseCategoryDefaults;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -13,6 +14,7 @@ class ExpenseCategoryController extends Controller
     public function index()
     {
         $this->authorize('purchases.view');
+        app(ExpenseCategoryDefaults::class)->ensureForCurrentTenant();
 
         $categories = ExpenseCategory::with('account')
             ->orderBy('name')

@@ -151,21 +151,28 @@ export default function Payment({ invoice, bankAccounts }: Props) {
 
                                     <div className="space-y-2">
                                         <Label htmlFor="bank_account">Deposit To</Label>
-                                        <Select
+                                        <select
+                                            id="bank_account"
                                             value={data.bank_account_id}
-                                            onValueChange={(value) => setData('bank_account_id', value)}
+                                            onChange={(event) => setData('bank_account_id', event.target.value)}
+                                            disabled={!bankAccounts?.length}
+                                            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                                         >
-                                            <SelectTrigger>
-                                                <SelectValue placeholder="Select bank account" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {bankAccounts.map((account) => (
-                                                    <SelectItem key={account.id} value={account.id.toString()}>
-                                                        {account.bank_name} - {account.account_number}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
+                                            <option value="" disabled>{t('receipts.selectAccount')}</option>
+                                            {bankAccounts?.map((account) => (
+                                                <option key={account.id} value={account.id.toString()}>
+                                                    {account.bank_name} - {account.account_number}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        {!bankAccounts?.length && (
+                                            <p className="text-sm text-muted-foreground">
+                                                {t('receipts.noActiveAccounts')}{' '}
+                                                <Link href={route('accounting.bank-accounts.index')} className="underline underline-offset-2">
+                                                    {t('receipts.manageAccounts')}
+                                                </Link>
+                                            </p>
+                                        )}
                                         <InputError message={errors.bank_account_id} />
                                     </div>
 
@@ -215,7 +222,7 @@ export default function Payment({ invoice, bankAccounts }: Props) {
                                     >
                                         Cancel
                                     </Button>
-                                    <Button type="submit" disabled={processing}>
+                                    <Button type="submit" disabled={processing || !bankAccounts?.length}>
                                         <Save className="mr-2 h-4 w-4" />
                                         Record Payment
                                     </Button>

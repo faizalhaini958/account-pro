@@ -25,6 +25,7 @@ export type Receipt = {
     reference_number: string
     amount: number
     payment_method: string
+    evidence_path?: string | null
     customer: {
         id: number
         name: string
@@ -134,6 +135,7 @@ const ActionCell = ({ receipt }: { receipt: Receipt }) => {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
                 <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                {receipt.evidence_path && <DropdownMenuItem asChild><a href={route('sales.receipts.evidence', receipt.id)}>Download evidence</a></DropdownMenuItem>}
                 <DropdownMenuItem asChild>
                     <Link href={route('sales.receipts.show', receipt.id)}>View</Link>
                 </DropdownMenuItem>

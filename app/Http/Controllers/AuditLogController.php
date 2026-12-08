@@ -17,12 +17,12 @@ class AuditLogController extends Controller
 
         // Filter by event type
         if ($request->filled('event')) {
-            $query->where('event', $request->event);
+            $query->where('action', $request->event);
         }
 
-        // Filter by auditable type (model)
+        // Filter by model type
         if ($request->filled('model')) {
-            $query->where('auditable_type', $request->model);
+            $query->where('model_type', $request->model);
         }
 
         // Filter by user
@@ -51,14 +51,18 @@ class AuditLogController extends Controller
 
         // Transform logs to include readable model names
         $logs->getCollection()->transform(function ($log) {
-            $log->model_name = class_basename($log->auditable_type);
-            $log->event_label = $this->getEventLabel($log->event);
+            $log->model_name = class_basename($log->model_type);
+            $log->event_label = $this->getEventLabel($log->action);
+            // Keep the existing frontend's field names until its assets are rebuilt.
+            $log->event = $log->action;
+            $log->auditable_type = $log->model_type;
+            $log->auditable_id = $log->model_id;
             return $log;
         });
 
         // Get unique events for filter dropdown
         $events = AuditLog::distinct()
-            ->pluck('event')
+            ->pluck('action')
             ->map(fn ($event) => [
                 'value' => $event,
                 'label' => $this->getEventLabel($event),
@@ -66,7 +70,7 @@ class AuditLogController extends Controller
 
         // Get unique models for filter dropdown
         $models = AuditLog::distinct()
-            ->pluck('auditable_type')
+            ->pluck('model_type')
             ->map(fn ($type) => [
                 'value' => $type,
                 'label' => class_basename($type),
@@ -85,8 +89,11 @@ class AuditLogController extends Controller
         $this->authorize('view', $auditLog);
 
         $auditLog->load('user:id,name,email');
-        $auditLog->model_name = class_basename($auditLog->auditable_type);
-        $auditLog->event_label = $this->getEventLabel($auditLog->event);
+        $auditLog->model_name = class_basename($auditLog->model_type);
+        $auditLog->event_label = $this->getEventLabel($auditLog->action);
+        $auditLog->event = $auditLog->action;
+        $auditLog->auditable_type = $auditLog->model_type;
+        $auditLog->auditable_id = $auditLog->model_id;
 
         return Inertia::render('AuditLog/Show', [
             'log' => $auditLog,
@@ -105,10 +112,10 @@ class AuditLogController extends Controller
 
         // Apply same filters as index
         if ($request->filled('event')) {
-            $query->where('event', $request->event);
+            $query->where('action', $request->event);
         }
         if ($request->filled('model')) {
-            $query->where('auditable_type', $request->model);
+            $query->where('model_type', $request->model);
         }
         if ($request->filled('user_id')) {
             $query->where('user_id', $request->user_id);

@@ -61,7 +61,7 @@ export function usePermissions() {
     /**
      * Check module-level access
      */
-    const canAccessModule = (module: 'sales' | 'purchases' | 'accounting' | 'inventory' | 'reports' | 'settings' | 'users'): boolean => {
+    const canAccessModule = (module: 'sales' | 'purchases' | 'accounting' | 'inventory' | 'assets' | 'reports' | 'settings' | 'users'): boolean => {
         if (isSuperAdmin) return true;
         return permissions.some(p => p.startsWith(`${module}.`));
     };

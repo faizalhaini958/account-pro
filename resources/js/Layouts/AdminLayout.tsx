@@ -155,7 +155,7 @@ function AdminSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             <SidebarFooter>
                 <NavUser user={user} />
                 <div className="p-4 text-xs text-muted-foreground text-center">
-                    © 2026 BukuKira Admin
+                    © 2026 Buku Kira Admin
                 </div>
             </SidebarFooter>
             <SidebarRail />

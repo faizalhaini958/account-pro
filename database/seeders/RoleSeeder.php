@@ -24,7 +24,7 @@ class RoleSeeder extends Seeder
         }
 
         // Define permissions
-        $modules = ['sales', 'purchases', 'accounting', 'inventory', 'reports', 'settings', 'users'];
+        $modules = ['sales', 'purchases', 'accounting', 'inventory', 'assets', 'reports', 'settings', 'users'];
         $actions = ['view', 'create', 'edit', 'delete', 'approve'];
 
         foreach ($modules as $module) {

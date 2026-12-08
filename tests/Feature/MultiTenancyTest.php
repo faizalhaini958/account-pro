@@ -97,8 +97,19 @@ class MultiTenancyTest extends TestCase
     {
          $role = \App\Models\Role::first();
          $tenant = Tenant::create(['name' => 'User Mgmt Tenant', 'slug' => 'um-tenant']);
-         $admin = User::factory()->create(['current_tenant_id' => $tenant->id]);
+         $admin = User::factory()->create(['current_tenant_id' => $tenant->id, 'is_super_admin' => true]);
          $tenant->users()->attach($admin, ['role_id' => $role->id]);
+
+         $plan = \App\Models\SubscriptionPlan::create([
+             'code' => 'pro', 'name' => 'Pro', 'max_users_per_tenant' => 10,
+             'price_monthly' => 0, 'price_yearly' => 0,
+         ]);
+         \App\Models\UserSubscription::create([
+             'user_id' => $admin->id, 'plan_id' => $plan->id,
+             'status' => 'active', 'billing_cycle' => 'monthly', 'starts_at' => now(),
+         ]);
+
+         $staffRole = \App\Models\Role::create(['name' => 'Staff', 'slug' => 'staff']);
 
          $this->actingAs($admin);
          TenantContext::setTenant($tenant);
@@ -107,7 +118,7 @@ class MultiTenancyTest extends TestCase
          $response = $this->post(route('master.users.store'), [
              'name' => 'New Staff',
              'email' => 'staff@example.com',
-             'role_id' => $role->id,
+             'role_id' => $staffRole->id,
          ]);
 
          $response->assertRedirect(route('master.users.index'));

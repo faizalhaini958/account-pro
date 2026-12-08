@@ -10,6 +10,7 @@ class UserSubscription extends Model
     protected $guarded = ['id'];
 
     protected $casts = [
+        'price' => 'decimal:2',
         'starts_at' => 'datetime',
         'ends_at' => 'datetime',
         'trial_ends_at' => 'datetime',

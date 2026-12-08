@@ -47,6 +47,7 @@ class SettingsController extends Controller
             'country' => 'nullable|string|max:100',
             'website' => 'nullable|url|max:255',
             'logo' => 'nullable|image|max:2048', // Max 2MB
+            'remove_logo' => 'nullable|boolean',
             'signature' => 'nullable|image|mimes:png,jpg,jpeg,svg|max:2048', // Max 2MB
             'signature_name' => 'nullable|string|max:255',
             'remove_signature' => 'nullable|boolean',
@@ -57,9 +58,6 @@ class SettingsController extends Controller
             'gl_settings' => 'array', // Nested array for GL accounts
         ]);
 
-        // Handle File Upload (Logo) - if implemented later
-        // if ($request->hasFile('logo')) { ... }
-
         $settings = $tenant->settings ?? [];
         if (isset($validated['gl_settings'])) {
             $settings['gl'] = $validated['gl_settings'];
@@ -67,15 +65,20 @@ class SettingsController extends Controller
 
         // Handle Logo Upload
         if ($request->hasFile('logo')) {
-            // Delete old logo if exists
-            if ($tenant->logo_path && Storage::disk('public')->exists($tenant->logo_path)) {
-                Storage::disk('public')->delete($tenant->logo_path);
-            }
-
-            // Store new logo
+            $oldLogo = $tenant->logo_path;
             $path = $request->file('logo')->store('logos', 'public');
             $tenant->logo_path = $path;
-            $tenant->save(); // Save immediately or part of update below (but logo_path is separate column now)
+            $tenant->save();
+            if ($oldLogo) {
+                Storage::disk('public')->delete($oldLogo);
+            }
+        } elseif ($request->boolean('remove_logo')) {
+            $oldLogo = $tenant->logo_path;
+            $tenant->logo_path = null;
+            $tenant->save();
+            if ($oldLogo) {
+                Storage::disk('public')->delete($oldLogo);
+            }
         }
 
         // Handle Signature Upload

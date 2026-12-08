@@ -67,6 +67,7 @@ class TenantObserver
             ['code' => '3100', 'name' => 'Capital', 'type' => 'equity', 'subtype' => 'capital', 'is_system' => true],
             ['code' => '3200', 'name' => 'Retained Earnings', 'type' => 'equity', 'subtype' => 'retained_earnings', 'is_system' => true],
             ['code' => '3300', 'name' => 'Drawings', 'type' => 'equity', 'subtype' => 'drawings', 'is_system' => false],
+            ['code' => '3900', 'name' => 'Opening Balance Equity', 'type' => 'equity', 'subtype' => 'equity', 'is_system' => false],
 
             // REVENUE / INCOME (4000-4999)
             ['code' => '4000', 'name' => 'REVENUE', 'type' => 'income', 'subtype' => null, 'is_system' => true],
@@ -115,6 +116,11 @@ class TenantObserver
                 'is_system' => $account['is_system'],
                 'is_active' => true,
                 'tenant_id' => $tenant->id, // Explicitly set the new tenant's ID
+                ...($account['code'] === '3900' ? [
+                    'normal_balance' => 'credit',
+                    'opening_balance_type' => 'credit',
+                    'description' => 'Temporary account for opening balances migrated from the previous accounting system.',
+                ] : []),
             ]);
         }
 

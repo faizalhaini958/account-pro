@@ -23,8 +23,8 @@ export default function Show({ entry }: Props) {
         .reduce((sum: number, l: any) => sum + parseFloat(l.amount), 0)
 
     return (
-        <DashboardLayout header={`Journal Entry: ${entry.entry_number}`}>
-            <Head title={`Journal ${entry.entry_number}`} />
+        <DashboardLayout header={`Journal Entry: ${entry.number}`}>
+            <Head title={`Journal ${entry.number}`} />
 
             <div className="max-w-5xl mx-auto py-6 space-y-6">
                 <div className="flex justify-between items-center print:hidden">
@@ -45,7 +45,7 @@ export default function Show({ entry }: Props) {
                         <CardHeader className="pb-4">
                             <div className="flex justify-between items-start">
                                 <div>
-                                    <h2 className="text-2xl font-bold">{entry.entry_number}</h2>
+                                    <h2 className="text-2xl font-bold">{entry.number}</h2>
                                     <p className="text-muted-foreground">
                                         Posted on {format(new Date(entry.date), "PPP")}
                                     </p>

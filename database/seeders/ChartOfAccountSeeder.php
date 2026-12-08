@@ -44,6 +44,7 @@ class ChartOfAccountSeeder extends Seeder
             ['code' => '3000', 'name' => 'EQUITY', 'type' => 'equity', 'subtype' => 'equity'],
             ['code' => '3001', 'name' => 'Capital', 'type' => 'equity', 'subtype' => 'equity', 'parent_code' => '3000'],
             ['code' => '3002', 'name' => 'Retained Earnings', 'type' => 'equity', 'subtype' => 'equity', 'parent_code' => '3000'],
+            ['code' => '3900', 'name' => 'Opening Balance Equity', 'type' => 'equity', 'subtype' => 'equity', 'parent_code' => '3000'],
             
             // Income
             ['code' => '4000', 'name' => 'REVENUE', 'type' => 'income', 'subtype' => 'revenue'],
@@ -65,6 +66,14 @@ class ChartOfAccountSeeder extends Seeder
         ];
 
         foreach ($coa as $account) {
+            if ($account['code'] === '3900' && ChartOfAccount::withTrashed()
+                ->withoutGlobalScopes()
+                ->where('tenant_id', $tenant->id)
+                ->where('code', '3900')
+                ->exists()) {
+                continue;
+            }
+
             $parent = isset($account['parent_code']) 
                 ? ChartOfAccount::where('code', $account['parent_code'])->where('tenant_id', $tenant->id)->first() 
                 : null;
@@ -81,6 +90,12 @@ class ChartOfAccountSeeder extends Seeder
                     'parent_id' => $parent ? $parent->id : null,
                     'is_system' => true,
                     'is_active' => true,
+                    ...($account['code'] === '3900' ? [
+                        'normal_balance' => 'credit',
+                        'opening_balance_type' => 'credit',
+                        'description' => 'Temporary account for opening balances migrated from the previous accounting system.',
+                        'is_system' => false,
+                    ] : []),
                 ]
             );
         }

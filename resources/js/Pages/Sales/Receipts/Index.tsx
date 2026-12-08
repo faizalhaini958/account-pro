@@ -58,6 +58,7 @@ export default function Index({ receipts, customers, bankAccounts }: IndexProps)
         notes: "",
         payment_method: "Bank Transfer",
         allocations: [] as { invoice_id: number, amount: number }[],
+        evidence: null as File | null,
     })
 
     const selectedCustomerId = data.customer_id
@@ -108,6 +109,7 @@ export default function Index({ receipts, customers, bankAccounts }: IndexProps)
         data.allocations = allocationsArray;
 
         post(route('sales.receipts.store'), {
+            forceFormData: true,
             onSuccess: () => {
                 setOpen(false)
                 reset()
@@ -143,44 +145,63 @@ export default function Index({ receipts, customers, bankAccounts }: IndexProps)
                                     </DialogDescription>
                                 </DialogHeader>
                                 <form onSubmit={handleSubmit} className="space-y-6">
+                                            <div className="space-y-2">
+                                                <Label htmlFor="receipt-evidence">Payment evidence (optional)</Label>
+                                                <Input id="receipt-evidence" type="file" accept=".jpg,.jpeg,.png,.pdf" onChange={e => setData('evidence', e.target.files?.[0] ?? null)} />
+                                                {errors.evidence && <p className="text-sm text-red-500">{errors.evidence}</p>}
+                                            </div>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                         <div className="space-y-2">
                                             <Label htmlFor="customer_id">{t('sales.customer')}</Label>
-                                            <Select
+                                            <select
+                                                id="customer_id"
                                                 value={data.customer_id}
-                                                onValueChange={(val) => setData("customer_id", val)}
+                                                onChange={(event) => setData("customer_id", event.target.value)}
+                                                disabled={!customers?.length}
+                                                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                                             >
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder={t('user.selectCompany')} />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {customers?.map((customer) => (
-                                                        <SelectItem key={customer.id} value={customer.id.toString()}>
-                                                            {customer.name}
-                                                        </SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
+                                                <option value="" disabled>{t('receipts.selectCustomer')}</option>
+                                                {customers?.map((customer) => (
+                                                    <option key={customer.id} value={customer.id.toString()}>
+                                                        {customer.name}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                            {!customers?.length && (
+                                                <p className="text-sm text-muted-foreground">
+                                                    {t('receipts.noActiveCustomers')}{' '}
+                                                    <Link href={route('sales.customers.index')} className="underline underline-offset-2">
+                                                        {t('receipts.manageCustomers')}
+                                                    </Link>
+                                                </p>
+                                            )}
                                             {errors.customer_id && <p className="text-sm text-red-500">{errors.customer_id}</p>}
                                         </div>
 
                                         <div className="space-y-2">
                                             <Label htmlFor="bank_account_id">{t('receipts.account')}</Label>
-                                            <Select
+                                            <select
+                                                id="bank_account_id"
                                                 value={data.bank_account_id}
-                                                onValueChange={(val) => setData("bank_account_id", val)}
+                                                onChange={(event) => setData("bank_account_id", event.target.value)}
+                                                disabled={!bankAccounts?.length}
+                                                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                                             >
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder={t('user.selectCompany')} />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {bankAccounts?.map((account) => (
-                                                        <SelectItem key={account.id} value={account.id.toString()}>
-                                                            {account.bank_name} - {account.name}
-                                                        </SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
+                                                <option value="" disabled>{t('receipts.selectAccount')}</option>
+                                                {bankAccounts?.map((account) => (
+                                                    <option key={account.id} value={account.id.toString()}>
+                                                        {account.bank_name} - {account.name}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                            {!bankAccounts?.length && (
+                                                <p className="text-sm text-muted-foreground">
+                                                    {t('receipts.noActiveAccounts')}{' '}
+                                                    <Link href={route('accounting.bank-accounts.index')} className="underline underline-offset-2">
+                                                        {t('receipts.manageAccounts')}
+                                                    </Link>
+                                                </p>
+                                            )}
                                             {errors.bank_account_id && <p className="text-sm text-red-500">{errors.bank_account_id}</p>}
                                         </div>
 

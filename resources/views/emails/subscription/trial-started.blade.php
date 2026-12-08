@@ -1,7 +1,7 @@
 @extends('emails.layout')
 
 @section('content')
-<h1>Welcome to BukuKira! 🎉</h1>
+<h1>Welcome to Buku Kira! 🎉</h1>
 
 <p>Hello {{ $user->name }},</p>
 

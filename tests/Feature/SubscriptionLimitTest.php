@@ -12,6 +12,7 @@ use App\Models\Invoice;
 use App\Services\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Carbon\Carbon;
+use PHPUnit\Framework\Attributes\Test;
 
 class SubscriptionLimitTest extends TestCase
 {
@@ -31,9 +32,10 @@ class SubscriptionLimitTest extends TestCase
         // Create roles
         $this->ownerRole = Role::create(['name' => 'Owner', 'slug' => 'owner']);
 
-        // Create user
+        // Create user (super admin to bypass permission checks; tests focus on subscription limits)
         $this->user = User::factory()->create([
             'status' => 'active',
+            'is_super_admin' => true,
         ]);
 
         // Create tenant
@@ -51,7 +53,7 @@ class SubscriptionLimitTest extends TestCase
         $this->user->update(['current_tenant_id' => $this->tenant->id]);
     }
 
-    /** @test */
+    #[Test]
     public function free_plan_user_cannot_create_more_than_one_company()
     {
         // Assign free plan
@@ -74,7 +76,7 @@ class SubscriptionLimitTest extends TestCase
         $this->assertEquals(1, $this->user->tenants()->count());
     }
 
-    /** @test */
+    #[Test]
     public function basic_plan_user_can_create_up_to_three_companies()
     {
         // Assign basic plan
@@ -113,7 +115,7 @@ class SubscriptionLimitTest extends TestCase
         $this->assertEquals(3, $this->user->tenants()->count());
     }
 
-    /** @test */
+    #[Test]
     public function free_plan_user_cannot_add_more_than_one_user_per_company()
     {
         // Assign free plan
@@ -140,7 +142,7 @@ class SubscriptionLimitTest extends TestCase
         $this->assertEquals(1, $this->tenant->users()->count());
     }
 
-    /** @test */
+    #[Test]
     public function basic_plan_user_can_add_up_to_three_users_per_company()
     {
         // Assign basic plan
@@ -185,7 +187,7 @@ class SubscriptionLimitTest extends TestCase
         $this->assertEquals(3, $this->tenant->users()->count());
     }
 
-    /** @test */
+    #[Test]
     public function free_plan_user_cannot_create_more_than_ten_invoices_per_month()
     {
         // Assign free plan
@@ -244,7 +246,7 @@ class SubscriptionLimitTest extends TestCase
             ->count());
     }
 
-    /** @test */
+    #[Test]
     public function basic_plan_user_can_create_up_to_one_hundred_invoices_per_month()
     {
         // Assign basic plan
@@ -303,7 +305,7 @@ class SubscriptionLimitTest extends TestCase
             ->count());
     }
 
-    /** @test */
+    #[Test]
     public function enterprise_plan_allows_unlimited_invoices()
     {
         // Assign enterprise plan
@@ -355,7 +357,7 @@ class SubscriptionLimitTest extends TestCase
         $response->assertRedirect(route('sales.invoices.index'));
     }
 
-    /** @test */
+    #[Test]
     public function invoice_limit_resets_each_month()
     {
         // Assign free plan (10 invoices/month)
@@ -408,7 +410,7 @@ class SubscriptionLimitTest extends TestCase
         $response->assertRedirect(route('sales.invoices.index'));
     }
 
-    /** @test */
+    #[Test]
     public function user_without_subscription_cannot_create_resources()
     {
         // User has no subscription

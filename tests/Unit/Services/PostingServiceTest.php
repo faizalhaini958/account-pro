@@ -5,6 +5,7 @@ namespace Tests\Unit\Services;
 use Tests\TestCase;
 use App\Models\Tenant;
 use App\Models\JournalEntry;
+use App\Models\ChartOfAccount;
 use App\Services\PostingService;
 use App\Services\Posting\GLAccountResolver;
 use App\Services\Posting\Contracts\PostingRuleInterface;
@@ -27,6 +28,9 @@ class PostingServiceTest extends TestCase
         $this->tenant = Tenant::factory()->create();
         TenantContext::setTenant($this->tenant);
 
+        // TenantObserver seeds default COAs; remove them so each test manages its own
+        ChartOfAccount::where('tenant_id', $this->tenant->id)->forceDelete();
+
         // Mock GLAccountResolver since we don't testing resolution logic here, just posting
         $resolver = Mockery::mock(GLAccountResolver::class);
         $this->postingService = new PostingService($resolver);
@@ -34,9 +38,9 @@ class PostingServiceTest extends TestCase
 
     public function test_post_creates_balanced_journal_entry()
     {
-        // Seed COAs
-        \App\Models\ChartOfAccount::create(['id' => 1, 'tenant_id' => $this->tenant->id, 'code' => '1000', 'name' => 'Asset', 'type' => 'asset']);
-        \App\Models\ChartOfAccount::create(['id' => 2, 'tenant_id' => $this->tenant->id, 'code' => '2000', 'name' => 'Liability', 'type' => 'liability']);
+        // Seed COAs (id is guarded, capture auto-assigned IDs)
+        $coa1 = ChartOfAccount::create(['tenant_id' => $this->tenant->id, 'code' => '1000', 'name' => 'Asset', 'type' => 'asset']);
+        $coa2 = ChartOfAccount::create(['tenant_id' => $this->tenant->id, 'code' => '2000', 'name' => 'Liability', 'type' => 'liability']);
 
         // Use an anonymous class extending Model
         $transaction = new class extends Model {
@@ -52,13 +56,13 @@ class PostingServiceTest extends TestCase
         $rule = Mockery::mock(PostingRuleInterface::class);
         $rule->shouldReceive('getJournalLines')->andReturn([
             [
-                'account_id' => 1,
+                'account_id' => $coa1->id,
                 'description' => 'Debit Line',
                 'debit' => 100.00,
                 'credit' => 0.00,
             ],
             [
-                'account_id' => 2,
+                'account_id' => $coa2->id,
                 'description' => 'Credit Line',
                 'debit' => 0.00,
                 'credit' => 100.00,
@@ -113,9 +117,9 @@ class PostingServiceTest extends TestCase
 
     public function test_reverse_creates_reversal_entry()
     {
-        // Seed COAs
-        \App\Models\ChartOfAccount::create(['id' => 1, 'tenant_id' => $this->tenant->id, 'code' => '1000', 'name' => 'Asset', 'type' => 'asset']);
-        \App\Models\ChartOfAccount::create(['id' => 2, 'tenant_id' => $this->tenant->id, 'code' => '2000', 'name' => 'Liability', 'type' => 'liability']);
+        // Seed COAs (id is guarded, capture auto-assigned IDs)
+        $coa1 = ChartOfAccount::create(['tenant_id' => $this->tenant->id, 'code' => '1000', 'name' => 'Asset', 'type' => 'asset']);
+        $coa2 = ChartOfAccount::create(['tenant_id' => $this->tenant->id, 'code' => '2000', 'name' => 'Liability', 'type' => 'liability']);
 
         // Manually create a posted entry
         $entry = JournalEntry::factory()->create([
@@ -124,21 +128,21 @@ class PostingServiceTest extends TestCase
             'number' => 'JE-00001',
             'description' => 'Original Entry',
         ]);
-        
+
         \App\Models\JournalLine::create([
             'journal_entry_id' => $entry->id,
-            'account_id' => 1,
+            'account_id' => $coa1->id,
             'type' => 'debit',
             'amount' => 100,
             'description' => 'Line 1'
         ]);
-        
+
         \App\Models\JournalLine::create([
             'journal_entry_id' => $entry->id,
-            'account_id' => 2,
+            'account_id' => $coa2->id,
             'type' => 'credit',
             'amount' => 100,
-             'description' => 'Line 2'
+            'description' => 'Line 2'
         ]);
 
         $reversal = $this->postingService->reverse($entry, 'Voiding');
@@ -157,13 +161,12 @@ class PostingServiceTest extends TestCase
             'description' => 'Voiding - Original Entry',
         ]);
 
-        // Check lines are swapped
-        // Assuming reversal swaps types: Debit (Account 1) -> Credit (Account 1)
-        $reversalLine1 = $reversal->lines->firstWhere('account_id', 1);
-        $this->assertEquals('credit', $reversalLine1->type); 
+        // Check lines are swapped: Debit -> Credit and vice versa
+        $reversalLine1 = $reversal->lines->firstWhere('account_id', $coa1->id);
+        $this->assertEquals('credit', $reversalLine1->type);
         $this->assertEquals(100, $reversalLine1->amount);
-        
-        $reversalLine2 = $reversal->lines->firstWhere('account_id', 2);
+
+        $reversalLine2 = $reversal->lines->firstWhere('account_id', $coa2->id);
         $this->assertEquals('debit', $reversalLine2->type);
         $this->assertEquals(100, $reversalLine2->amount);
     }

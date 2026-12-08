@@ -25,6 +25,7 @@ export type Expense = {
     description: string
     amount: number
     status: string
+    attachment?: string | null
     category: {
         name: string
     }
@@ -79,7 +80,7 @@ export const getColumns = (t: any): ColumnDef<Expense>[] => [
         header: () => {
             return t('expenses.category')
         },
-        cell: ({ row }) => <Badge variant="secondary">{row.original.category.name}</Badge>
+        cell: ({ row }) => <Badge variant="secondary">{row.original.category?.name ?? '-'}</Badge>
     },
     {
         accessorKey: "amount",
@@ -131,6 +132,7 @@ const ActionCell = ({ expense }: { expense: Expense }) => {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
                 <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                {expense.attachment && <DropdownMenuItem asChild><a href={route('purchase.expenses.attachment', expense.id)}>Download attachment</a></DropdownMenuItem>}
                 <DropdownMenuItem asChild>
                     <Link href={route('purchase.expenses.edit', expense.id)}>{t('common.edit')}</Link>
                 </DropdownMenuItem>

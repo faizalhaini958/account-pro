@@ -18,7 +18,7 @@ class ResetPassword extends BaseResetPassword
         ], false));
 
         return (new MailMessage)
-            ->subject('Reset Your Password - BukuKira')
+            ->subject('Reset Your Password - Buku Kira')
             ->view('emails.auth.reset-password', [
                 'resetUrl' => $resetUrl,
             ]);

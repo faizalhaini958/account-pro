@@ -1,12 +1,12 @@
 # Email Notification System Documentation
 
 ## Overview
-BukuKira now includes a comprehensive email notification system with branded templates and automated triggers for all critical business events.
+Buku Kira now includes a comprehensive email notification system with branded templates and automated triggers for all critical business events.
 
 ## Email Templates
 
 All email templates use a consistent branded layout with:
-- BukuKira logo and branding
+- Buku Kira logo and branding
 - Clean, professional design
 - Responsive layout
 - Footer links (Home, About, Privacy, Terms)

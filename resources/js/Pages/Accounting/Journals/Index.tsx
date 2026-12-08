@@ -1,5 +1,5 @@
 import DashboardLayout from "@/Layouts/DashboardLayout"
-import { Head, useForm } from "@inertiajs/react"
+import { Head, router, useForm } from "@inertiajs/react"
 import { Button } from "@/Components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/Components/ui/table"
 import { Plus, Loader2, Trash2 } from "lucide-react"
@@ -17,8 +17,9 @@ import {
 import { Input } from "@/Components/ui/input"
 import { Label } from "@/Components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/Components/ui/select"
-import { columns } from "./columns"
+import { journalColumns, type JournalEntry } from "./columns"
 import { DataTable } from "@/Components/ui/data-table"
+import { usePermissions } from "@/hooks/use-permissions"
 
 interface JournalLine {
     id: number
@@ -29,17 +30,6 @@ interface JournalLine {
         name: string
         code: string
     }
-}
-
-interface JournalEntry {
-    id: number
-    date: string
-    entry_number: string
-    description: string
-    reference_number: string | null
-    status: string
-    lines: JournalLine[]
-    total_amount: number
 }
 
 interface Props {
@@ -59,7 +49,9 @@ interface LineItem {
 
 export default function Index({ entries, accounts }: Props) {
     const [open, setOpen] = useState(false)
-    const { data, setData, post, processing, errors, reset } = useForm({
+    const [editingEntry, setEditingEntry] = useState<JournalEntry | null>(null)
+    const { can } = usePermissions()
+    const { data, setData, post, put, processing, errors, reset, clearErrors } = useForm({
         date: new Date().toISOString().split('T')[0],
         description: "",
         reference_number: "",
@@ -107,16 +99,45 @@ export default function Index({ entries, accounts }: Props) {
             alert("Journal must balance (Difference must be 0) before posting.")
             return
         }
-        post(route('accounting.journals.store'), {
+        const options = {
             onSuccess: () => {
                 setOpen(false)
+                setEditingEntry(null)
                 reset()
                 setData("lines", [
                     { account_id: "", description: "", debit: 0, credit: 0 },
                     { account_id: "", description: "", debit: 0, credit: 0 },
                 ])
             },
+        }
+        if (editingEntry) {
+            put(route('accounting.journals.update', editingEntry.id), options)
+        } else {
+            post(route('accounting.journals.store'), options)
+        }
+    }
+
+    const editEntry = (entry: JournalEntry) => {
+        clearErrors()
+        setEditingEntry(entry)
+        setData({
+            date: entry.date.slice(0, 10),
+            description: entry.description || "",
+            reference_number: entry.reference_number || "",
+            lines: entry.lines.map(line => ({
+                account_id: String(line.account_id),
+                description: line.description || "",
+                debit: line.type === 'debit' ? Number(line.amount) : 0,
+                credit: line.type === 'credit' ? Number(line.amount) : 0,
+            })),
         })
+        setOpen(true)
+    }
+
+    const voidEntry = (entry: JournalEntry) => {
+        if (window.confirm(`Void journal ${entry.number}? It will remain in the audit history and be excluded from reports.`)) {
+            router.delete(route('accounting.journals.destroy', entry.id))
+        }
     }
 
     return (
@@ -132,15 +153,15 @@ export default function Index({ entries, accounts }: Props) {
                     <div className="flex items-center space-x-2">
                         <Dialog open={open} onOpenChange={setOpen}>
                             <DialogTrigger asChild>
-                                <Button>
+                                <Button onClick={() => { setEditingEntry(null); reset(); clearErrors() }}>
                                     <Plus className="mr-2 h-4 w-4" /> New Journal Entry
                                 </Button>
                             </DialogTrigger>
                             <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
                                 <DialogHeader>
-                                    <DialogTitle>New Journal Entry</DialogTitle>
+                                    <DialogTitle>{editingEntry ? `Edit ${editingEntry.number}` : 'New Journal Entry'}</DialogTitle>
                                     <DialogDescription>
-                                        Create a manual journal entry. Debits must equal Credits.
+                                        {editingEntry ? 'Saving a correction voids the original and posts a new journal entry.' : 'Create a manual journal entry. Debits must equal Credits.'}
                                     </DialogDescription>
                                 </DialogHeader>
                                 <form onSubmit={handleSubmit} className="space-y-6">
@@ -281,7 +302,7 @@ export default function Index({ entries, accounts }: Props) {
                                         </Button>
                                         <Button type="submit" disabled={processing || Math.abs(totals.diff) > 0.01}>
                                             {processing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                            Post Journal Entry
+                                            {editingEntry ? 'Save Correction' : 'Post Journal Entry'}
                                         </Button>
                                     </DialogFooter>
                                 </form>
@@ -292,8 +313,9 @@ export default function Index({ entries, accounts }: Props) {
 
                 <div className="hidden h-full flex-1 flex-col space-y-8 md:flex">
                     <DataTable
-                        columns={columns}
+                        columns={journalColumns(editEntry, voidEntry, can('accounting.edit'), can('accounting.delete'))}
                         data={entries.data}
+                        enableSelection={false}
                     />
                 </div>
             </div>

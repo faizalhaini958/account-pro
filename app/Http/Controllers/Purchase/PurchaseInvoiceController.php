@@ -249,7 +249,7 @@ class PurchaseInvoiceController extends Controller
             foreach ($purchaseInvoice->items as $item) {
                 if ($item->product_id) {
                     $product = \App\Models\Product::find($item->product_id);
-                    if ($product && $product->track_inventory) {
+                    if ($product && $product->type === 'product' && $product->track_inventory) {
                         $this->inventoryService->stockIn(
                             $product,
                             $item->quantity,
@@ -290,7 +290,7 @@ class PurchaseInvoiceController extends Controller
             foreach ($purchaseInvoice->items as $item) {
                 if ($item->product_id) {
                     $product = \App\Models\Product::find($item->product_id);
-                    if ($product && $product->track_inventory) {
+                    if ($product && $product->type === 'product' && $product->track_inventory) {
                         $product->decrement('current_stock', $item->quantity);
                     }
                 }

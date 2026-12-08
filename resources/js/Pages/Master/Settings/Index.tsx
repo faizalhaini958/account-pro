@@ -57,6 +57,7 @@ export default function Index({ tenant, coa_assets, coa_income, coa_liabilities 
         sst_number: tenant.sst_number || "",
         sst_rate: tenant.sst_rate || 6.00,
         logo: null as File | null,
+        remove_logo: false,
         signature: null as File | null,
         signature_name: tenant.signature_name || "",
         remove_signature: false,
@@ -71,6 +72,7 @@ export default function Index({ tenant, coa_assets, coa_income, coa_liabilities 
         const file = e.target.files?.[0]
         if (file) {
             setData("logo", file)
+            setData("remove_logo", false)
             const reader = new FileReader()
             reader.onloadend = () => {
                 setLogoPreview(reader.result as string)
@@ -156,7 +158,7 @@ export default function Index({ tenant, coa_assets, coa_income, coa_liabilities 
                                                     className="cursor-pointer group relative"
                                                 >
                                                     <Avatar className="h-24 w-24 border-2 border-muted">
-                                                        <AvatarImage src={logoPreview || tenant.logo_url} className="object-cover" />
+                                                        <AvatarImage src={data.remove_logo ? undefined : (logoPreview || tenant.logo_url)} className="object-cover" />
                                                         <AvatarFallback className="text-xl font-bold bg-primary/10 text-primary">
                                                             {data.name.substring(0, 2).toUpperCase()}
                                                         </AvatarFallback>
@@ -179,7 +181,7 @@ export default function Index({ tenant, coa_assets, coa_income, coa_liabilities 
                                                         >
                                                             Upload New
                                                         </Button>
-                                                        {(logoPreview || tenant.logo_url) && (
+                                                        {!data.remove_logo && (logoPreview || tenant.logo_url) && (
                                                             <Button
                                                                 variant="ghost"
                                                                 size="sm"
@@ -187,7 +189,9 @@ export default function Index({ tenant, coa_assets, coa_income, coa_liabilities 
                                                                 className="text-red-500 hover:text-red-600 hover:bg-red-50"
                                                                 onClick={() => {
                                                                     setData("logo", null);
+                                                                    setData("remove_logo", true);
                                                                     setLogoPreview(null);
+                                                                    if (fileInputRef.current) fileInputRef.current.value = "";
                                                                 }}
                                                             >
                                                                 Remove

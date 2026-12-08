@@ -40,15 +40,14 @@ class PostingRulesTest extends TestCase
         $customer->shouldReceive('getAttribute')->with('name')->andReturn('Test Customer');
         
         $invoice->shouldReceive('getAttribute')->with('invoice_number')->andReturn('INV-001');
-        $invoice->shouldReceive('getAttribute')->with('total_amount')->andReturn(106.00);
+        $invoice->shouldReceive('getAttribute')->with('total')->andReturn(106.00);
         $invoice->shouldReceive('getAttribute')->with('subtotal')->andReturn(100.00);
         $invoice->shouldReceive('getAttribute')->with('tax_amount')->andReturn(6.00);
         $invoice->shouldReceive('getAttribute')->with('customer')->andReturn($customer);
-        // $invoice->customer = $customer; // Removed causing setAttribute error 
 
         // Mock GL Resolver expectations
         $this->glResolver->shouldReceive('getAccountId')->with('ar_account', '1200')->andReturn(1);
-        $this->glResolver->shouldReceive('getAccountId')->with('sales_account', '4001')->andReturn(2);
+        $this->glResolver->shouldReceive('getAccountId')->with('sales_account', '4100')->andReturn(2);
         $this->glResolver->shouldReceive('getAccountId')->with('tax_payable', '2102')->andReturn(3);
 
         $rule = new SalesInvoicePostingRule($this->glResolver);

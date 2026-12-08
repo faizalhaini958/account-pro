@@ -53,13 +53,13 @@ class ProductController extends Controller
         $product = Product::create([
             // 'tenant_id' => 1,
             'name' => $validated['name'],
-            'sku' => $validated['sku'],
+            'sku' => $validated['sku'] ?? null,
             'type' => $validated['type'],
             'retail_price' => $validated['retail_price'],
             'purchase_cost' => $validated['purchase_cost'],
-            'description' => $validated['description'],
-            'track_inventory' => $validated['track_inventory'] ?? false,
-            'current_stock' => $validated['current_stock'] ?? 0,
+            'description' => $validated['description'] ?? null,
+            'track_inventory' => $validated['type'] === 'product' && ($validated['track_inventory'] ?? false),
+            'current_stock' => $validated['type'] === 'product' ? ($validated['current_stock'] ?? 0) : 0,
             'is_active' => $validated['is_active'] ?? true,
         ]);
 
@@ -100,13 +100,13 @@ class ProductController extends Controller
 
         $product->update([
             'name' => $validated['name'],
-            'sku' => $validated['sku'],
+            'sku' => $validated['sku'] ?? null,
             'type' => $validated['type'],
             'retail_price' => $validated['retail_price'],
             'purchase_cost' => $validated['purchase_cost'],
-            'description' => $validated['description'],
-            'track_inventory' => $validated['track_inventory'] ?? false,
-            'current_stock' => $validated['current_stock'] ?? 0,
+            'description' => $validated['description'] ?? null,
+            'track_inventory' => $validated['type'] === 'product' && ($validated['track_inventory'] ?? false),
+            'current_stock' => $validated['type'] === 'product' ? ($validated['current_stock'] ?? 0) : 0,
             'is_active' => $validated['is_active'] ?? true,
         ]);
 

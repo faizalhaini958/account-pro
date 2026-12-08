@@ -36,7 +36,7 @@ class SubscriptionExpiredNotification extends Notification implements ShouldQueu
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('Your BukuKira Subscription Has Expired')
+            ->subject('Your Buku Kira Subscription Has Expired')
             ->view('emails.subscription.subscription-expired', [
                 'user' => $notifiable,
                 'subscription' => $this->subscription,

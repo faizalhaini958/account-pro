@@ -22,6 +22,7 @@ import {
     Receipt,
     Building2,
     Banknote,
+    Landmark,
 } from "lucide-react"
 
 import {
@@ -99,6 +100,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 items: [
                     { title: t('sales.quotations'), url: "/sales/quotations", permission: 'sales.view' as Permission },
                     { title: t('sales.invoices'), url: "/sales/invoices", permission: 'sales.view' as Permission },
+                    { title: t('cashTransactions.cashSales'), url: "/sales/cash-transactions?type=cash_sale", permission: 'sales.view' as Permission },
                     { title: t('sales.receipts'), url: "/sales/receipts", permission: 'sales.view' as Permission },
                     { title: t('sales.creditNotes'), url: "/sales/credit-notes", permission: 'sales.view' as Permission },
                     { title: t('sales.deliveryOrders'), url: "/sales/delivery-orders", permission: 'sales.view' as Permission },
@@ -140,6 +142,19 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                     { title: t('nav.products'), url: "/inventory/products", permission: 'inventory.view' as Permission },
                     { title: t('nav.categories'), url: "/inventory/categories", permission: 'inventory.view' as Permission },
                     { title: t('nav.stockMovements'), url: "/inventory/movements", permission: 'inventory.view' as Permission },
+                ],
+            },
+            {
+                title: t('nav.assets'),
+                url: "/assets",
+                icon: Landmark,
+                permission: 'assets.view' as Permission,
+                items: [
+                    { title: t('assets.list'), url: "/assets", permission: 'assets.view' as Permission },
+                    { title: t('assets.categories'), url: "/assets/categories", permission: 'assets.view' as Permission },
+                    { title: t('assets.locations'), url: "/assets/locations", permission: 'assets.view' as Permission },
+                    { title: t('assets.depreciation'), url: "/assets/depreciation", permission: 'assets.view' as Permission },
+                    { title: t('assets.maintenance'), url: "/assets/maintenance", permission: 'assets.view' as Permission },
                 ],
             },
             {
@@ -270,7 +285,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             <SidebarFooter>
                 <NavUser user={user} />
                 <div className="p-4 text-xs text-muted-foreground text-center">
-                    © 2026 BukuKira
+                    © 2026 Buku Kira
                 </div>
             </SidebarFooter>
             <SidebarRail />

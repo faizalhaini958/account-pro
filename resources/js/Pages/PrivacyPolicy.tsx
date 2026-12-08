@@ -19,7 +19,7 @@ export default function PrivacyPolicy() {
                         <div className="flex h-11 items-center justify-between">
                             <Link href="/" className="flex items-center gap-2">
                                 <Building2 className="h-6 w-6 text-primary" />
-                                <span className="text-xl font-semibold">BukuKira</span>
+                                <span className="text-xl font-semibold">Buku Kira</span>
                             </Link>
                             <div className="flex items-center gap-4">
                                 <LanguageSwitcher />
@@ -63,7 +63,7 @@ export default function PrivacyPolicy() {
                                 <p className="text-muted-foreground mb-6">
                                     {t(
                                         'privacy.intro.content',
-                                        'BukuKira ("we", "our", or "us") is committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our accounting software service.'
+                                        'Buku Kira ("we", "our", or "us") is committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our accounting software service.'
                                     )}
                                 </p>
 
@@ -173,7 +173,7 @@ export default function PrivacyPolicy() {
                             <div className="col-span-1 md:col-span-2">
                                 <div className="flex items-center gap-2 mb-4">
                                     <Building2 className="h-6 w-6 text-primary" />
-                                    <span className="text-xl font-semibold">BukuKira</span>
+                                    <span className="text-xl font-semibold">Buku Kira</span>
                                 </div>
                                 <p className="text-sm text-muted-foreground max-w-md">
                                     {t('landing.footer.tagline')}

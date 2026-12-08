@@ -37,7 +37,7 @@ class TrialEndingNotification extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject("Your BukuKira Trial Ends in {$this->daysRemaining} Days")
+            ->subject("Your Buku Kira Trial Ends in {$this->daysRemaining} Days")
             ->view('emails.subscription.trial-ending', [
                 'user' => $notifiable,
                 'subscription' => $this->subscription,

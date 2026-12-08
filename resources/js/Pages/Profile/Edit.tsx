@@ -50,6 +50,8 @@ export default function Edit({
     const { t } = useTranslation();
     const [cancelModalOpen, setCancelModalOpen] = useState(false);
     const [changePlanModalOpen, setChangePlanModalOpen] = useState(false);
+    const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>(subscription?.billing_cycle ?? 'monthly');
+    const paidPlans = availablePlans?.filter(plan => plan.id !== subscription?.plan_id && Number(plan.price_monthly) > 0) ?? [];
 
     // Form for cancellation (if needed for post request)
     // Actually, simple router.delete or router.post is enough for cancel
@@ -64,24 +66,19 @@ export default function Edit({
     const handlePlanSelect = (plan: any) => {
         // Simple logic: if new plan price is less than current plan price, it's a downgrade
         // This assumes monthly price comparison is sufficient
-        const currentPrice = subscription.billing_cycle === 'monthly' ? subscription.plan?.price_monthly : subscription.plan?.price_yearly;
-        const newPrice = subscription.billing_cycle === 'monthly' ? plan.price_monthly : plan.price_yearly;
-        // Adjust comparison if cycles might differ, but for now assuming same cycle switch or simple monthly price comparison as proxy for tier
-
-        // Better proxy: compare ids or sort_order if available, or just price_monthly
         const isDowngrade = Number(plan.price_monthly) < Number(subscription.plan?.price_monthly);
 
         if (isDowngrade) {
             setDowngradePlan(plan);
         } else {
             // Use window.location as fallback if router.visit has issues, but router.visit is standard
-            router.visit(route('checkout.index', { plan_id: plan.id }));
+            router.visit(route('checkout.index', { plan_id: plan.id, cycle: billingCycle }));
         }
     };
 
     const confirmDowngrade = () => {
         if (downgradePlan) {
-            router.visit(route('checkout.index', { plan_id: downgradePlan.id }));
+            router.visit(route('checkout.index', { plan_id: downgradePlan.id, cycle: billingCycle }));
         }
     };
 
@@ -200,12 +197,16 @@ export default function Edit({
                                                                     Choose a new plan to upgrade or downgrade your subscription.
                                                                 </DialogDescription>
                                                             </DialogHeader>
+                                                            <div className="flex gap-2">
+                                                                <Button type="button" variant={billingCycle === 'monthly' ? 'default' : 'outline'} onClick={() => setBillingCycle('monthly')}>Monthly</Button>
+                                                                <Button type="button" variant={billingCycle === 'yearly' ? 'default' : 'outline'} onClick={() => setBillingCycle('yearly')}>Yearly</Button>
+                                                            </div>
                                                             <div className="grid gap-4 py-4 md:grid-cols-3">
-                                                                {availablePlans?.filter(plan => plan.id !== subscription.plan_id).map((plan) => (
+                                                                {paidPlans.map((plan) => (
                                                                     <div key={plan.id} className="border rounded-lg p-4 flex flex-col justify-between">
                                                                         <div>
                                                                             <h3 className="font-bold text-lg">{plan.name}</h3>
-                                                                            <p className="text-2xl font-bold mt-2">RM {plan.price_monthly}<span className="text-sm font-normal text-muted-foreground">/mo</span></p>
+                                                                            <p className="text-2xl font-bold mt-2">RM {billingCycle === 'monthly' ? plan.price_monthly : plan.price_yearly}<span className="text-sm font-normal text-muted-foreground">/{billingCycle === 'monthly' ? 'mo' : 'yr'}</span></p>
                                                                             <div className="mt-4 space-y-2">
                                                                                 {plan.features && plan.features.slice(0, 3).map((feature: string, i: number) => (
                                                                                     <div key={i} className="flex items-center text-sm text-muted-foreground">
@@ -220,7 +221,7 @@ export default function Edit({
                                                                         </div>
                                                                     </div>
                                                                 ))}
-                                                                {availablePlans?.filter(plan => plan.id !== subscription.plan_id).length === 0 && (
+                                                                {paidPlans.length === 0 && (
                                                                     <div className="col-span-3 text-center py-8 text-muted-foreground">
                                                                         No other plans available.
                                                                     </div>
@@ -257,7 +258,7 @@ export default function Edit({
                                 ) : (
                                     <div className="text-center py-6 border rounded-md border-dashed">
                                         <p className="text-muted-foreground mb-4">You do not have an active subscription.</p>
-                                        <Link href={route('checkout.index')}>
+                                        <Link href="/">
                                             <Button>View Plans</Button>
                                         </Link>
                                     </div>

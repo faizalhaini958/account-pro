@@ -8,7 +8,10 @@ use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Supplier;
 use App\Models\ExpenseCategory;
+use App\Services\ExpenseCategoryDefaults;
 use App\Models\BankAccount;
+use App\Services\Posting\Rules\CashTransactionPostingRule;
+use App\Services\PostingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -22,6 +25,7 @@ class CashTransactionController extends Controller
     public function index(Request $request)
     {
         $this->authorize('sales.view');
+        app(ExpenseCategoryDefaults::class)->ensureForCurrentTenant();
 
         $query = CashTransaction::with(['customer', 'supplier', 'expenseCategory', 'bankAccount', 'product'])
             ->orderBy('date', 'desc')
@@ -46,10 +50,10 @@ class CashTransactionController extends Controller
 
         // Summary statistics
         $summary = [
-            'total_sales' => CashTransaction::cashSales()->sum('total'),
-            'total_expenses' => CashTransaction::cashExpenses()->sum('total'),
-            'today_sales' => CashTransaction::cashSales()->whereDate('date', today())->sum('total'),
-            'today_expenses' => CashTransaction::cashExpenses()->whereDate('date', today())->sum('total'),
+            'total_sales' => CashTransaction::cashSales()->where('status', 'posted')->sum('total'),
+            'total_expenses' => CashTransaction::cashExpenses()->where('status', 'posted')->sum('total'),
+            'today_sales' => CashTransaction::cashSales()->where('status', 'posted')->whereDate('date', today())->sum('total'),
+            'today_expenses' => CashTransaction::cashExpenses()->where('status', 'posted')->whereDate('date', today())->sum('total'),
         ];
 
         return Inertia::render('Sales/CashTransactions/Index', [
@@ -59,7 +63,7 @@ class CashTransactionController extends Controller
             'customers' => Customer::where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'suppliers' => Supplier::where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'products' => Product::where('is_active', true)->orderBy('name')->get(['id', 'name', 'retail_price', 'sst_applicable']),
-            'expenseCategories' => ExpenseCategory::orderBy('name')->get(['id', 'name']),
+            'expenseCategories' => ExpenseCategory::where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'bankAccounts' => BankAccount::where('is_active', true)->orderBy('bank_name')->get(['id', 'bank_name', 'name', 'account_number']),
         ]);
     }
@@ -298,17 +302,24 @@ class CashTransactionController extends Controller
     /**
      * Post a cash transaction (create journal entries).
      */
-    public function post(CashTransaction $cashTransaction)
+    public function post(CashTransaction $cashTransaction, PostingService $postingService, CashTransactionPostingRule $rule)
     {
         $this->authorize('sales.edit');
 
-        if ($cashTransaction->status === 'posted') {
-            return back()->with('error', 'Transaction is already posted.');
-        }
+        try {
+            DB::transaction(function () use ($cashTransaction, $postingService, $rule) {
+                $transaction = CashTransaction::whereKey($cashTransaction->id)->lockForUpdate()->firstOrFail();
+                if ($transaction->status !== 'draft' || $transaction->journal_entry_id) {
+                    throw new \RuntimeException('Only an unposted draft transaction can be posted.');
+                }
 
-        // TODO: Create journal entries based on transaction type
-        // For now, just mark as posted
-        $cashTransaction->update(['status' => 'posted']);
+                $transaction->load(['bankAccount', 'expenseCategory']);
+                $entry = $postingService->post($transaction, $rule);
+                $transaction->update(['status' => 'posted', 'journal_entry_id' => $entry->id]);
+            });
+        } catch (\RuntimeException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
 
         return back()->with('success', 'Transaction posted successfully.');
     }
@@ -316,16 +327,25 @@ class CashTransactionController extends Controller
     /**
      * Void a cash transaction.
      */
-    public function void(CashTransaction $cashTransaction)
+    public function void(CashTransaction $cashTransaction, PostingService $postingService)
     {
         $this->authorize('sales.edit');
 
-        if ($cashTransaction->status === 'void') {
-            return back()->with('error', 'Transaction is already voided.');
-        }
+        try {
+            DB::transaction(function () use ($cashTransaction, $postingService) {
+                $transaction = CashTransaction::whereKey($cashTransaction->id)->lockForUpdate()->firstOrFail();
+                if ($transaction->status === 'void') {
+                    throw new \RuntimeException('Transaction is already voided.');
+                }
 
-        // TODO: Reverse journal entries if posted
-        $cashTransaction->update(['status' => 'void']);
+                if ($transaction->status === 'posted' && $transaction->journalEntry) {
+                    $postingService->reverse($transaction->journalEntry, 'Cash transaction voided', false);
+                }
+                $transaction->update(['status' => 'void']);
+            });
+        } catch (\RuntimeException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
 
         return back()->with('success', 'Transaction voided successfully.');
     }

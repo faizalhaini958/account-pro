@@ -63,7 +63,8 @@ export function CreateProductModal({ open, onOpenChange, onSuccess }: CreateProd
                 ...data,
                 retail_price: parseFloat(data.retail_price) || 0,
                 purchase_cost: parseFloat(data.purchase_cost) || 0,
-                current_stock: data.track_inventory ? (parseFloat(data.current_stock) || 0) : 0,
+                track_inventory: data.type === "product" && data.track_inventory,
+                current_stock: data.type === "product" && data.track_inventory ? (parseFloat(data.current_stock) || 0) : 0,
             }, {
                 headers: {
                     'Accept': 'application/json',

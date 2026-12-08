@@ -208,7 +208,9 @@ export default function Index({
                             <DialogHeader>
                                 <DialogTitle>{t("cashTransactions.create", "New Cash Transaction")}</DialogTitle>
                                 <DialogDescription>
-                                    {t("cashTransactions.createDescription", "Record a cash sale or expense transaction")}
+                                    {transactionType === "cash_sale"
+                                        ? t("cashTransactions.createDescription", "Save a cash sale without an invoice, then Post it to record income in the ledger.")
+                                        : t("cashTransactions.createExpenseDescription", "Save a cash expense, then Post it to record the expense in the ledger.")}
                                 </DialogDescription>
                             </DialogHeader>
                             <form onSubmit={handleSubmit} className="space-y-6">

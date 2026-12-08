@@ -41,6 +41,9 @@ Route::get('/dashboard', [\App\Http\Controllers\DashboardController::class, 'ind
     ->middleware(['auth', 'verified'])
     ->name('dashboard');
 
+Route::match(['get', 'post'], '/checkout/callback/{gateway}', [\App\Http\Controllers\Subscription\PaymentCallbackController::class, 'handle'])
+    ->name('checkout.callback');
+
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
@@ -52,7 +55,6 @@ Route::middleware('auth')->group(function () {
     // Subscription / Checkout
     Route::get('/checkout', [\App\Http\Controllers\Subscription\CheckoutController::class, 'index'])->name('checkout.index');
     Route::post('/checkout', [\App\Http\Controllers\Subscription\CheckoutController::class, 'store'])->name('checkout.store');
-    Route::any('/checkout/callback/{gateway}', [\App\Http\Controllers\Subscription\PaymentCallbackController::class, 'handle'])->name('checkout.callback');
 
     // Payment redirect routes (for user-facing redirects after payment)
     Route::get('/subscription/payment/success', [\App\Http\Controllers\Subscription\PaymentRedirectController::class, 'success'])->name('subscription.payment.success');
@@ -95,6 +97,7 @@ Route::middleware('auth')->group(function () {
     Route::prefix('sales')->name('sales.')->middleware('permission:sales.view')->group(function () {
         Route::get('customers/{customer}/outstanding-invoices', [\App\Http\Controllers\Sales\ReceiptController::class, 'getOutstandingInvoices'])->name('customers.outstanding-invoices');
         Route::get('receipts/{receipt}/pdf', [\App\Http\Controllers\Sales\ReceiptController::class, 'pdf'])->name('receipts.pdf');
+        Route::get('receipts/{receipt}/evidence', [\App\Http\Controllers\Sales\ReceiptController::class, 'evidence'])->name('receipts.evidence');
         Route::get('invoices/{invoice}/pdf', [\App\Http\Controllers\Sales\SalesInvoiceController::class, 'pdf'])->name('invoices.pdf');
         Route::get('invoices/{invoice}/items', [\App\Http\Controllers\Sales\SalesInvoiceController::class, 'getItems'])->name('invoices.items');
         Route::post('invoices/{invoice}/post', [\App\Http\Controllers\Sales\SalesInvoiceController::class, 'post'])->name('invoices.post');
@@ -119,6 +122,7 @@ Route::middleware('auth')->group(function () {
 
     // Purchase Module
     Route::prefix('purchase')->name('purchase.')->middleware('permission:purchases.view')->group(function () {
+        Route::get('expenses/{expense}/attachment', [\App\Http\Controllers\Purchase\ExpenseController::class, 'attachment'])->name('expenses.attachment');
         Route::get('suppliers/{supplier}/outstanding-invoices', [\App\Http\Controllers\Purchase\PurchaseInvoiceController::class, 'getOutstanding'])->name('suppliers.outstanding-invoices');
         Route::resource('suppliers', \App\Http\Controllers\Purchase\SupplierController::class);
         Route::resource('expense-categories', \App\Http\Controllers\Purchase\ExpenseCategoryController::class);
@@ -190,6 +194,42 @@ Route::middleware('auth')->group(function () {
          Route::resource('products', \App\Http\Controllers\Master\ProductController::class);
          Route::resource('categories', \App\Http\Controllers\Master\ProductCategoryController::class)->parameters(['categories' => 'category']);
          Route::get('movements', function () { return Inertia::render('Inventory/Movements/Index'); })->name('movements.index');
+    });
+
+    // Asset Management Module
+    Route::prefix('assets')->name('assets.')->middleware('permission:assets.view')->group(function () {
+        // Asset List and Create (must be before wildcard routes)
+        Route::get('/', [\App\Http\Controllers\Assets\AssetController::class, 'index'])->name('index');
+        Route::get('/create', [\App\Http\Controllers\Assets\AssetController::class, 'create'])->name('create');
+        Route::post('/', [\App\Http\Controllers\Assets\AssetController::class, 'store'])->name('store');
+
+        // Asset Categories
+        Route::resource('categories', \App\Http\Controllers\Assets\AssetCategoryController::class)->parameters(['categories' => 'category']);
+
+        // Asset Locations
+        Route::get('/locations', [\App\Http\Controllers\Assets\AssetLocationController::class, 'index'])->name('locations.index');
+        Route::post('/locations', [\App\Http\Controllers\Assets\AssetLocationController::class, 'store'])->name('locations.store');
+        Route::patch('/locations/{location}', [\App\Http\Controllers\Assets\AssetLocationController::class, 'update'])->name('locations.update');
+        Route::delete('/locations/{location}', [\App\Http\Controllers\Assets\AssetLocationController::class, 'destroy'])->name('locations.destroy');
+
+        // Depreciation
+        Route::get('/depreciation', [\App\Http\Controllers\Assets\DepreciationController::class, 'index'])->name('depreciation.index');
+        Route::post('/depreciation/calculate', [\App\Http\Controllers\Assets\DepreciationController::class, 'calculate'])->name('depreciation.calculate');
+        Route::post('/depreciation/post', [\App\Http\Controllers\Assets\DepreciationController::class, 'post'])->name('depreciation.post');
+
+        // Maintenance
+        Route::get('/maintenance', [\App\Http\Controllers\Assets\AssetMaintenanceController::class, 'index'])->name('maintenance.index');
+        Route::post('/maintenance', [\App\Http\Controllers\Assets\AssetMaintenanceController::class, 'store'])->name('maintenance.store');
+        Route::patch('/maintenance/{maintenance}', [\App\Http\Controllers\Assets\AssetMaintenanceController::class, 'update'])->name('maintenance.update');
+        Route::delete('/maintenance/{maintenance}', [\App\Http\Controllers\Assets\AssetMaintenanceController::class, 'destroy'])->name('maintenance.destroy');
+
+        // Asset CRUD with wildcard (must be LAST to avoid catching specific routes)
+        Route::get('/{asset}', [\App\Http\Controllers\Assets\AssetController::class, 'show'])->name('show');
+        Route::get('/{asset}/edit', [\App\Http\Controllers\Assets\AssetController::class, 'edit'])->name('edit');
+        Route::patch('/{asset}', [\App\Http\Controllers\Assets\AssetController::class, 'update'])->name('update');
+        Route::delete('/{asset}', [\App\Http\Controllers\Assets\AssetController::class, 'destroy'])->name('destroy');
+        Route::post('/{asset}/dispose', [\App\Http\Controllers\Assets\AssetController::class, 'dispose'])->name('dispose');
+        Route::get('/{asset}/depreciation-schedule', [\App\Http\Controllers\Assets\DepreciationController::class, 'schedule'])->name('depreciation.schedule');
     });
 
     // Audit Logs (Admin only)

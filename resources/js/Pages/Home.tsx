@@ -108,7 +108,7 @@ export default function Home({ canLogin, canRegister, plans }: HomeProps) {
 
     return (
         <>
-            <Head title="BukuKira - Professional Accounting Made Simple" />
+            <Head title="Buku Kira - Professional Accounting Made Simple" />
 
             <div className="min-h-screen bg-background">
                 {/* Header */}
@@ -117,7 +117,7 @@ export default function Home({ canLogin, canRegister, plans }: HomeProps) {
                         <div className="flex h-11 items-center justify-between">
                             <div className="flex items-center gap-2">
                                 <Building2 className="h-6 w-6 text-primary" />
-                                <span className="text-xl font-semibold">BukuKira</span>
+                                <span className="text-xl font-semibold">Buku Kira</span>
                             </div>
                             <div className="flex items-center gap-4">
                                 <LanguageSwitcher />
@@ -400,7 +400,7 @@ export default function Home({ canLogin, canRegister, plans }: HomeProps) {
                             <div className="col-span-1 md:col-span-2">
                                 <div className="flex items-center gap-2 mb-4">
                                     <Building2 className="h-6 w-6 text-primary" />
-                                    <span className="text-xl font-semibold">BukuKira</span>
+                                    <span className="text-xl font-semibold">Buku Kira</span>
                                 </div>
                                 <p className="text-sm text-muted-foreground max-w-md">
                                     {t('landing.footer.tagline')}

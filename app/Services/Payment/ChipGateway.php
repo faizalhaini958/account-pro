@@ -56,7 +56,7 @@ class ChipGateway implements PaymentGatewayInterface
             // For local development, you need to use ngrok or similar tunneling service
             $successCallback = route('checkout.callback', ['gateway' => 'chip']);
             $failureCallback = route('checkout.callback', ['gateway' => 'chip']);
-            $cancelCallback = route('checkout.index');
+            $cancelCallback = route('subscription.payment.failed');
 
             // Redirect URLs - where the user is redirected after payment
             $successRedirect = route('subscription.payment.success');
@@ -155,6 +155,12 @@ class ChipGateway implements PaymentGatewayInterface
             throw new \Exception('Invalid callback data: Missing purchase ID');
         }
 
+        return $this->verifyPurchase($id);
+    }
+
+    public function verifyPurchase(string $id): Transaction
+    {
+
         // Verify payment status with CHIP API to ensure authenticity
         $response = Http::withToken($this->apiKey)
             ->get("{$this->baseUrl}/purchases/{$id}/");
@@ -168,6 +174,9 @@ class ChipGateway implements PaymentGatewayInterface
         }
 
         $data = $response->json();
+        if (($data['id'] ?? null) !== $id || !isset($data['payment']['amount'])) {
+            throw new \Exception('Invalid CHIP purchase response');
+        }
         $status = $this->mapStatus($data['status']);
 
         // Return transaction data (will be saved by the caller)

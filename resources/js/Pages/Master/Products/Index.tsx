@@ -158,16 +158,16 @@ export default function Index({ products, categories }: { products: any; categor
                                             />
                                         </div>
 
-                                        <div className="flex items-center space-x-2">
+                                        {data.type === "product" && <div className="flex items-center space-x-2">
                                             <Checkbox
                                                 id="track_inventory"
                                                 checked={data.track_inventory}
                                                 onCheckedChange={(checked) => setData("track_inventory", !!checked)}
                                             />
                                             <Label htmlFor="track_inventory">{t('products.trackInventory')}</Label>
-                                        </div>
+                                        </div>}
 
-                                        {data.track_inventory && (
+                                        {data.type === "product" && data.track_inventory && (
                                             <>
                                                 <div>
                                                     <Label htmlFor="product_category_id">{t('products.category')}</Label>

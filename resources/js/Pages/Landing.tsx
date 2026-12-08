@@ -70,7 +70,7 @@ export default function Landing({ canLogin, canRegister, plans }: LandingProps) 
 
     return (
         <>
-            <Head title="Welcome to BukuKira" />
+            <Head title="Welcome to Buku Kira" />
 
             <div className="min-h-screen bg-background">
                 {/* Header */}
@@ -78,7 +78,7 @@ export default function Landing({ canLogin, canRegister, plans }: LandingProps) 
                     <div className="container mx-auto px-4 py-4 flex justify-between items-center">
                         <div className="flex items-center gap-2">
                             <Building2 className="h-8 w-8 text-primary" />
-                            <span className="text-2xl font-bold">BukuKira</span>
+                            <span className="text-2xl font-bold">Buku Kira</span>
                         </div>
                         <div className="flex gap-4">
                             {canLogin && (
@@ -221,7 +221,7 @@ export default function Landing({ canLogin, canRegister, plans }: LandingProps) 
                 {/* Footer */}
                 <footer className="border-t mt-20">
                     <div className="container mx-auto px-4 py-8 text-center text-muted-foreground">
-                        <p>© 2026 BukuKira. All rights reserved.</p>
+                        <p>© 2026 Buku Kira. All rights reserved.</p>
                     </div>
                 </footer>
             </div>
@@ -232,7 +232,7 @@ export default function Landing({ canLogin, canRegister, plans }: LandingProps) 
                     <DialogHeader>
                         <DialogTitle className="text-2xl">Welcome Back</DialogTitle>
                         <DialogDescription>
-                            Sign in to your BukuKira account
+                            Sign in to your Buku Kira account
                         </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={handleLogin} className="space-y-4">
@@ -297,7 +297,7 @@ export default function Landing({ canLogin, canRegister, plans }: LandingProps) 
                     <DialogHeader>
                         <DialogTitle className="text-2xl">Create Your Account</DialogTitle>
                         <DialogDescription>
-                            Start your journey with BukuKira today
+                            Start your journey with Buku Kira today
                         </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={handleRegister} className="space-y-4">

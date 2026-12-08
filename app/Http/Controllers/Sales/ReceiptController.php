@@ -66,12 +66,13 @@ class ReceiptController extends Controller
             'payment_method' => 'required|string',
             'amount' => 'required|numeric|min:0.01',
             'notes' => 'nullable|string',
+            'evidence' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
             'allocations' => 'array',
             'allocations.*.invoice_id' => 'required|exists:invoices,id',
             'allocations.*.amount' => 'required|numeric|min:0.01',
         ]);
 
-        DB::transaction(function () use ($validated) {
+        DB::transaction(function () use ($validated, $request) {
             $receipt = Receipt::create([
                 // 'tenant_id' => 1,
                 'customer_id' => $validated['customer_id'],
@@ -83,6 +84,10 @@ class ReceiptController extends Controller
                 'amount' => $validated['amount'],
                 'notes' => $validated['notes'],
             ]);
+
+            if ($request->hasFile('evidence')) {
+                $receipt->update(['evidence_path' => $request->file('evidence')->store('receipts/' . $receipt->id, 'local')]);
+            }
 
             // Handle Allocations
             if (!empty($validated['allocations'])) {
@@ -134,6 +139,14 @@ class ReceiptController extends Controller
         ]);
     }
 
+    public function evidence(Receipt $receipt)
+    {
+        $this->authorize('sales.view');
+        abort_unless($receipt->evidence_path && \Illuminate\Support\Facades\Storage::disk('local')->exists($receipt->evidence_path), 404);
+
+        return \Illuminate\Support\Facades\Storage::disk('local')->download($receipt->evidence_path);
+    }
+
     public function pdf(Receipt $receipt)
     {
         $this->authorize('sales.view');
@@ -177,6 +190,10 @@ class ReceiptController extends Controller
             }
 
             $receipt->delete();
+
+            if ($receipt->evidence_path) {
+                \Illuminate\Support\Facades\Storage::disk('local')->delete($receipt->evidence_path);
+            }
 
             // Reverse GL Posting using PostingService
             $journalEntry = \App\Models\JournalEntry::where('source_type', Receipt::class)

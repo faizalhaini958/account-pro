@@ -18,7 +18,7 @@ interface BankAccount {
     name: string
     account_number: string
     bank_name: string
-    chart_of_account_id: number
+    account_id: number
     is_active: boolean
 }
 
@@ -32,7 +32,7 @@ export default function BankAccountEdit({ bankAccount, chartOfAccounts }: BankAc
         name: bankAccount.name,
         account_number: bankAccount.account_number,
         bank_name: bankAccount.bank_name,
-        chart_of_account_id: bankAccount.chart_of_account_id.toString(),
+        chart_of_account_id: bankAccount.account_id.toString(),
         is_active: bankAccount.is_active,
     })
 

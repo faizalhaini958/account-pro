@@ -4,7 +4,7 @@
 # This script prepares your Laravel app for deployment
 
 echo "======================================"
-echo "BukuKira - Deployment Preparation"
+echo "Buku Kira - Deployment Preparation"
 echo "======================================"
 echo ""
 

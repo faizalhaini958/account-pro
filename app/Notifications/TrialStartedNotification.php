@@ -54,7 +54,7 @@ class TrialStartedNotification extends Notification implements ShouldQueue
     protected function fallbackMessage(string $templateKey, array $data): MailMessage
     {
         return (new MailMessage)
-            ->subject('Welcome to BukuKira - Your Trial Has Started!')
+            ->subject('Welcome to Buku Kira - Your Trial Has Started!')
             ->view('emails.subscription.trial-started', [
                 'user' => (object)['name' => $data['user_name']],
                 'subscription' => $this->subscription,

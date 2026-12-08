@@ -80,6 +80,7 @@ class QuotationController extends Controller
                 $subtotal += $lineTotal;
 
                 $itemsData[] = array_merge($item, [
+                    'product_id' => ($item['product_id'] ?? null) ?: null,
                     'total' => $lineTotal,
                     // Default values for now
                     'discount_amount' => 0,
@@ -93,9 +94,9 @@ class QuotationController extends Controller
                 'customer_id' => $validated['customer_id'],
                 'number' => $number,
                 'date' => $validated['date'],
-                'valid_until' => $validated['valid_until'],
-                'notes' => $validated['notes'],
-                'terms' => $validated['terms'],
+                'valid_until' => $validated['valid_until'] ?? null,
+                'notes' => $validated['notes'] ?? null,
+                'terms' => $validated['terms'] ?? null,
                 'subtotal' => $subtotal,
                 'total' => $subtotal, // Tax not implemented yet
                 'status' => 'draft',
@@ -195,6 +196,7 @@ class QuotationController extends Controller
                 $subtotal += $lineTotal;
 
                 $itemsData[] = array_merge($item, [
+                    'product_id' => ($item['product_id'] ?? null) ?: null,
                     'total' => $lineTotal,
                     // Default values for now, preserving existing logic
                     'discount_amount' => 0,
@@ -206,9 +208,9 @@ class QuotationController extends Controller
             $quotation->update([
                 'customer_id' => $validated['customer_id'],
                 'date' => $validated['date'],
-                'valid_until' => $validated['valid_until'],
-                'notes' => $validated['notes'],
-                'terms' => $validated['terms'],
+                'valid_until' => $validated['valid_until'] ?? null,
+                'notes' => $validated['notes'] ?? null,
+                'terms' => $validated['terms'] ?? null,
                 'subtotal' => $subtotal,
                 'total' => $subtotal,
             ]);

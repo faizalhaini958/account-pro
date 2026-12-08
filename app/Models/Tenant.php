@@ -20,6 +20,7 @@ class Tenant extends Model
         'financial_year_start' => 'date',
         'is_sst_registered' => 'boolean',
         'sst_rate' => 'decimal:2',
+        'einvoice_config' => 'array',
         'einvoice_settings' => 'array',
         'settings' => 'array',
         'is_active' => 'boolean',

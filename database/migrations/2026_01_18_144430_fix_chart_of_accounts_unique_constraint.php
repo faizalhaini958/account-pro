@@ -19,19 +19,21 @@ return new class extends Migration
                 // The base migration should handle this correctly in test environment
             });
         } else {
-            Schema::table('chart_of_accounts', function (Blueprint $table) {
-                try {
+            try {
+                Schema::table('chart_of_accounts', function (Blueprint $table) {
                     $table->dropUnique(['code']);
-                } catch (\Exception $e) {
-                    // Index doesn't exist, that's fine
-                }
+                });
+            } catch (\Exception $e) {
+                // Index doesn't exist, that's fine
+            }
 
-                try {
+            try {
+                Schema::table('chart_of_accounts', function (Blueprint $table) {
                     $table->unique(['tenant_id', 'code'], 'chart_of_accounts_tenant_code_unique');
-                } catch (\Exception $e) {
-                    // Constraint already exists, that's fine
-                }
-            });
+                });
+            } catch (\Exception $e) {
+                // Constraint already exists, that's fine
+            }
         }
     }
 

@@ -35,7 +35,8 @@ class DashboardController extends Controller
 
         // 4. Low Stock Items
         // Assuming reorder_level is nullable, default to 10 if null
-        $lowStock = Product::where('track_inventory', true)
+        $lowStock = Product::where('type', 'product')
+            ->where('track_inventory', true)
             ->where('is_active', true)
             ->whereRaw('current_stock <= COALESCE(reorder_level, 10)')
             ->count();

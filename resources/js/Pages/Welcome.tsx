@@ -108,7 +108,7 @@ export default function Welcome({ canLogin, canRegister }: WelcomeProps) {
 
     return (
         <>
-            <Head title="BukuKira - Modern Accounting Software" />
+            <Head title="Buku Kira - Modern Accounting Software" />
 
             <div className="min-h-screen bg-gradient-to-r from-violet-500 via-purple-500 to-orange-400 font-sans selection:bg-purple-200">
                 {/* Top Notification Bar */}
@@ -125,7 +125,7 @@ export default function Welcome({ canLogin, canRegister }: WelcomeProps) {
                         {/* Logo */}
                         <div className="flex items-center gap-2.5">
                             <span className="text-3xl font-extrabold text-indigo-950 tracking-tighter">
-                                BukuKira
+                                Buku Kira
                             </span>
                         </div>
 
@@ -297,7 +297,7 @@ export default function Welcome({ canLogin, canRegister }: WelcomeProps) {
                             <div className="grid md:grid-cols-4 gap-12 mb-16">
                                 <div>
                                     <div className="flex items-center gap-2 mb-4">
-                                        <span className="text-2xl font-bold text-indigo-950 tracking-tight">BukuKira</span>
+                                        <span className="text-2xl font-bold text-indigo-950 tracking-tight">Buku Kira</span>
                                     </div>
                                     <p className="text-sm text-gray-500">
                                         Modern accounting software for Malaysian businesses.
@@ -329,7 +329,7 @@ export default function Welcome({ canLogin, canRegister }: WelcomeProps) {
                                 </div>
                             </div>
                             <div className="border-t border-gray-100 pt-8 text-center text-gray-400 text-sm">
-                                <p>&copy; 2026 BukuKira. All rights reserved.</p>
+                                <p>&copy; 2026 Buku Kira. All rights reserved.</p>
                             </div>
                         </div>
                     </footer>

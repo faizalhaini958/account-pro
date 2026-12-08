@@ -5,7 +5,7 @@
 
 <p>Hello {{ $user->name }},</p>
 
-<p>We were unable to process your payment for your BukuKira subscription.</p>
+<p>We were unable to process your payment for your Buku Kira subscription.</p>
 
 <div class="info-box" style="border-left-color: #ef4444;">
     <table style="margin: 0; border: none;">

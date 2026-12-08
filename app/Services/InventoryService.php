@@ -207,7 +207,8 @@ class InventoryService
     {
         $tenant = TenantContext::getTenant();
         
-        $products = Product::where('track_inventory', true)
+        $products = Product::where('type', 'product')
+            ->where('track_inventory', true)
             ->where('current_stock', '>', 0)
             ->get();
 
@@ -274,7 +275,8 @@ class InventoryService
      */
     public function getLowStockProducts(int $threshold = 10)
     {
-        return Product::where('track_inventory', true)
+        return Product::where('type', 'product')
+            ->where('track_inventory', true)
             ->where('current_stock', '<=', $threshold)
             ->where('current_stock', '>', 0)
             ->orderBy('current_stock')

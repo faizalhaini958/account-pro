@@ -62,6 +62,9 @@ class RegisteredUserController extends Controller
                 'status' => 'active',
             ]);
 
+            // New signups can use the app immediately without an email verification step.
+            $user->markEmailAsVerified();
+
             // Get the selected plan
             $plan = SubscriptionPlan::where('code', $request->plan_code)->firstOrFail();
 

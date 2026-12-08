@@ -50,12 +50,17 @@ class RoleObserver
             return;
         }
 
+        $tenantId = TenantContext::getId();
+        if ($tenantId === null) {
+            return;
+        }
+
         AuditLog::create([
-            'tenant_id' => TenantContext::getId(),
+            'tenant_id' => $tenantId,
             'user_id' => auth()->id(),
-            'auditable_type' => Role::class,
-            'auditable_id' => $role->id,
-            'event' => 'permissions_synced',
+            'model_type' => Role::class,
+            'model_id' => $role->id,
+            'action' => 'permissions_synced',
             'old_values' => ['permissions' => $oldPermissions],
             'new_values' => ['permissions' => $newPermissions],
             'ip_address' => request()->ip(),
@@ -68,12 +73,17 @@ class RoleObserver
      */
     protected function logAudit(string $event, Role $role, ?array $oldValues, ?array $newValues): void
     {
+        $tenantId = TenantContext::getId();
+        if ($tenantId === null) {
+            return;
+        }
+
         AuditLog::create([
-            'tenant_id' => TenantContext::getId(),
+            'tenant_id' => $tenantId,
             'user_id' => auth()->id(),
-            'auditable_type' => Role::class,
-            'auditable_id' => $role->id,
-            'event' => $event,
+            'model_type' => Role::class,
+            'model_id' => $role->id,
+            'action' => $event,
             'old_values' => $oldValues,
             'new_values' => $newValues,
             'ip_address' => request()->ip(),

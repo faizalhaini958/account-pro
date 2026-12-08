@@ -23,9 +23,9 @@ class UserRoleObserver
         AuditLog::create([
             'tenant_id' => $tenantId,
             'user_id' => auth()->id(),
-            'auditable_type' => User::class,
-            'auditable_id' => $user->id,
-            'event' => 'role_changed',
+            'model_type' => User::class,
+            'model_id' => $user->id,
+            'action' =>'role_changed',
             'old_values' => [
                 'role_id' => $oldRoleId,
                 'role_name' => $oldRole,
@@ -53,9 +53,9 @@ class UserRoleObserver
         AuditLog::create([
             'tenant_id' => $tenantId,
             'user_id' => auth()->id(),
-            'auditable_type' => User::class,
-            'auditable_id' => $user->id,
-            'event' => 'added_to_tenant',
+            'model_type' => User::class,
+            'model_id' => $user->id,
+            'action' =>'added_to_tenant',
             'old_values' => null,
             'new_values' => [
                 'role_id' => $roleId,
@@ -74,9 +74,9 @@ class UserRoleObserver
         AuditLog::create([
             'tenant_id' => $tenantId,
             'user_id' => auth()->id(),
-            'auditable_type' => User::class,
-            'auditable_id' => $user->id,
-            'event' => 'removed_from_tenant',
+            'model_type' => User::class,
+            'model_id' => $user->id,
+            'action' =>'removed_from_tenant',
             'old_values' => ['user_email' => $user->email],
             'new_values' => null,
             'ip_address' => request()->ip(),
@@ -96,9 +96,9 @@ class UserRoleObserver
         AuditLog::create([
             'tenant_id' => TenantContext::getId(),
             'user_id' => auth()->id(),
-            'auditable_type' => User::class,
-            'auditable_id' => $user->id,
-            'event' => 'permissions_modified',
+            'model_type' => User::class,
+            'model_id' => $user->id,
+            'action' =>'permissions_modified',
             'old_values' => ['removed' => $removedPermissions],
             'new_values' => ['added' => $addedPermissions],
             'ip_address' => request()->ip(),

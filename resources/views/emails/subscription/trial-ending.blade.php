@@ -35,5 +35,5 @@
 
 <p>Want to cancel? You can cancel anytime before {{ $subscription->trial_ends_at->format('F j, Y') }} and you won't be charged.</p>
 
-<p>Thank you for using BukuKira!</p>
+<p>Thank you for using Buku Kira!</p>
 @endsection

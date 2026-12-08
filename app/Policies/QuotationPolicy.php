@@ -60,7 +60,7 @@ class QuotationPolicy extends BasePolicy
     /**
      * Determine whether the user can update the quotation.
      */
-    public function update(User $user, Quotation $quotation): bool
+    public function update(User $user, $quotation): bool
     {
         if (!$user->hasPermission('sales.edit')) {
             return false;
@@ -73,7 +73,7 @@ class QuotationPolicy extends BasePolicy
     /**
      * Determine whether the user can delete the quotation.
      */
-    public function delete(User $user, Quotation $quotation): bool
+    public function delete(User $user, $quotation): bool
     {
         if (!$user->hasPermission('sales.delete')) {
             return false;

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ $subject ?? 'BukuKira' }}</title>
+    <title>{{ $subject ?? 'Buku Kira' }}</title>
     <style>
         * {
             margin: 0;
@@ -115,7 +115,7 @@
                     <path d="M3 7h18M3 12h18M3 17h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
                     <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none"/>
                 </svg>
-                BukuKira
+                Buku Kira
             </div>
         </div>
 
@@ -126,7 +126,7 @@
 
         <!-- Footer -->
         <div class="email-footer">
-            <p style="margin-bottom: 8px;">© {{ date('Y') }} BukuKira. All rights reserved.</p>
+            <p style="margin-bottom: 8px;">© {{ date('Y') }} Buku Kira. All rights reserved.</p>
             <p class="text-muted" style="margin-bottom: 16px;">Modern accounting software for Malaysian businesses</p>
 
             <div class="footer-links">

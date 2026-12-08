@@ -209,6 +209,7 @@ class ChartOfAccountController extends Controller
                 ['code' => '3100', 'name' => 'Capital', 'type' => 'equity', 'subtype' => 'capital', 'is_system' => true],
                 ['code' => '3200', 'name' => 'Retained Earnings', 'type' => 'equity', 'subtype' => 'retained_earnings', 'is_system' => true],
                 ['code' => '3300', 'name' => 'Drawings', 'type' => 'equity', 'subtype' => 'drawings', 'is_system' => false],
+                ['code' => '3900', 'name' => 'Opening Balance Equity', 'type' => 'equity', 'subtype' => 'equity', 'is_system' => false],
 
                 // REVENUE / INCOME (4000-4999)
                 ['code' => '4000', 'name' => 'REVENUE', 'type' => 'income', 'subtype' => null, 'is_system' => true],
@@ -248,7 +249,15 @@ class ChartOfAccountController extends Controller
                 ['code' => '6900', 'name' => 'Miscellaneous Expense', 'type' => 'expense', 'subtype' => 'other', 'is_system' => false],
             ];
 
+            $createdCount = 0;
             foreach ($defaultAccounts as $account) {
+                if ($account['code'] === '3900' && \DB::table('chart_of_accounts')
+                    ->where('tenant_id', auth()->user()->current_tenant_id)
+                    ->where('code', '3900')
+                    ->exists()) {
+                    continue;
+                }
+
                 ChartOfAccount::create([
                     'code' => $account['code'],
                     'name' => $account['name'],
@@ -256,14 +265,20 @@ class ChartOfAccountController extends Controller
                     'subtype' => $account['subtype'],
                     'is_system' => $account['is_system'],
                     'is_active' => true,
+                    ...($account['code'] === '3900' ? [
+                        'normal_balance' => 'credit',
+                        'opening_balance_type' => 'credit',
+                        'description' => 'Temporary account for opening balances migrated from the previous accounting system.',
+                    ] : []),
                     // tenant_id is automatically set by TenantScoped trait
                 ]);
+                $createdCount++;
             }
 
             \DB::commit();
 
             return redirect()->route('accounting.coa.index')
-                ->with('success', 'Default Malaysian Chart of Accounts has been created successfully! ' . count($defaultAccounts) . ' accounts loaded.');
+                ->with('success', 'Default Malaysian Chart of Accounts has been created successfully! ' . $createdCount . ' accounts loaded.');
         } catch (\Exception $e) {
             \DB::rollBack();
 

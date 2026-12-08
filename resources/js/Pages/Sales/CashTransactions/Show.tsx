@@ -54,8 +54,8 @@ interface CashTransaction {
         lines: Array<{
             id: number
             account: { id: number; code: string; name: string }
-            debit: number
-            credit: number
+            type: "debit" | "credit"
+            amount: number
         }>
     }
 }
@@ -387,10 +387,10 @@ export default function Show({ transaction }: ShowProps) {
                                                 {line.account.code} - {line.account.name}
                                             </td>
                                             <td className="text-right py-2">
-                                                {line.debit > 0 ? formatCurrency(line.debit) : "-"}
+                                                {line.type === "debit" ? formatCurrency(line.amount) : "-"}
                                             </td>
                                             <td className="text-right py-2">
-                                                {line.credit > 0 ? formatCurrency(line.credit) : "-"}
+                                                {line.type === "credit" ? formatCurrency(line.amount) : "-"}
                                             </td>
                                         </tr>
                                     ))}

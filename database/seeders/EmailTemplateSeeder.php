@@ -25,7 +25,7 @@ class EmailTemplateSeeder extends Seeder
 
 <p>Hello {{user_name}},</p>
 
-<p>Thank you for registering with BukuKira! Please verify your email address by clicking the button below:</p>
+<p>Thank you for registering with Buku Kira! Please verify your email address by clicking the button below:</p>
 
 <a href="{{verification_url}}" class="button">Verify Email Address</a>
 
@@ -69,7 +69,7 @@ class EmailTemplateSeeder extends Seeder
                 'subject' => 'Welcome to {{app_name}} - Your Trial Has Started!',
                 'variables' => ['user_name', 'plan_name', 'trial_end_date', 'price', 'billing_cycle', 'app_name', 'app_url'],
                 'description' => 'Sent when a user starts a trial subscription',
-                'content' => '<h1>Welcome to BukuKira! 🎉</h1>
+                'content' => '<h1>Welcome to Buku Kira! 🎉</h1>
 
 <p>Hello {{user_name}},</p>
 
@@ -134,7 +134,7 @@ class EmailTemplateSeeder extends Seeder
 
 <p>Hello {{user_name}},</p>
 
-<p>We\'ve successfully processed your payment for your BukuKira subscription. Thank you for your continued trust!</p>
+<p>We\'ve successfully processed your payment for your Buku Kira subscription. Thank you for your continued trust!</p>
 
 <div class="info-box">
     <p style="margin: 0;"><strong>Transaction ID:</strong> {{transaction_id}}</p>
@@ -159,7 +159,7 @@ class EmailTemplateSeeder extends Seeder
 
 <p>Hello {{user_name}},</p>
 
-<p>We were unable to process your payment for your BukuKira subscription.</p>
+<p>We were unable to process your payment for your Buku Kira subscription.</p>
 
 <div class="info-box" style="border-left-color: #ef4444;">
     <p style="margin: 0;"><strong>Amount:</strong> {{amount}}</p>

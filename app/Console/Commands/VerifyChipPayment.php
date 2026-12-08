@@ -4,7 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\PaymentGateway;
 use App\Models\Transaction;
-use App\Models\UserSubscription;
+use App\Services\SubscriptionPaymentService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
 
@@ -70,42 +70,15 @@ class VerifyChipPayment extends Command
                 default => 'pending',
             };
 
-            // Update transaction
-            $transaction->update([
-                'status' => $status,
-                'metadata' => array_merge($transaction->metadata ?? [], $data),
-            ]);
+            app(SubscriptionPaymentService::class)->process(
+                $transaction, $status, (string) ($data['payment']['amount'] / 100),
+                $data['purchase']['currency'] ?? 'MYR', $data
+            );
 
             $this->info("✓ Transaction status updated to: {$status}");
 
             if ($status === 'success') {
-                // Activate subscription
-                $subscription = UserSubscription::where('user_id', $transaction->user_id)
-                    ->where('plan_id', $transaction->plan_id)
-                    ->first();
-
-                if ($subscription) {
-                    $duration = $subscription->billing_cycle === 'monthly' ? 1 : 12;
-                    $unit = $subscription->billing_cycle === 'monthly' ? 'month' : 'year';
-
-                    $newEndsAt = $subscription->ends_at && $subscription->ends_at->isFuture()
-                        ? $subscription->ends_at->copy()->add($duration, $unit)
-                        : now()->add($duration, $unit);
-
-                    $subscription->update([
-                        'status' => 'active',
-                        'trial_ends_at' => null,
-                        'ends_at' => $newEndsAt,
-                        'payment_gateway' => 'chip',
-                        'gateway_subscription_id' => $transaction->transaction_id,
-                    ]);
-
-                    $this->info("✓ Subscription activated!");
-                    $this->info("  - Plan: {$subscription->plan->name}");
-                    $this->info("  - Ends at: {$newEndsAt}");
-                } else {
-                    $this->warn('Subscription not found for this transaction');
-                }
+                $this->info('✓ Subscription activated: '.$transaction->fresh()->plan->name);
             }
 
             return 0;

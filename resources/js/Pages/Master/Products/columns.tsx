@@ -80,6 +80,7 @@ export const columns: ColumnDef<Product>[] = [
             return <div className="text-right">{t('products.currentStock')}</div>
         },
         cell: ({ row }) => {
+            if (row.original.type === 'service') return <div className="text-right">—</div>
             const stock = parseFloat(row.getValue("current_stock"))
             return <div className="text-right font-medium">{stock}</div>
         },

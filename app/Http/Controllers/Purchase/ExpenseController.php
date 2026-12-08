@@ -7,6 +7,7 @@ use App\Models\BankAccount;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\Supplier;
+use App\Services\ExpenseCategoryDefaults;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -21,6 +22,7 @@ class ExpenseController extends Controller
     public function index()
     {
         $this->authorize('purchases.view');
+        app(ExpenseCategoryDefaults::class)->ensureForCurrentTenant();
 
         $expenses = Expense::with(['category', 'supplier', 'bankAccount'])
             ->orderByDesc('date')
@@ -41,6 +43,7 @@ class ExpenseController extends Controller
     public function create()
     {
         $this->authorize('purchases.create');
+        app(ExpenseCategoryDefaults::class)->ensureForCurrentTenant();
 
         $categories = ExpenseCategory::where('is_active', true)->orderBy('name')->get();
         $suppliers = Supplier::where('is_active', true)->orderBy('name')->get();
@@ -77,7 +80,9 @@ class ExpenseController extends Controller
             'supplier_id' => 'nullable|exists:suppliers,id',
             'bank_account_id' => 'nullable|exists:bank_accounts,id',
             'payment_method' => 'nullable|string|max:50',
+            'attachment_file' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
         ]);
+        unset($validated['attachment_file']);
 
         // Sanitization handled before validation
         // if (isset($validated['supplier_id']) && $validated['supplier_id'] === '0') {
@@ -88,12 +93,16 @@ class ExpenseController extends Controller
         //     $validated['bank_account_id'] = null;
         // }
 
-        Expense::create([
+        $expense = Expense::create([
             // 'tenant_id' => 1, // Fallback
             ...$validated,
             'number' => $this->numberingService->generate('expense', 'EXP-'),
             'status' => 'posted', // Auto-post for now
         ]);
+
+        if ($request->hasFile('attachment_file')) {
+            $expense->update(['attachment' => $request->file('attachment_file')->store('expenses/' . $expense->id, 'local')]);
+        }
 
         return redirect()->route('purchase.expenses.index')
             ->with('success', 'Expense recorded successfully.');
@@ -102,6 +111,7 @@ class ExpenseController extends Controller
     public function edit(Expense $expense)
     {
         $this->authorize('purchases.edit');
+        app(ExpenseCategoryDefaults::class)->ensureForCurrentTenant();
 
         $categories = ExpenseCategory::where('is_active', true)->orderBy('name')->get();
         $suppliers = Supplier::where('is_active', true)->orderBy('name')->get();
@@ -139,7 +149,9 @@ class ExpenseController extends Controller
             'supplier_id' => 'nullable|exists:suppliers,id',
             'bank_account_id' => 'nullable|exists:bank_accounts,id',
             'payment_method' => 'nullable|string|max:50',
+            'attachment_file' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
         ]);
+        unset($validated['attachment_file']);
 
         // Sanitization handled before validation
         // if (isset($validated['supplier_id']) && $validated['supplier_id'] === '0') {
@@ -152,6 +164,14 @@ class ExpenseController extends Controller
 
         $expense->update($validated);
 
+        if ($request->hasFile('attachment_file')) {
+            $oldAttachment = $expense->attachment;
+            $expense->update(['attachment' => $request->file('attachment_file')->store('expenses/' . $expense->id, 'local')]);
+            if ($oldAttachment) {
+                \Illuminate\Support\Facades\Storage::disk('local')->delete($oldAttachment);
+            }
+        }
+
         return redirect()->route('purchase.expenses.index')
             ->with('success', 'Expense updated successfully.');
     }
@@ -162,7 +182,19 @@ class ExpenseController extends Controller
 
         $expense->delete();
 
+        if ($expense->attachment) {
+            \Illuminate\Support\Facades\Storage::disk('local')->delete($expense->attachment);
+        }
+
         return redirect()->route('purchase.expenses.index')
             ->with('success', 'Expense deleted successfully.');
+    }
+
+    public function attachment(Expense $expense)
+    {
+        $this->authorize('purchases.view');
+        abort_unless($expense->attachment && \Illuminate\Support\Facades\Storage::disk('local')->exists($expense->attachment), 404);
+
+        return \Illuminate\Support\Facades\Storage::disk('local')->download($expense->attachment);
     }
 }

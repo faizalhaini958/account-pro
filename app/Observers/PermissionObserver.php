@@ -53,9 +53,9 @@ class PermissionObserver
         AuditLog::create([
             'tenant_id' => $tenantId,
             'user_id' => auth()->id(),
-            'auditable_type' => Permission::class,
-            'auditable_id' => $permission->id,
-            'event' => $event,
+            'model_type' => Permission::class,
+            'model_id' => $permission->id,
+            'action' => $event,
             'old_values' => $oldValues,
             'new_values' => $newValues,
             'ip_address' => request()->ip(),

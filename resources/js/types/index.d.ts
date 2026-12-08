@@ -78,6 +78,7 @@ export type Permission =
     | 'purchases.view' | 'purchases.create' | 'purchases.edit' | 'purchases.delete' | 'purchases.approve'
     | 'accounting.view' | 'accounting.create' | 'accounting.edit' | 'accounting.delete' | 'accounting.approve'
     | 'inventory.view' | 'inventory.create' | 'inventory.edit' | 'inventory.delete'
+    | 'assets.view' | 'assets.create' | 'assets.edit' | 'assets.delete' | 'assets.approve'
     | 'reports.view' | 'reports.export'
     | 'settings.view' | 'settings.edit'
     | 'users.view' | 'users.create' | 'users.edit' | 'users.delete'

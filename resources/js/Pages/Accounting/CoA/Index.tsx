@@ -51,6 +51,7 @@ interface Account {
     parent_id: number | null
     is_system: boolean
     is_active: boolean
+    normal_balance: 'debit' | 'credit' | null
     parent?: Account
 }
 
@@ -376,6 +377,11 @@ export default function Index({ accounts, parents, types }: Props) {
                                                     <TableCell>
                                                         <div className="flex flex-col">
                                                             <span>{account.name}</span>
+                                                            {account.normal_balance && (
+                                                                <span className="text-xs text-muted-foreground">
+                                                                    Normal balance: {account.normal_balance === 'credit' ? 'Credit' : 'Debit'}
+                                                                </span>
+                                                            )}
                                                             {account.parent && (
                                                                 <span className="text-xs text-muted-foreground">
                                                                     Child of: {account.parent.code} - {account.parent.name}

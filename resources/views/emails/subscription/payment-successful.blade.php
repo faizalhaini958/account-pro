@@ -5,7 +5,7 @@
 
 <p>Hello {{ $user->name }},</p>
 
-<p>We've successfully processed your payment for your BukuKira subscription. Thank you for your continued trust!</p>
+<p>We've successfully processed your payment for your Buku Kira subscription. Thank you for your continued trust!</p>
 
 <div class="info-box">
     <table style="margin: 0; border: none;">

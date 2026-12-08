@@ -36,7 +36,7 @@ class PurchaseInvoicePolicy extends BasePolicy
     /**
      * Determine whether the user can update the purchase invoice.
      */
-    public function update(User $user, PurchaseInvoice $invoice): bool
+    public function update(User $user, $invoice): bool
     {
         if (!$user->hasPermission('purchases.edit')) {
             return false;
@@ -48,7 +48,7 @@ class PurchaseInvoicePolicy extends BasePolicy
     /**
      * Determine whether the user can delete the purchase invoice.
      */
-    public function delete(User $user, PurchaseInvoice $invoice): bool
+    public function delete(User $user, $invoice): bool
     {
         if (!$user->hasPermission('purchases.delete')) {
             return false;

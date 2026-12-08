@@ -7,7 +7,7 @@ export default function Guest({ children }: PropsWithChildren) {
             <div className="mb-6">
                 <Link href="/" className="flex flex-col items-center gap-2">
                     <span className="text-3xl font-extrabold tracking-tighter">
-                        BukuKira
+                        Buku Kira
                     </span>
                     <span className="text-muted-foreground text-sm font-medium tracking-wide">
                         Modern Accounting Software
@@ -20,7 +20,7 @@ export default function Guest({ children }: PropsWithChildren) {
             </div>
 
             <div className="mt-8 text-muted-foreground text-sm">
-                &copy; 2026 BukuKira
+                &copy; 2026 Buku Kira
             </div>
         </div>
     );

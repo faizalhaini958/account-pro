@@ -19,7 +19,7 @@ export default function TermsOfUse() {
                         <div className="flex h-11 items-center justify-between">
                             <Link href="/" className="flex items-center gap-2">
                                 <Building2 className="h-6 w-6 text-primary" />
-                                <span className="text-xl font-semibold">BukuKira</span>
+                                <span className="text-xl font-semibold">Buku Kira</span>
                             </Link>
                             <div className="flex items-center gap-4">
                                 <LanguageSwitcher />
@@ -63,7 +63,7 @@ export default function TermsOfUse() {
                                 <p className="text-muted-foreground mb-6">
                                     {t(
                                         'terms.acceptance.content',
-                                        'By accessing or using BukuKira, you agree to be bound by these Terms of Use. If you do not agree to these terms, please do not use our service.'
+                                        'By accessing or using Buku Kira, you agree to be bound by these Terms of Use. If you do not agree to these terms, please do not use our service.'
                                     )}
                                 </p>
 
@@ -73,7 +73,7 @@ export default function TermsOfUse() {
                                 <p className="text-muted-foreground mb-6">
                                     {t(
                                         'terms.service.content',
-                                        'BukuKira is a cloud-based accounting software designed for Malaysian businesses. We provide tools for invoice management, e-Invoice submission to LHDN, financial reporting, expense tracking, and tax compliance.'
+                                        'Buku Kira is a cloud-based accounting software designed for Malaysian businesses. We provide tools for invoice management, e-Invoice submission to LHDN, financial reporting, expense tracking, and tax compliance.'
                                     )}
                                 </p>
 
@@ -141,7 +141,7 @@ export default function TermsOfUse() {
                                 <p className="text-muted-foreground mb-6">
                                     {t(
                                         'terms.data.content',
-                                        'You retain all rights to your data. We do not claim ownership of any data you upload to BukuKira. You grant us permission to use your data solely to provide our services. You are responsible for the accuracy and legality of your data.'
+                                        'You retain all rights to your data. We do not claim ownership of any data you upload to Buku Kira. You grant us permission to use your data solely to provide our services. You are responsible for the accuracy and legality of your data.'
                                     )}
                                 </p>
 
@@ -151,7 +151,7 @@ export default function TermsOfUse() {
                                 <p className="text-muted-foreground mb-6">
                                     {t(
                                         'terms.compliance.content',
-                                        'While BukuKira helps facilitate e-Invoice submission to LHDN, you remain solely responsible for the accuracy of your tax filings and compliance with Malaysian tax laws. BukuKira is a tool to assist with compliance, not a substitute for professional accounting or legal advice.'
+                                        'While Buku Kira helps facilitate e-Invoice submission to LHDN, you remain solely responsible for the accuracy of your tax filings and compliance with Malaysian tax laws. Buku Kira is a tool to assist with compliance, not a substitute for professional accounting or legal advice.'
                                     )}
                                 </p>
 
@@ -161,7 +161,7 @@ export default function TermsOfUse() {
                                 <p className="text-muted-foreground mb-6">
                                     {t(
                                         'terms.warranty.content',
-                                        'BukuKira is provided "as is" without warranties of any kind. We do not guarantee that the service will be uninterrupted, error-free, or completely secure. You use the service at your own risk.'
+                                        'Buku Kira is provided "as is" without warranties of any kind. We do not guarantee that the service will be uninterrupted, error-free, or completely secure. You use the service at your own risk.'
                                     )}
                                 </p>
 
@@ -171,7 +171,7 @@ export default function TermsOfUse() {
                                 <p className="text-muted-foreground mb-6">
                                     {t(
                                         'terms.limitation.content',
-                                        'To the maximum extent permitted by law, BukuKira shall not be liable for any indirect, incidental, special, or consequential damages arising from your use of the service.'
+                                        'To the maximum extent permitted by law, Buku Kira shall not be liable for any indirect, incidental, special, or consequential damages arising from your use of the service.'
                                     )}
                                 </p>
 
@@ -226,7 +226,7 @@ export default function TermsOfUse() {
                             <div className="col-span-1 md:col-span-2">
                                 <div className="flex items-center gap-2 mb-4">
                                     <Building2 className="h-6 w-6 text-primary" />
-                                    <span className="text-xl font-semibold">BukuKira</span>
+                                    <span className="text-xl font-semibold">Buku Kira</span>
                                 </div>
                                 <p className="text-sm text-muted-foreground max-w-md">
                                     {t('landing.footer.tagline')}

@@ -134,15 +134,15 @@ export default function Edit({ product, categories }: Props) {
                                 <Textarea {...form.register("description")} placeholder={t('products.descriptionPlaceholder')} />
                             </div>
 
-                            <div className="flex items-center space-x-2">
+                            {form.watch("type") === "product" && <div className="flex items-center space-x-2">
                                 <Checkbox
                                     checked={form.watch("track_inventory")}
                                     onCheckedChange={(val) => form.setValue("track_inventory", !!val)}
                                 />
                                 <Label>{t('products.trackInventory')}</Label>
-                            </div>
+                            </div>}
 
-                            {form.watch("track_inventory") && (
+                            {form.watch("type") === "product" && form.watch("track_inventory") && (
                                 <div className="space-y-2">
                                     <Label>{t('products.currentStock')}</Label>
                                     <Input

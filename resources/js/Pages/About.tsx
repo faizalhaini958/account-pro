@@ -43,7 +43,7 @@ export default function About() {
                         <div className="flex h-11 items-center justify-between">
                             <Link href="/" className="flex items-center gap-2">
                                 <Building2 className="h-6 w-6 text-primary" />
-                                <span className="text-xl font-semibold">BukuKira</span>
+                                <span className="text-xl font-semibold">Buku Kira</span>
                             </Link>
                             <div className="flex items-center gap-4">
                                 <LanguageSwitcher />
@@ -64,7 +64,7 @@ export default function About() {
                     <Container>
                         <div className="max-w-3xl mx-auto text-center">
                             <h1 className="text-4xl md:text-5xl font-normal tracking-tight mb-6">
-                                {t('about.hero.title', 'About BukuKira')}
+                                {t('about.hero.title', 'About Buku Kira')}
                             </h1>
                             <p className="text-xl text-muted-foreground mb-8">
                                 {t(
@@ -86,13 +86,13 @@ export default function About() {
                             <p className="text-lg text-muted-foreground text-center mb-8">
                                 {t(
                                     'about.mission.content',
-                                    'We believe that managing finances and staying compliant should not be complicated. BukuKira was created to help Malaysian SMEs and growing businesses streamline their accounting processes, comply with LHDN e-Invoice regulations, and focus on what they do best—growing their business.'
+                                    'We believe that managing finances and staying compliant should not be complicated. Buku Kira was created to help Malaysian SMEs and growing businesses streamline their accounting processes, comply with LHDN e-Invoice regulations, and focus on what they do best—growing their business.'
                                 )}
                             </p>
                             <p className="text-lg text-muted-foreground text-center">
                                 {t(
                                     'about.mission.content2',
-                                    'Built with modern technology and designed with Malaysian businesses in mind, BukuKira provides an intuitive, powerful, and affordable solution for invoice management, financial reporting, and tax compliance.'
+                                    'Built with modern technology and designed with Malaysian businesses in mind, Buku Kira provides an intuitive, powerful, and affordable solution for invoice management, financial reporting, and tax compliance.'
                                 )}
                             </p>
                         </div>
@@ -121,12 +121,12 @@ export default function About() {
                     </Container>
                 </Section>
 
-                {/* Why BukuKira Section */}
+                {/* Why Buku Kira Section */}
                 <Section className="py-16 bg-muted/30">
                     <Container>
                         <div className="max-w-3xl mx-auto">
                             <h2 className="text-3xl font-normal tracking-tight mb-6 text-center">
-                                {t('about.why.title', 'Why Choose BukuKira?')}
+                                {t('about.why.title', 'Why Choose Buku Kira?')}
                             </h2>
                             <div className="space-y-4 text-muted-foreground">
                                 <div className="flex gap-3">
@@ -183,7 +183,7 @@ export default function About() {
                             <div className="col-span-1 md:col-span-2">
                                 <div className="flex items-center gap-2 mb-4">
                                     <Building2 className="h-6 w-6 text-primary" />
-                                    <span className="text-xl font-semibold">BukuKira</span>
+                                    <span className="text-xl font-semibold">Buku Kira</span>
                                 </div>
                                 <p className="text-sm text-muted-foreground max-w-md">
                                     {t('landing.footer.tagline')}
