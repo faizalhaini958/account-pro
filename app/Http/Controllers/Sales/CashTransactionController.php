@@ -50,10 +50,10 @@ class CashTransactionController extends Controller
 
         // Summary statistics
         $summary = [
-            'total_sales' => CashTransaction::cashSales()->where('status', 'posted')->sum('total'),
-            'total_expenses' => CashTransaction::cashExpenses()->where('status', 'posted')->sum('total'),
-            'today_sales' => CashTransaction::cashSales()->where('status', 'posted')->whereDate('date', today())->sum('total'),
-            'today_expenses' => CashTransaction::cashExpenses()->where('status', 'posted')->whereDate('date', today())->sum('total'),
+            'total_sales' => CashTransaction::cashSales()->whereIn('status', ['draft', 'posted'])->sum('total'),
+            'total_expenses' => CashTransaction::cashExpenses()->whereIn('status', ['draft', 'posted'])->sum('total'),
+            'today_sales' => CashTransaction::cashSales()->whereIn('status', ['draft', 'posted'])->whereDate('date', today())->sum('total'),
+            'today_expenses' => CashTransaction::cashExpenses()->whereIn('status', ['draft', 'posted'])->whereDate('date', today())->sum('total'),
         ];
 
         return Inertia::render('Sales/CashTransactions/Index', [

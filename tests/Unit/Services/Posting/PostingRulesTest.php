@@ -113,7 +113,7 @@ class PostingRulesTest extends TestCase
         $customer->shouldReceive('getAttribute')->with('name')->andReturn('Test Customer');
         
         $bankAccount = Mockery::mock(BankAccount::class);
-        $bankAccount->shouldReceive('getAttribute')->with('chart_of_account_id')->andReturn(99);
+        $bankAccount->shouldReceive('getAttribute')->with('account_id')->andReturn(99);
         // $bankAccount->chart_of_account_id = 99; // Removed
 
         $receipt->shouldReceive('getAttribute')->with('reference_number')->andReturn('REC-001');

@@ -191,16 +191,16 @@ function ActionsCell({ tx }: { tx: CashTransaction }) {
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button variant="ghost" className="h-8 w-8 p-0">
-                            <span className="sr-only">Open menu</span>
+                            <span className="sr-only">{t("cashTransactions.openMenu", "Buka menu")}</span>
                             <MoreHorizontal className="h-4 w-4" />
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                        <DropdownMenuLabel>{t("cashTransactions.actions", "Tindakan")}</DropdownMenuLabel>
                         <DropdownMenuItem asChild>
                             <Link href={route("sales.cash-transactions.show", tx.id)}>
                                 <Eye className="mr-2 h-4 w-4" />
-                                View Details
+                                {t("cashTransactions.viewDetails", "Lihat Butiran")}
                             </Link>
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
@@ -212,14 +212,14 @@ function ActionsCell({ tx }: { tx: CashTransaction }) {
                                 </DropdownMenuItem>
                                 <DropdownMenuItem onClick={handleDelete} className="text-destructive">
                                     <Trash2 className="mr-2 h-4 w-4" />
-                                    Delete
+                                    {t("common.delete", "Padam")}
                                 </DropdownMenuItem>
                             </>
                         )}
                         {tx.status === "posted" && (
                             <DropdownMenuItem onClick={handleVoid} className="text-destructive">
                                 <XCircle className="mr-2 h-4 w-4" />
-                                Void Transaction
+                                {t("cashTransactions.voidTransaction", "Batalkan Transaksi")}
                             </DropdownMenuItem>
                         )}
                     </DropdownMenuContent>

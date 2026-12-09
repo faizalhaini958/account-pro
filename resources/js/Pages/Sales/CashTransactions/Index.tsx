@@ -498,7 +498,7 @@ export default function Index({
                 </div>
 
                 <p className="text-sm text-muted-foreground">
-                    {t("cashTransactions.summaryHint", "These totals include confirmed transactions only. Saved transactions awaiting confirmation are not counted.")}
+                    {t("cashTransactions.summaryHint", "Jumlah ini termasuk transaksi yang menunggu pengesahan. Sahkan untuk merekod dalam buku akaun.")}
                 </p>
                 {/* Summary Cards */}
                 <div className="grid gap-4 md:grid-cols-4">

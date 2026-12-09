@@ -277,6 +277,15 @@ class SalesInvoiceController extends Controller
             return back()->with('error', 'Only draft invoices can be posted.');
         }
 
+        // Do not allow posting more than what is in stock.
+        $requested = $invoice->items->whereNotNull('product_id')->groupBy('product_id')->map(fn ($rows) => $rows->sum('quantity'));
+        foreach ($requested as $productId => $qty) {
+            $product = Product::find($productId);
+            if ($product && $product->type === 'product' && $product->track_inventory && $qty > $product->current_stock) {
+                return back()->with('error', "Stok tidak mencukupi untuk {$product->name}: baki stok {$product->current_stock}, diperlukan {$qty}.");
+            }
+        }
+
         DB::transaction(function () use ($invoice) {
             $invoice->update([
                 'status' => 'posted',
@@ -327,7 +336,9 @@ class SalesInvoiceController extends Controller
                 ->first();
 
             if ($journalEntry) {
-                $this->postingService->reverse($journalEntry, 'Void Invoice #' . $invoice->number);
+                // Keep the original entry posted: the reversal cancels it out. Voiding the original too
+                // would leave the reversal alone and show up as income in reports.
+                $this->postingService->reverse($journalEntry, 'Void Invoice #' . $invoice->number, false);
             }
 
             // Reverse inventory updates using InventoryService

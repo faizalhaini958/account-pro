@@ -31,6 +31,11 @@ class Receipt extends Model
         return $this->hasMany(ReceiptAllocation::class);
     }
 
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(Tenant::class);
+    }
+
     public function bankAccount(): BelongsTo
     {
         return $this->belongsTo(BankAccount::class);

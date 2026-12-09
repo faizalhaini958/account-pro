@@ -89,7 +89,7 @@ class ReceiptController extends Controller
                 'reference_number' => $validated['reference_number'] ?? null,
                 'payment_method' => strtolower(str_replace(' ', '_', $validated['payment_method'])),
                 'amount' => $validated['amount'],
-                'notes' => $validated['notes'],
+                'notes' => $validated['notes'] ?? null,
             ]);
 
             if ($request->hasFile('evidence')) {
@@ -209,7 +209,7 @@ class ReceiptController extends Controller
                 ->first();
 
             if ($journalEntry) {
-                $this->postingService->reverse($journalEntry, 'Delete Receipt #' . $receipt->reference_number);
+                $this->postingService->reverse($journalEntry, 'Delete Receipt #' . $receipt->reference_number, false);
             }
         });
 
