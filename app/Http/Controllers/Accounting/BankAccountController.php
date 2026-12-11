@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\BankAccount;
 use App\Models\ChartOfAccount;
 use App\Services\BankReconciliationService;
+use App\Services\OpeningBalanceService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Carbon\Carbon;
 
@@ -70,16 +72,25 @@ class BankAccountController extends Controller
             'account_number' => 'required|string|max:50',
             'bank_name' => 'required|string|max:255',
             'chart_of_account_id' => 'required|exists:chart_of_accounts,id',
+            'opening_balance' => 'nullable|numeric|between:-9999999999999.99,9999999999999.99',
             'is_active' => 'boolean',
         ]);
 
-        BankAccount::create([
-            'name' => $validated['name'],
-            'bank_name' => $validated['bank_name'],
-            'account_number' => $validated['account_number'],
-            'account_id' => $validated['chart_of_account_id'],
-            'is_active' => $validated['is_active'] ?? true,
-        ]);
+        $opening = $validated['opening_balance'] ?? 0;
+        $this->guardOpeningBalance((int) $validated['chart_of_account_id'], $opening);
+
+        app(OpeningBalanceService::class)->rebuildAfter(function () use ($validated, $opening) {
+            BankAccount::create([
+                'name' => $validated['name'],
+                'bank_name' => $validated['bank_name'],
+                'account_number' => $validated['account_number'],
+                'account_id' => $validated['chart_of_account_id'],
+                'opening_balance' => $opening,
+                'is_active' => $validated['is_active'] ?? true,
+            ]);
+
+            return ! OpeningBalanceService::isZero($opening);
+        });
 
         return redirect()->route('accounting.bank-accounts.index')
             ->with('success', 'Bank account created successfully.');
@@ -109,16 +120,30 @@ class BankAccountController extends Controller
             'account_number' => 'required|string|max:50',
             'bank_name' => 'required|string|max:255',
             'chart_of_account_id' => 'required|exists:chart_of_accounts,id',
+            'opening_balance' => 'nullable|numeric|between:-9999999999999.99,9999999999999.99',
             'is_active' => 'boolean',
         ]);
 
-        $bankAccount->update([
-            'name' => $validated['name'],
-            'bank_name' => $validated['bank_name'],
-            'account_number' => $validated['account_number'],
-            'account_id' => $validated['chart_of_account_id'],
-            'is_active' => $validated['is_active'] ?? true,
-        ]);
+        // Older clients do not send the field: keep the stored opening balance.
+        $opening = array_key_exists('opening_balance', $validated)
+            ? ($validated['opening_balance'] ?? 0)
+            : $bankAccount->opening_balance;
+        $this->guardOpeningBalance((int) $validated['chart_of_account_id'], $opening, $bankAccount);
+
+        app(OpeningBalanceService::class)->rebuildAfter(function () use ($bankAccount, $validated, $opening) {
+            $bankAccount = BankAccount::lockForUpdate()->findOrFail($bankAccount->id);
+            $bankAccount->update([
+                'name' => $validated['name'],
+                'bank_name' => $validated['bank_name'],
+                'account_number' => $validated['account_number'],
+                'account_id' => $validated['chart_of_account_id'],
+                'opening_balance' => $opening,
+                'is_active' => $validated['is_active'] ?? true,
+            ]);
+
+            return $bankAccount->wasChanged('opening_balance')
+                || ($bankAccount->wasChanged('account_id') && ! OpeningBalanceService::isZero($bankAccount->opening_balance));
+        });
 
         return redirect()->route('accounting.bank-accounts.index')
             ->with('success', 'Bank account updated successfully.');
@@ -129,10 +154,42 @@ class BankAccountController extends Controller
         // Check if bank account has transactions
         // TODO: Add validation
 
-        $bankAccount->delete();
+        app(OpeningBalanceService::class)->rebuildAfter(function () use ($bankAccount) {
+            $bankAccount->delete();
+
+            // Its opening balance leaves the opening entry with it.
+            return ! OpeningBalanceService::isZero($bankAccount->opening_balance);
+        });
 
         return redirect()->route('accounting.bank-accounts.index')
             ->with('success', 'Bank account deleted successfully.');
+    }
+
+    /**
+     * A GL account takes its opening either from its bank accounts or from its own CoA
+     * field, never both (that would count it twice).
+     *
+     * @throws ValidationException
+     */
+    private function guardOpeningBalance(int $accountId, mixed $opening, ?BankAccount $current = null): void
+    {
+        if (OpeningBalanceService::isZero($opening)) {
+            return;
+        }
+
+        // Unchanged legacy values do not block saving the rest of the form.
+        if ($current && (int) $current->account_id === $accountId
+            && OpeningBalanceService::cents($current->opening_balance) === OpeningBalanceService::cents($opening)) {
+            return;
+        }
+
+        $account = ChartOfAccount::find($accountId);
+        if ($account && ! OpeningBalanceService::isZero($account->opening_balance)) {
+            throw ValidationException::withMessages([
+                'opening_balance' => "Akaun GL {$account->code} sudah mempunyai baki pembukaan dalam Carta Akaun. Kosongkan baki itu dahulu. "
+                    ."(GL account {$account->code} already has an opening balance in the Chart of Accounts. Clear it there first.)",
+            ]);
+        }
     }
 
     /**

@@ -17,8 +17,11 @@ interface Props {
     glRoles: string[]
 }
 
+const naturalSide = (type: string) => (['asset', 'expense', 'cogs'].includes(type) ? 'debit' : 'credit')
+
 export default function Edit({ account, parents, types, hasTransactions, glRoles }: Props) {
     const codeLocked = hasTransactions || glRoles.length > 0
+    const hasOpening = Number(account.opening_balance ?? 0) !== 0
 
     const { data, setData, put, processing, errors } = useForm({
         code: account.code,
@@ -28,6 +31,8 @@ export default function Edit({ account, parents, types, hasTransactions, glRoles
         parent_id: account.parent_id ? account.parent_id.toString() : "",
         description: account.description || "",
         is_active: Boolean(account.is_active),
+        opening_balance: String(account.opening_balance ?? "0"),
+        opening_balance_type: hasOpening ? (account.opening_balance_type as string) : naturalSide(account.type),
     })
 
     const handleSubmit = (e: React.FormEvent) => {
@@ -135,6 +140,39 @@ export default function Edit({ account, parents, types, hasTransactions, glRoles
                                     value={data.description}
                                     onChange={e => setData("description", e.target.value)}
                                 />
+                            </div>
+
+                            <div className="space-y-2 border p-4 rounded-md">
+                                <Label className="text-base">Opening Balance</Label>
+                                <p className="text-sm text-muted-foreground">
+                                    Baki semasa mula menggunakan sistem, dipos sebagai satu jurnal "Opening Balances" berbanding 3900. Untuk akaun bank, tetapkan baki pada akaun bank.
+                                    (Balance when you started using the system, posted as one "Opening Balances" journal against 3900. For bank accounts, set it on the bank account.)
+                                </p>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <Input
+                                        id="opening_balance"
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        value={data.opening_balance}
+                                        onChange={e => setData("opening_balance", e.target.value)}
+                                        disabled={account.code === '3900'}
+                                    />
+                                    <Select
+                                        value={data.opening_balance_type}
+                                        onValueChange={val => setData("opening_balance_type", val)}
+                                        disabled={account.code === '3900'}
+                                    >
+                                        <SelectTrigger>
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="debit">Debit</SelectItem>
+                                            <SelectItem value="credit">Credit</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                {errors.opening_balance && <p className="text-sm text-red-500">{errors.opening_balance}</p>}
                             </div>
 
                             <div className="flex items-center justify-between border p-4 rounded-md">
