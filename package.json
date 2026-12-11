@@ -5,7 +5,8 @@
     "type": "module",
     "scripts": {
         "build": "tsc && vite build",
-        "dev": "vite"
+        "dev": "vite",
+        "i18n:check": "node scripts/check-i18n.mjs"
     },
     "devDependencies": {
         "@headlessui/react": "^2.0.0",

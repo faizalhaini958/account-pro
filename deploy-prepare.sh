@@ -40,6 +40,8 @@ echo ""
 # Step 4: Install and build frontend assets
 echo -e "${YELLOW}Step 4: Building frontend assets...${NC}"
 npm install
+# Every t('key') must exist in Bahasa Malaysia and English (P4-02).
+npm run i18n:check || { echo -e "${RED}Missing translation keys - fix them before deploying.${NC}"; exit 1; }
 npm run build
 echo -e "${GREEN}✓ Frontend assets built${NC}"
 echo ""
