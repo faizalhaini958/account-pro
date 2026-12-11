@@ -4,10 +4,9 @@ namespace App\Http\Controllers\Assets;
 
 use App\Http\Controllers\Controller;
 use App\Models\Asset;
-use App\Models\AssetCategory;
 use App\Models\AssetDepreciation;
-use App\Models\JournalEntry;
-use App\Models\JournalLine;
+use App\Services\Posting\Rules\DepreciationPostingRule;
+use App\Services\PostingService;
 use App\Services\TenantContext;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -140,7 +139,7 @@ class DepreciationController extends Controller
     /**
      * Post depreciation entries to GL.
      */
-    public function post(Request $request)
+    public function post(Request $request, PostingService $postingService, DepreciationPostingRule $rule)
     {
         $this->authorize('assets.approve');
 
@@ -152,87 +151,61 @@ class DepreciationController extends Controller
         $year = $validated['year'];
         $month = $validated['month'];
 
-        DB::transaction(function () use ($year, $month) {
-            $draftDepreciations = AssetDepreciation::with('asset.category')
+        $posted = 0;
+        $failed = [];
+
+        DB::transaction(function () use ($year, $month, $postingService, $rule, &$posted, &$failed) {
+            // Lock the drafts: a repeated or concurrent run re-reads them as posted and skips them.
+            $draftDepreciations = AssetDepreciation::with(['asset' => fn ($q) => $q->withTrashed()->with('category')])
                 ->forPeriod($year, $month)
                 ->draft()
+                ->orderBy('id')
+                ->lockForUpdate()
                 ->get();
 
-            if ($draftDepreciations->isEmpty()) {
-                return;
-            }
+            // One journal entry per asset, referencing its AssetDepreciation record.
+            foreach ($draftDepreciations as $depreciation) {
+                try {
+                    DB::transaction(function () use ($depreciation, $postingService, $rule) {
+                        $journalEntry = $postingService->post($depreciation, $rule);
 
-            // Group by category for batch posting
-            $groupedByCategory = $draftDepreciations->groupBy(fn($d) => $d->asset->asset_category_id ?? 0);
+                        $depreciation->update([
+                            'journal_entry_id' => $journalEntry->id,
+                            'status' => 'posted',
+                            'posted_at' => now(),
+                        ]);
 
-            foreach ($groupedByCategory as $categoryId => $depreciations) {
-                $category = $categoryId ? AssetCategory::find($categoryId) : null;
-                $totalAmount = $depreciations->sum('depreciation_amount');
-
-                // Get GL accounts (from category or first asset)
-                $firstAsset = $depreciations->first()->asset;
-                $depreciationAccountId = $firstAsset->depreciation_account_id
-                    ?? $category?->depreciation_account_id;
-                $accumulatedAccountId = $firstAsset->accumulated_depreciation_account_id
-                    ?? $category?->accumulated_depreciation_account_id;
-
-                if (!$depreciationAccountId || !$accumulatedAccountId) {
-                    continue; // Skip if no GL accounts configured
-                }
-
-                // Create journal entry
-                $journalEntry = JournalEntry::create([
-                    'tenant_id' => TenantContext::getTenantId(),
-                    'entry_number' => 'DEP-' . $year . str_pad($month, 2, '0', STR_PAD_LEFT) . '-' . ($categoryId ?: 'GEN'),
-                    'date' => Carbon::createFromDate($year, $month, 1)->endOfMonth(),
-                    'reference' => 'Asset Depreciation - ' . ($category?->name ?? 'General'),
-                    'description' => "Monthly depreciation for " . Carbon::createFromDate($year, $month, 1)->format('F Y'),
-                    'status' => 'posted',
-                    'posted_at' => now(),
-                ]);
-
-                // Debit: Depreciation Expense
-                JournalLine::create([
-                    'journal_entry_id' => $journalEntry->id,
-                    'chart_of_account_id' => $depreciationAccountId,
-                    'description' => 'Depreciation expense',
-                    'debit' => $totalAmount,
-                    'credit' => 0,
-                ]);
-
-                // Credit: Accumulated Depreciation
-                JournalLine::create([
-                    'journal_entry_id' => $journalEntry->id,
-                    'chart_of_account_id' => $accumulatedAccountId,
-                    'description' => 'Accumulated depreciation',
-                    'debit' => 0,
-                    'credit' => $totalAmount,
-                ]);
-
-                // Update depreciation records and assets
-                foreach ($depreciations as $depreciation) {
-                    $depreciation->update([
-                        'journal_entry_id' => $journalEntry->id,
-                        'status' => 'posted',
-                        'posted_at' => now(),
-                    ]);
-
-                    // Update asset values
-                    $asset = $depreciation->asset;
-                    $asset->update([
-                        'accumulated_depreciation' => $depreciation->accumulated_depreciation,
-                        'current_book_value' => $depreciation->closing_book_value,
-                        'last_depreciation_date' => $depreciation->depreciation_date,
-                        'status' => $depreciation->closing_book_value <= $asset->salvage_value
-                            ? 'fully_depreciated'
-                            : $asset->status,
-                    ]);
+                        // Update asset values
+                        $asset = $depreciation->asset;
+                        $asset->update([
+                            'accumulated_depreciation' => $depreciation->accumulated_depreciation,
+                            'current_book_value' => $depreciation->closing_book_value,
+                            'last_depreciation_date' => $depreciation->depreciation_date,
+                            'status' => $depreciation->closing_book_value <= $asset->salvage_value
+                                ? 'fully_depreciated'
+                                : $asset->status,
+                        ]);
+                    });
+                    $posted++;
+                } catch (\RuntimeException $e) {
+                    if ($e instanceof \PDOException) {
+                        throw $e;
+                    }
+                    // Missing GL accounts: leave this record as draft and post the rest.
+                    $failed[] = $e->getMessage();
                 }
             }
         });
 
-        return redirect()->route('assets.depreciation.index', ['year' => $year, 'month' => $month])
-            ->with('success', 'Depreciation entries posted to General Ledger.');
+        $redirect = redirect()->route('assets.depreciation.index', ['year' => $year, 'month' => $month]);
+
+        if ($failed) {
+            return $redirect
+                ->with('success', "Depreciation entries posted to General Ledger: {$posted}.")
+                ->with('error', count($failed).' not posted (left as draft): '.implode(' ', array_unique($failed)));
+        }
+
+        return $redirect->with('success', 'Depreciation entries posted to General Ledger.');
     }
 
     /**
