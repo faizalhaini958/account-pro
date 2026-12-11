@@ -33,6 +33,13 @@ export default function ReportsIndex() {
             href: route('reports.ar-aging'),
             color: "text-orange-600",
         },
+        {
+            name: "SST Summary",
+            description: "Output SST by rate, credit notes and GL check",
+            icon: DollarSign,
+            href: route('reports.sst-summary'),
+            color: "text-red-600",
+        },
     ]
 
     return (

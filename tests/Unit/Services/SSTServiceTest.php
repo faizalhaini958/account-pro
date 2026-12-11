@@ -102,6 +102,7 @@ class SSTServiceTest extends TestCase
 
         $this->assertEquals(500.00, $result['output_tax']);
         $this->assertEquals(200.00, $result['input_tax']);
-        $this->assertEquals(300.00, $result['net_payable']);
+        // Malaysian SST has no input-tax credit (decision D2): purchase SST is not deducted.
+        $this->assertEquals(500.00, $result['net_payable']);
     }
 }

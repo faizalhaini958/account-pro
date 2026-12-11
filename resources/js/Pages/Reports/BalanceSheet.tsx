@@ -35,6 +35,8 @@ interface BalanceSheetProps {
             total: number
         }
         total_liabilities_and_equity: number
+        difference?: number
+        balanced?: boolean
     }
     filters: {
         as_of_date: string
@@ -178,6 +180,14 @@ export default function BalanceSheet({ report, filters }: BalanceSheetProps) {
                                     {formatCurrency(report.total_liabilities_and_equity)}
                                 </span>
                             </div>
+
+                            {/* P2-03: must always be zero; shown in red if the books ever disagree. */}
+                            {report.difference !== undefined && Number(report.difference) !== 0 && (
+                                <div className="flex justify-between font-bold pt-2 text-red-600">
+                                    <span>Perbezaan / Difference (Assets − Liabilities − Equity)</span>
+                                    <span>{formatCurrency(Number(report.difference))}</span>
+                                </div>
+                            )}
                         </CardContent>
                     </Card>
                 </div>

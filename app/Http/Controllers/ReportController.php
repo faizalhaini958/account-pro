@@ -297,15 +297,17 @@ class ReportController extends Controller
                 ['Total SST Collected', $report['sales']['total_sst']],
                 ['Transactions', $report['sales']['transaction_count']],
                 [''],
-                ['PURCHASES (INPUT TAX)'],
+                ['PURCHASES (SST PAID, NOT CLAIMABLE)'],
                 ['Total Purchases', $report['purchases']['total_purchases']],
                 ['Total SST Paid', $report['purchases']['total_sst']],
                 ['Transactions', $report['purchases']['transaction_count']],
                 [''],
                 ['SUMMARY'],
                 ['Output Tax', $report['summary']['output_tax']],
-                ['Input Tax', $report['summary']['input_tax']],
+                ['Credit Notes SST', $report['credit_notes']['total_sst']],
                 ['Net SST Payable', $report['summary']['net_sst_payable']],
+                ['GL SST Payable Movement', $report['gl_check']['gl_output_tax'] ?? 'n/a'],
+                ['Difference', $report['gl_check']['difference'] ?? 'n/a'],
             ];
 
             return $this->exportService->toCSV(

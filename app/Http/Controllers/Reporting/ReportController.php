@@ -24,14 +24,14 @@ class ReportController extends Controller
 
         $invoices = Invoice::with('customer')
             ->whereBetween('date', [$startDate, $endDate])
-            ->where('status', '!=', 'void')
+            ->issued() // P2-04: drafts are not sales
             ->orderBy('date')
             ->get();
 
         // Chart Data: Sales per Day
         $chartData = Invoice::selectRaw('DATE(date) as date, SUM(total) as total')
             ->whereBetween('date', [$startDate, $endDate])
-            ->where('status', '!=', 'void')
+            ->issued()
             ->groupBy('date')
             ->orderBy('date')
             ->get();

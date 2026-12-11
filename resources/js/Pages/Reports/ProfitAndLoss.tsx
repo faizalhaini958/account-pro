@@ -29,6 +29,15 @@ interface ProfitAndLossProps {
             }>
             total: number
         }
+        cost_of_sales?: {
+            accounts: Array<{
+                account_code: string
+                account_name: string
+                amount: number
+            }>
+            total: number
+        }
+        gross_profit?: number
         net_profit: number
     }
     filters: {
@@ -135,6 +144,33 @@ export default function ProfitAndLoss({ report, filters }: ProfitAndLossProps) {
                                 </div>
                             </div>
                         </div>
+
+                        {/* Cost of Sales + Gross Profit (P2-03) */}
+                        {report.cost_of_sales && (
+                            <div className="mb-6">
+                                <h3 className="font-semibold text-lg mb-3">Cost of Sales</h3>
+                                <div className="space-y-2">
+                                    {report.cost_of_sales.accounts.map((account) => (
+                                        <div key={account.account_code} className="flex justify-between text-sm">
+                                            <span className="text-muted-foreground">
+                                                {account.account_code} - {account.account_name}
+                                            </span>
+                                            <span>{formatCurrency(account.amount)}</span>
+                                        </div>
+                                    ))}
+                                    <div className="flex justify-between font-semibold pt-2 border-t">
+                                        <span>Total Cost of Sales</span>
+                                        <span className="text-red-600">{formatCurrency(report.cost_of_sales.total)}</span>
+                                    </div>
+                                </div>
+                                <div className="flex justify-between text-lg font-bold pt-3 mt-3 border-t">
+                                    <span>Gross Profit</span>
+                                    <span className={(report.gross_profit ?? 0) >= 0 ? 'text-green-600' : 'text-red-600'}>
+                                        {formatCurrency(report.gross_profit ?? 0)}
+                                    </span>
+                                </div>
+                            </div>
+                        )}
 
                         {/* Expenses Section */}
                         <div className="mb-6">

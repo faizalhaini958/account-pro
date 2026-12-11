@@ -76,6 +76,30 @@
         </tbody>
     </table>
 
+    {{-- Cost of Sales + Gross Profit (P2-03) --}}
+    @if(!empty($report['cost_of_sales']['accounts']))
+    <div class="text-sm font-bold text-primary uppercase mb-2 mt-6" style="border-bottom: 2px solid #e2e8f0; padding-bottom: 5px;">Cost of Sales</div>
+    <table class="items-table">
+        <tbody>
+            @foreach($report['cost_of_sales']['accounts'] as $account)
+                <tr>
+                    <td width="15%" class="text-muted">{{ $account['account_code'] }}</td>
+                    <td width="60%">{{ $account['account_name'] }}</td>
+                    <td width="25%" class="text-right">{{ number_format($account['amount'], 2) }}</td>
+                </tr>
+            @endforeach
+            <tr style="background-color: #f8fafc;">
+                <td colspan="2" class="text-right font-bold">Total Cost of Sales</td>
+                <td class="text-right font-bold">{{ number_format($report['cost_of_sales']['total'], 2) }}</td>
+            </tr>
+            <tr>
+                <td colspan="2" class="text-right font-bold">Gross Profit</td>
+                <td class="text-right font-bold">{{ number_format($report['gross_profit'], 2) }}</td>
+            </tr>
+        </tbody>
+    </table>
+    @endif
+
     {{-- Expenses Section --}}
     <div class="text-sm font-bold text-primary uppercase mb-2 mt-6" style="border-bottom: 2px solid #e2e8f0; padding-bottom: 5px;">Expenses</div>
     <table class="items-table">

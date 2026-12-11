@@ -8,290 +8,230 @@ use App\Models\JournalLine;
 use App\Services\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 
 class ReportService
 {
+    /** Account types whose balance is naturally a debit. Everything else is credit-normal. */
+    private const DEBIT_NORMAL = ['asset', 'expense', 'cogs'];
+
     /**
-     * Generate Profit & Loss Report
-     * 
-     * @param Carbon $startDate
-     * @param Carbon $endDate
-     * @return array
+     * Profit & loss for a period (P2-03).
+     *
+     * Revenue (income) − Cost of Sales (cogs) = Gross Profit; − Operating Expenses = Net Profit.
+     * Amounts carry their natural sign: a contra account such as 4900 Sales Returns shows
+     * as a negative inside Revenue.
      */
     public function profitAndLoss(Carbon $startDate, Carbon $endDate): array
     {
-        $tenant = TenantContext::getTenant();
-        
-        // Get all income and expense accounts
-        $incomeAccounts = ChartOfAccount::where('type', 'income')->get();
-        $expenseAccounts = ChartOfAccount::where('type', 'expense')->get();
-        
-        $income = [];
-        $totalIncome = 0;
-        
-        foreach ($incomeAccounts as $account) {
-            $balance = $this->getAccountBalance($account, $startDate, $endDate);
-            if ($balance != 0) {
-                $income[] = [
-                    'account_code' => $account->code,
-                    'account_name' => $account->name,
-                    'amount' => abs($balance), // Income is credit, show as positive
-                ];
-                $totalIncome += abs($balance);
+        $accounts = $this->accounts();
+        $balances = $this->balances($startDate->toDateString(), $endDate->toDateString());
+        $directExpenses = $this->directExpenses($startDate->toDateString(), $endDate->toDateString());
+
+        $income = $this->section($accounts->where('type', 'income'), $balances);
+        $costOfSales = $this->section($accounts->where('type', 'cogs'), $balances);
+        $expenses = $this->section($accounts->where('type', 'expense'), $balances, $directExpenses);
+
+        $grossProfit = round($income['total'] - $costOfSales['total'], 2);
+
+        return [
+            'period' => [
+                'start' => $startDate->format('Y-m-d'),
+                'end' => $endDate->format('Y-m-d'),
+            ],
+            'income' => $income,
+            'cost_of_sales' => $costOfSales,
+            'gross_profit' => $grossProfit,
+            'expenses' => $expenses,
+            'net_profit' => round($grossProfit - $expenses['total'], 2),
+        ];
+    }
+
+    /**
+     * Balance sheet as of a date (P2-03): Assets = Liabilities + Equity, where equity
+     * includes retained earnings (all profit to date, same maths as the P&L).
+     */
+    public function balanceSheet(Carbon $asOfDate): array
+    {
+        $accounts = $this->accounts();
+        $balances = $this->balances(null, $asOfDate->toDateString());
+
+        $assets = $this->section($accounts->where('type', 'asset'), $balances);
+        $liabilities = $this->section($accounts->where('type', 'liability'), $balances);
+        $equity = $this->section($accounts->where('type', 'equity'), $balances);
+
+        $retainedEarnings = $this->profitFromBalances($accounts, $balances, $this->directExpenses(null, $asOfDate->toDateString()));
+        if (round($retainedEarnings, 2) != 0) {
+            $equity['accounts'][] = [
+                'account_code' => 'RE',
+                'account_name' => 'Retained Earnings',
+                'amount' => $retainedEarnings,
+            ];
+            $equity['total'] = round($equity['total'] + $retainedEarnings, 2);
+        }
+
+        $liabilitiesAndEquity = round($liabilities['total'] + $equity['total'], 2);
+        $difference = round($assets['total'] - $liabilitiesAndEquity, 2);
+
+        return [
+            'as_of_date' => $asOfDate->format('Y-m-d'),
+            'assets' => $assets,
+            'liabilities' => $liabilities,
+            'equity' => $equity,
+            'retained_earnings' => $retainedEarnings,
+            'total_liabilities_and_equity' => $liabilitiesAndEquity,
+            // Must be 0. Non-zero means something posts outside the ledger (e.g. direct expenses before P2-11).
+            'difference' => $difference,
+            'balanced' => $difference == 0,
+        ];
+    }
+
+    /**
+     * Trial balance as of a date: one row per account with a non-zero balance,
+     * shown in the debit or credit column.
+     */
+    public function trialBalance(Carbon $asOfDate): array
+    {
+        $accounts = $this->accounts();
+        $balances = $this->balances(null, $asOfDate->toDateString());
+
+        $rows = [];
+        $totalDebit = 0.0;
+        $totalCredit = 0.0;
+
+        foreach ($accounts as $account) {
+            $row = $balances->get($account->id);
+            $net = $row ? round((float) $row->dr - (float) $row->cr, 2) : 0.0;
+            if ($net == 0) {
+                continue;
+            }
+
+            $debit = $net > 0 ? $net : 0;
+            $credit = $net < 0 ? -$net : 0;
+            $rows[] = [
+                'account_code' => $account->code,
+                'account_name' => $account->name,
+                'account_type' => $account->type,
+                'debit' => $debit,
+                'credit' => $credit,
+            ];
+            $totalDebit += $debit;
+            $totalCredit += $credit;
+        }
+
+        return [
+            'as_of_date' => $asOfDate->format('Y-m-d'),
+            'accounts' => $rows,
+            'total_debit' => round($totalDebit, 2),
+            'total_credit' => round($totalCredit, 2),
+            'balanced' => round($totalDebit - $totalCredit, 2) == 0,
+        ];
+    }
+
+    /**
+     * All accounts of the tenant, ordered by code. Soft-deleted accounts are included so
+     * their posted lines still count (the books must balance).
+     */
+    private function accounts(): Collection
+    {
+        return ChartOfAccount::withTrashed()->orderBy('code')->get(['id', 'code', 'name', 'type']);
+    }
+
+    /**
+     * Debit and credit totals per account for posted entries in a date range, in ONE query.
+     *
+     * @return Collection<int, object{account_id:int, dr:string, cr:string}>
+     */
+    private function balances(?string $from, string $to): Collection
+    {
+        return JournalLine::query()
+            ->join('journal_entries as je', 'je.id', '=', 'journal_lines.journal_entry_id')
+            ->where('je.tenant_id', TenantContext::getTenantId())
+            ->where('je.status', 'posted')
+            ->whereNull('je.deleted_at')
+            ->when($from, fn ($q) => $q->where('je.date', '>=', $from))
+            ->where('je.date', '<=', $to)
+            ->groupBy('journal_lines.account_id')
+            ->selectRaw("journal_lines.account_id,
+                SUM(CASE WHEN journal_lines.type = 'debit' THEN journal_lines.amount ELSE 0 END) AS dr,
+                SUM(CASE WHEN journal_lines.type = 'credit' THEN journal_lines.amount ELSE 0 END) AS cr")
+            ->toBase()
+            ->get()
+            ->keyBy('account_id');
+    }
+
+    /** Balance in the account's natural direction (no abs(): contra accounts go negative). */
+    private function natural(object $account, ?object $row): float
+    {
+        if (! $row) {
+            return 0.0;
+        }
+
+        return in_array($account->type, self::DEBIT_NORMAL, true)
+            ? round((float) $row->dr - (float) $row->cr, 2)
+            : round((float) $row->cr - (float) $row->dr, 2);
+    }
+
+    /**
+     * @param  Collection<int, float>|null  $extra  amounts per account id added on top (direct expenses)
+     */
+    private function section(Collection $accounts, Collection $balances, ?Collection $extra = null): array
+    {
+        $rows = [];
+        $total = 0.0;
+
+        foreach ($accounts as $account) {
+            $amount = round($this->natural($account, $balances->get($account->id)) + (float) ($extra?->get($account->id) ?? 0), 2);
+            if ($amount == 0) {
+                continue;
+            }
+            $rows[] = ['account_code' => $account->code, 'account_name' => $account->name, 'amount' => $amount];
+            $total += $amount;
+        }
+
+        // Direct expenses whose category has no (expense) account mapping.
+        if ($extra) {
+            $known = $accounts->pluck('id')->map(fn ($id) => (string) $id)->all();
+            $unmapped = round($extra->reject(fn ($amount, $accountId) => in_array((string) $accountId, $known, true))->sum(), 2);
+            if ($unmapped != 0) {
+                $rows[] = ['account_code' => 'UNMAPPED', 'account_name' => 'Expenses without an account mapping', 'amount' => $unmapped];
+                $total += $unmapped;
             }
         }
-        
-        $expenses = [];
-        $totalExpenses = 0;
 
-        // The Expenses form marks records posted without creating journal entries.
-        // Include only records without a linked entry so later posting cannot double count them.
-        $directExpenses = Expense::query()
+        return ['accounts' => $rows, 'total' => round($total, 2)];
+    }
+
+    /** Income − cost of sales − expenses (incl. direct expenses), all from one balance set. */
+    private function profitFromBalances(Collection $accounts, Collection $balances, Collection $directExpenses): float
+    {
+        $sum = fn (string $type) => $accounts->where('type', $type)->sum(fn ($a) => $this->natural($a, $balances->get($a->id)));
+
+        return round($sum('income') - $sum('cogs') - $sum('expense') - (float) $directExpenses->sum(), 2);
+    }
+
+    /**
+     * Expenses saved as "posted" without a journal entry (pre-P2-11 data), per account id.
+     * Counted in the P&L AND in retained earnings so both agree. Remove once the
+     * expense backfill (P2-11) has run.
+     *
+     * @return Collection<int|string, float>
+     */
+    private function directExpenses(?string $from, string $to): Collection
+    {
+        return Expense::query()
             ->leftJoin('expense_categories', function ($join) {
                 $join->on('expense_categories.id', '=', 'expenses.expense_category_id')
                     ->on('expense_categories.tenant_id', '=', 'expenses.tenant_id');
             })
             ->where('expenses.status', 'posted')
             ->whereNull('expenses.journal_entry_id')
-            ->whereBetween('expenses.date', [$startDate->toDateString(), $endDate->toDateString()])
+            ->when($from, fn ($q) => $q->where('expenses.date', '>=', $from))
+            ->where('expenses.date', '<=', $to)
             ->selectRaw('expense_categories.account_id as account_id, SUM(expenses.amount) as total')
             ->groupBy('expense_categories.account_id')
-            ->pluck('total', 'account_id');
-        
-        foreach ($expenseAccounts as $account) {
-            $balance = $this->getAccountBalance($account, $startDate, $endDate)
-                + (float) ($directExpenses[$account->id] ?? 0);
-            if ($balance != 0) {
-                $expenses[] = [
-                    'account_code' => $account->code,
-                    'account_name' => $account->name,
-                    'amount' => abs($balance), // Expense is debit, show as positive
-                ];
-                $totalExpenses += abs($balance);
-            }
-        }
-
-        $expenseAccountIds = $expenseAccounts->pluck('id')->map(fn ($id) => (string) $id)->all();
-        $unmappedExpenses = $directExpenses
-            ->reject(fn ($amount, $accountId) => in_array((string) $accountId, $expenseAccountIds, true))
-            ->sum();
-        if ($unmappedExpenses > 0) {
-            $expenses[] = [
-                'account_code' => 'UNMAPPED',
-                'account_name' => 'Expenses without an account mapping',
-                'amount' => $unmappedExpenses,
-            ];
-            $totalExpenses += $unmappedExpenses;
-        }
-        
-        $netProfit = $totalIncome - $totalExpenses;
-        
-        return [
-            'period' => [
-                'start' => $startDate->format('Y-m-d'),
-                'end' => $endDate->format('Y-m-d'),
-            ],
-            'income' => [
-                'accounts' => $income,
-                'total' => $totalIncome,
-            ],
-            'expenses' => [
-                'accounts' => $expenses,
-                'total' => $totalExpenses,
-            ],
-            'net_profit' => $netProfit,
-        ];
-    }
-
-    /**
-     * Generate Balance Sheet
-     * 
-     * @param Carbon $asOfDate
-     * @return array
-     */
-    public function balanceSheet(Carbon $asOfDate): array
-    {
-        $tenant = TenantContext::getTenant();
-        
-        // Assets
-        $assetAccounts = ChartOfAccount::where('type', 'asset')->get();
-        $assets = [];
-        $totalAssets = 0;
-        
-        foreach ($assetAccounts as $account) {
-            $balance = $this->getAccountBalance($account, null, $asOfDate);
-            if ($balance != 0) {
-                $assets[] = [
-                    'account_code' => $account->code,
-                    'account_name' => $account->name,
-                    'amount' => abs($balance), // Assets are debit, show as positive
-                ];
-                $totalAssets += abs($balance);
-            }
-        }
-        
-        // Liabilities
-        $liabilityAccounts = ChartOfAccount::where('type', 'liability')->get();
-        $liabilities = [];
-        $totalLiabilities = 0;
-        
-        foreach ($liabilityAccounts as $account) {
-            $balance = $this->getAccountBalance($account, null, $asOfDate);
-            if ($balance != 0) {
-                $liabilities[] = [
-                    'account_code' => $account->code,
-                    'account_name' => $account->name,
-                    'amount' => abs($balance), // Liabilities are credit, show as positive
-                ];
-                $totalLiabilities += abs($balance);
-            }
-        }
-        
-        // Equity
-        $equityAccounts = ChartOfAccount::where('type', 'equity')->get();
-        $equity = [];
-        $totalEquity = 0;
-        
-        foreach ($equityAccounts as $account) {
-            $balance = $this->getAccountBalance($account, null, $asOfDate);
-            if ($balance != 0) {
-                $equity[] = [
-                    'account_code' => $account->code,
-                    'account_name' => $account->name,
-                    'amount' => abs($balance), // Equity is credit, show as positive
-                ];
-                $totalEquity += abs($balance);
-            }
-        }
-        
-        // Add retained earnings (net profit/loss)
-        $retainedEarnings = $this->getRetainedEarnings($asOfDate);
-        if ($retainedEarnings != 0) {
-            $equity[] = [
-                'account_code' => 'RE',
-                'account_name' => 'Retained Earnings',
-                'amount' => $retainedEarnings,
-            ];
-            $totalEquity += $retainedEarnings;
-        }
-        
-        return [
-            'as_of_date' => $asOfDate->format('Y-m-d'),
-            'assets' => [
-                'accounts' => $assets,
-                'total' => $totalAssets,
-            ],
-            'liabilities' => [
-                'accounts' => $liabilities,
-                'total' => $totalLiabilities,
-            ],
-            'equity' => [
-                'accounts' => $equity,
-                'total' => $totalEquity,
-            ],
-            'total_liabilities_and_equity' => $totalLiabilities + $totalEquity,
-        ];
-    }
-
-    /**
-     * Generate Trial Balance
-     * 
-     * @param Carbon $asOfDate
-     * @return array
-     */
-    public function trialBalance(Carbon $asOfDate): array
-    {
-        $tenant = TenantContext::getTenant();
-        
-        $accounts = ChartOfAccount::orderBy('code')->get();
-        $balances = [];
-        $totalDebit = 0;
-        $totalCredit = 0;
-        
-        foreach ($accounts as $account) {
-            $balance = $this->getAccountBalance($account, null, $asOfDate);
-            
-            if ($balance != 0) {
-                $debit = $balance > 0 ? $balance : 0;
-                $credit = $balance < 0 ? abs($balance) : 0;
-                
-                $balances[] = [
-                    'account_code' => $account->code,
-                    'account_name' => $account->name,
-                    'account_type' => $account->type,
-                    'debit' => $debit,
-                    'credit' => $credit,
-                ];
-                // Keep total calc same if balance > 0 is debit
-                $totalDebit += $debit;
-                $totalCredit += $credit;
-            }
-        }
-        
-        return [
-            'as_of_date' => $asOfDate->format('Y-m-d'),
-            'accounts' => $balances,
-            'total_debit' => $totalDebit,
-            'total_credit' => $totalCredit,
-            'balanced' => abs($totalDebit - $totalCredit) < 0.01,
-        ];
-    }
-
-    /**
-     * Get account balance for a period
-     * 
-     * @param ChartOfAccount $account
-     * @param Carbon|null $startDate
-     * @param Carbon $endDate
-     * @return float Positive for debit balance, negative for credit balance
-     */
-    protected function getAccountBalance(ChartOfAccount $account, ?Carbon $startDate, Carbon $endDate): float
-    {
-        $query = JournalLine::where('account_id', $account->id)
-            ->whereHas('journalEntry', function ($q) use ($startDate, $endDate) {
-                $q->where('status', 'posted')
-                  ->where('date', '<=', $endDate);
-                
-                if ($startDate) {
-                    $q->where('date', '>=', $startDate);
-                }
-            });
-        
-        $balance = $query->sum(DB::raw("CASE 
-            WHEN type = 'debit' THEN amount 
-            WHEN type = 'credit' THEN -amount 
-            ELSE 0 END"));
-            
-        return $balance;
-    }
-
-    /**
-     * Get retained earnings (accumulated profit/loss)
-     * 
-     * @param Carbon $asOfDate
-     * @return float
-     */
-    protected function getRetainedEarnings(Carbon $asOfDate): float
-    {
-        $tenant = TenantContext::getTenant();
-        
-        // Get all income and expense transactions up to the date
-        $incomeAccounts = ChartOfAccount::where('type', 'income')->pluck('id');
-        $expenseAccounts = ChartOfAccount::where('type', 'expense')->pluck('id');
-        
-        $totalIncome = JournalLine::whereIn('account_id', $incomeAccounts)
-            ->whereHas('journalEntry', function ($q) use ($asOfDate) {
-                $q->where('status', 'posted')->where('date', '<=', $asOfDate);
-            })
-            ->sum(DB::raw("CASE WHEN type = 'credit' THEN amount ELSE -amount END"));
-        
-        $totalExpenses = JournalLine::whereIn('account_id', $expenseAccounts)
-            ->whereHas('journalEntry', function ($q) use ($asOfDate) {
-                $q->where('status', 'posted')->where('date', '<=', $asOfDate);
-            })
-            ->sum(DB::raw("CASE WHEN type = 'debit' THEN amount ELSE -amount END"));
-        
-        return $totalIncome - $totalExpenses;
+            ->pluck('total', 'account_id')
+            ->map(fn ($v) => (float) $v);
     }
 
     /**
@@ -301,7 +241,7 @@ class ReportService
      */
     public function arAging(): array
     {
-        $invoices = \App\Models\Invoice::where('status', '!=', 'void')
+        $invoices = \App\Models\Invoice::issued() // P2-04: drafts are not receivables
             ->where('outstanding_amount', '>', 0)
             ->with('customer')
             ->get();
@@ -323,7 +263,8 @@ class ReportService
         ];
         
         foreach ($invoices as $invoice) {
-            $daysOverdue = now()->diffInDays($invoice->due_date, false);
+            // Whole days (Carbon 3 returns fractions); negative = overdue.
+            $daysOverdue = (int) round(now()->startOfDay()->diffInDays($invoice->due_date->copy()->startOfDay(), false));
             $category = $this->getAgingCategory($daysOverdue);
             
             $aging[$category][] = [
@@ -373,7 +314,7 @@ class ReportService
      */
     public function apAging(): array
     {
-        $invoices = \App\Models\PurchaseInvoice::where('status', '!=', 'void')
+        $invoices = \App\Models\PurchaseInvoice::whereIn('status', ['posted', 'partial'])
             ->where('outstanding_amount', '>', 0)
             ->with('supplier')
             ->get();
@@ -395,7 +336,8 @@ class ReportService
         ];
         
         foreach ($invoices as $invoice) {
-            $daysOverdue = now()->diffInDays($invoice->due_date, false);
+            // Whole days (Carbon 3 returns fractions); negative = overdue.
+            $daysOverdue = (int) round(now()->startOfDay()->diffInDays($invoice->due_date->copy()->startOfDay(), false));
             $category = $this->getAgingCategory($daysOverdue);
             
             $aging[$category][] = [

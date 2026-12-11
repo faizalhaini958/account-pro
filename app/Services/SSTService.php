@@ -69,16 +69,18 @@ class SSTService
         }
         
         // Output Tax (Sales)
-        $outputTax = Invoice::whereBetween('date', [$startDate, $endDate])
-            ->where('status', '!=', 'void')
+        // P2-04/P2-05: issued invoices only, less posted credit notes.
+        $outputTax = Invoice::issued()->whereBetween('date', [$startDate->toDateString(), $endDate->toDateString()])
+            ->sum('tax_amount')
+            - \App\Models\CreditNote::where('status', 'posted')->whereBetween('date', [$startDate->toDateString(), $endDate->toDateString()])
+                ->sum('tax_amount');
+
+        // Purchase SST: informational only, no input-tax credit under Malaysian SST (D2).
+        $inputTax = PurchaseInvoice::whereIn('status', ['posted', 'partial', 'paid'])
+            ->whereBetween('date', [$startDate->toDateString(), $endDate->toDateString()])
             ->sum('tax_amount');
-        
-        // Input Tax (Purchases)
-        $inputTax = PurchaseInvoice::whereBetween('date', [$startDate, $endDate])
-            ->where('status', '!=', 'void')
-            ->sum('tax_amount');
-        
-        $netPayable = $outputTax - $inputTax;
+
+        $netPayable = $outputTax;
         
         return [
             'output_tax' => $outputTax,
