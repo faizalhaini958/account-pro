@@ -17,6 +17,7 @@ use Tests\TestCase;
 /** P1-02 */
 class RepairGlMappingTest extends TestCase
 {
+    use \Tests\Concerns\AssertsBooksBalance;
     use RefreshDatabase;
 
     private Tenant $tenant;
@@ -43,6 +44,8 @@ class RepairGlMappingTest extends TestCase
 
     protected function tearDown(): void
     {
+        $this->checkBooksBalance();
+
         foreach (glob(storage_path('app/repairs/repair-gl-mapping-*.json')) ?: [] as $file) {
             if (filemtime($file) >= $this->startedAt) {
                 @unlink($file);

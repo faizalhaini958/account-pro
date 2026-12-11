@@ -20,6 +20,7 @@ use Tests\TestCase;
 /** P2-09 + P2-10 */
 class PurchasePostingTest extends TestCase
 {
+    use \Tests\Concerns\AssertsBooksBalance;
     use RefreshDatabase;
 
     private Tenant $tenant;

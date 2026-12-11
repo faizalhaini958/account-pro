@@ -21,6 +21,7 @@ use Tests\TestCase;
 /** P2-14: opening balances are one posted journal entry per tenant, balanced against 3900. */
 class OpeningBalanceTest extends TestCase
 {
+    use \Tests\Concerns\AssertsBooksBalance;
     use RefreshDatabase;
 
     private Tenant $tenant;
@@ -43,6 +44,8 @@ class OpeningBalanceTest extends TestCase
 
     protected function tearDown(): void
     {
+        $this->checkBooksBalance();
+
         foreach (glob(storage_path('app/repairs/post-opening-balances-*.json')) ?: [] as $file) {
             if (filemtime($file) >= $this->startedAt) {
                 @unlink($file);

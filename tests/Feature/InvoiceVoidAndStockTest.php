@@ -15,6 +15,7 @@ use Tests\TestCase;
 
 class InvoiceVoidAndStockTest extends TestCase
 {
+    use \Tests\Concerns\AssertsBooksBalance;
     use RefreshDatabase;
 
     private function draftInvoice(?Product $product = null, float $qty = 1): Invoice

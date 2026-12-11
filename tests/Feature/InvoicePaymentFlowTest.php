@@ -12,6 +12,7 @@ use Tests\TestCase;
 
 class InvoicePaymentFlowTest extends TestCase
 {
+    use \Tests\Concerns\AssertsBooksBalance;
     use RefreshDatabase;
 
     public function test_payment_page_opens_and_payment_is_recorded(): void

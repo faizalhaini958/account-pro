@@ -47,6 +47,15 @@ trait TenantScoped
         });
     }
 
+    /**
+     * The company the record belongs to. Models that define their own tenant() keep theirs.
+     * (DeliveryOrder had none, so its PDF failed; found by the P4-07 route smoke test.)
+     */
+    public function tenant(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(\App\Models\Tenant::class);
+    }
+
     protected static function getQualifiedTenantColumn(): string
     {
         return (new static())->getTable() . '.tenant_id';

@@ -23,6 +23,7 @@ use Tests\TestCase;
 class FrontendFixesTest extends TestCase
 {
     use CreatesTenantMembers;
+    use \Tests\Concerns\AssertsBooksBalance;
     use RefreshDatabase;
 
     private Tenant $tenant;
@@ -45,6 +46,9 @@ class FrontendFixesTest extends TestCase
             'description' => "Entry {$number}",
         ]);
         JournalLine::create(['journal_entry_id' => $entry->id, 'account_id' => $bank->account_id, 'type' => $type, 'amount' => $amount]);
+        // Balancing side, so the books-balance invariant holds.
+        JournalLine::create(['journal_entry_id' => $entry->id, 'account_id' => ChartOfAccount::where('type', 'equity')->value('id'),
+            'type' => $type === 'debit' ? 'credit' : 'debit', 'amount' => $amount]);
     }
 
     public function test_bank_statement_page_shows_lines_with_running_balance(): void

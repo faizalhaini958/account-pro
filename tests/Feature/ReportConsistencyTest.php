@@ -15,6 +15,7 @@ use Tests\TestCase;
 class ReportConsistencyTest extends TestCase
 {
     use CreatesTenantMembers;
+    use \Tests\Concerns\AssertsBooksBalance;
     use RefreshDatabase;
 
     public function test_stock_report_value_matches_inventory_valuation(): void

@@ -11,6 +11,9 @@ class EInvoiceBatch extends Model
 {
     use TenantScoped, TracksUser;
 
+    /** Laravel would guess e_invoice_batches. */
+    protected $table = 'einvoice_batches';
+
     protected $guarded = ['id'];
 
     protected $casts = [

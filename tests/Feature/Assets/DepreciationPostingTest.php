@@ -16,6 +16,7 @@ use Tests\TestCase;
 /** P2-15 */
 class DepreciationPostingTest extends TestCase
 {
+    use \Tests\Concerns\AssertsBooksBalance;
     use RefreshDatabase;
 
     private Tenant $tenant;

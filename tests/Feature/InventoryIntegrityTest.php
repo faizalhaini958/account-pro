@@ -16,6 +16,7 @@ use Tests\TestCase;
 /** P2-12 (+ COGS posting on sales invoices) */
 class InventoryIntegrityTest extends TestCase
 {
+    use \Tests\Concerns\AssertsBooksBalance;
     use RefreshDatabase;
 
     private Tenant $tenant;

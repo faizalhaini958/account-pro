@@ -13,6 +13,7 @@ use Tests\TestCase;
 
 class ServiceProductInventoryTest extends TestCase
 {
+    use \Tests\Concerns\AssertsBooksBalance;
     use RefreshDatabase;
 
     protected function setUp(): void

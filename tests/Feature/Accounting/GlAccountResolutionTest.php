@@ -17,6 +17,7 @@ use Tests\TestCase;
 /** P1-01 */
 class GlAccountResolutionTest extends TestCase
 {
+    use \Tests\Concerns\AssertsBooksBalance;
     use RefreshDatabase;
 
     private Tenant $tenant;

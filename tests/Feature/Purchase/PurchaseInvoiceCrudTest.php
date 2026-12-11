@@ -15,6 +15,7 @@ use Tests\TestCase;
 /** P1-06 */
 class PurchaseInvoiceCrudTest extends TestCase
 {
+    use \Tests\Concerns\AssertsBooksBalance;
     use RefreshDatabase;
 
     private Tenant $tenant;

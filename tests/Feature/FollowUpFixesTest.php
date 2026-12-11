@@ -23,6 +23,7 @@ use Tests\TestCase;
 /** Follow-ups found in Phase 2: cash-sale stock, GL export, tenant-scoped IDs, asset picker. */
 class FollowUpFixesTest extends TestCase
 {
+    use \Tests\Concerns\AssertsBooksBalance;
     use RefreshDatabase;
 
     private Tenant $tenant;

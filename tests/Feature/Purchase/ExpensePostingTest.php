@@ -23,6 +23,7 @@ use Tests\TestCase;
 /** P2-11 + decision D7: expenses post to the GL on save; edits reverse and repost; delete = void. */
 class ExpensePostingTest extends TestCase
 {
+    use \Tests\Concerns\AssertsBooksBalance;
     use RefreshDatabase;
 
     private Tenant $tenant;
@@ -53,6 +54,7 @@ class ExpensePostingTest extends TestCase
 
     protected function tearDown(): void
     {
+        $this->checkBooksBalance();
         TenantContext::clear();
         File::delete(File::glob(storage_path('app/repairs/backfill-expense-postings-*.json')));
 
