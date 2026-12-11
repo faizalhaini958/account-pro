@@ -56,6 +56,8 @@ class SubscriptionPaymentService
                     'payment_gateway' => $payment->gateway,
                     'gateway_subscription_id' => $payment->transaction_id,
                 ]);
+
+                $payment->forceFill(['subscription_id' => $subscription->id, 'paid_at' => now()]);
             }
 
             $payment->update([

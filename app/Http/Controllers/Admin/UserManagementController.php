@@ -176,7 +176,8 @@ class UserManagementController extends Controller
             $validated['password'] = Hash::make($validated['password']);
         }
 
-        $user->update($validated);
+        // Super-admin-only screen: status, super-admin flag and notes are set explicitly (P3-06).
+        $user->forceFill($validated)->save();
 
         return redirect()->route('admin.users.show', $user)
             ->with('success', 'User updated successfully.');

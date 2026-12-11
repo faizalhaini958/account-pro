@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useRef, useState } from "react"
 import { Loader2, Camera, PenTool, Trash2, Upload, FileSignature } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/Components/ui/avatar"
+import { Switch } from "@/Components/ui/switch"
 
 type GlRole = 'ar_account' | 'ap_account' | 'sales_account' | 'tax_payable' | 'inventory' | 'cogs_account' | 'sales_returns_account'
 
@@ -21,6 +22,7 @@ interface Props {
     coa_liabilities: any[]
     coa_cogs: any[]
     gl_settings: Record<GlRole, string>
+    payment_reminders: boolean
 }
 
 const MALAYSIA_STATES = [
@@ -34,7 +36,7 @@ const COUNTRIES = [
     "Malaysia", "Singapore", "Indonesia", "Thailand", "Brunei", "Vietnam", "Philippines", "Other"
 ]
 
-export default function Index({ tenant, coa_assets, coa_income, coa_liabilities, coa_cogs, gl_settings }: Props) {
+export default function Index({ tenant, coa_assets, coa_income, coa_liabilities, coa_cogs, gl_settings, payment_reminders }: Props) {
     const { t } = useTranslation()
     const [processing, setProcessing] = useState(false)
     const [logoPreview, setLogoPreview] = useState<string | null>(null)
@@ -55,6 +57,7 @@ export default function Index({ tenant, coa_assets, coa_income, coa_liabilities,
         website: tenant.website || "",
         sst_number: tenant.sst_number || "",
         sst_rate: tenant.sst_rate || 6.00,
+        payment_reminders: Boolean(payment_reminders),
         logo: null as File | null,
         remove_logo: false,
         signature: null as File | null,
@@ -296,6 +299,25 @@ export default function Index({ tenant, coa_assets, coa_income, coa_liabilities,
                                 </TabsContent>
 
                                 <TabsContent value="accounting" className="mt-0 space-y-6">
+                                    <Card>
+                                        <CardHeader>
+                                            <CardTitle>{t('settings.paymentReminders', 'Peringatan bayaran')}</CardTitle>
+                                            <CardDescription>
+                                                {t('settings.paymentRemindersDesc', 'Hantar e-mel peringatan kepada pelanggan apabila invois tertunggak 7, 14 dan 30 hari.')}
+                                            </CardDescription>
+                                        </CardHeader>
+                                        <CardContent>
+                                            <div className="flex items-center justify-between rounded-lg border p-4">
+                                                <Label htmlFor="payment_reminders">{t('settings.paymentRemindersToggle', 'Hantar peringatan bayaran automatik')}</Label>
+                                                <Switch
+                                                    id="payment_reminders"
+                                                    checked={data.payment_reminders}
+                                                    onCheckedChange={val => setData("payment_reminders", val)}
+                                                />
+                                            </div>
+                                        </CardContent>
+                                    </Card>
+
                                     <Card>
                                         <CardHeader>
                                             <CardTitle>{t('settings.taxSettings')}</CardTitle>

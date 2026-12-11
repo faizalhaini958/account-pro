@@ -11,7 +11,16 @@ import {
     UserCheck,
     UserX,
     Ban,
+    AlertTriangle,
+    Clock,
 } from 'lucide-react';
+
+interface SchedulerHealth {
+    last_run: string | null;
+    stale: boolean;
+    failed_jobs: number;
+    pending_jobs: number;
+}
 
 interface UserStats {
     total: number;
@@ -58,6 +67,7 @@ interface AdminDashboardProps {
     revenueThisMonth: number;
     recentUsers: RecentUser[];
     recentTransactions: RecentTransaction[];
+    scheduler: SchedulerHealth;
 }
 
 export default function AdminDashboard({
@@ -67,6 +77,7 @@ export default function AdminDashboard({
     revenueThisMonth,
     recentUsers,
     recentTransactions,
+    scheduler,
 }: AdminDashboardProps) {
     const formatCurrency = (amount: number) => {
         return new Intl.NumberFormat('en-MY', {
@@ -90,6 +101,7 @@ export default function AdminDashboard({
             banned: 'destructive',
             pending: 'outline',
             completed: 'default',
+            success: 'default',
             failed: 'destructive',
         };
         return variants[status] || 'outline';
@@ -106,6 +118,35 @@ export default function AdminDashboard({
                         System overview and management
                     </p>
                 </div>
+
+                {/* Scheduler / queue health (P3-07) */}
+                <Card className={scheduler.stale || scheduler.failed_jobs > 0 ? 'border-destructive' : undefined}>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Scheduler &amp; queue</CardTitle>
+                        {scheduler.stale ? (
+                            <AlertTriangle className="h-4 w-4 text-destructive" />
+                        ) : (
+                            <Clock className="h-4 w-4 text-muted-foreground" />
+                        )}
+                    </CardHeader>
+                    <CardContent className="space-y-1 text-sm">
+                        <p>
+                            Last heartbeat:{' '}
+                            <span className="font-medium">
+                                {scheduler.last_run ? new Date(scheduler.last_run).toLocaleString('en-MY') : 'never'}
+                            </span>
+                        </p>
+                        {scheduler.stale && (
+                            <p className="text-destructive">
+                                The scheduler has not run in the last 5 minutes. Emails and scheduled jobs are not being
+                                processed. Check the cron job (see DEPLOYMENT_GUIDE.md, "Cron job").
+                            </p>
+                        )}
+                        <p className="text-muted-foreground">
+                            Queued jobs: {scheduler.pending_jobs} · Failed jobs (last 7 days): {scheduler.failed_jobs}
+                        </p>
+                    </CardContent>
+                </Card>
 
                 {/* Stats Grid */}
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">

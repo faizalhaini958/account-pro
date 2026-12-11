@@ -25,14 +25,8 @@ class User extends Authenticatable implements MustVerifyEmail
         'email',
         'password',
         'current_tenant_id',
-        'is_super_admin',
-        'status',
-        'banned_at',
-        'ban_reason',
-        'banned_by',
         'last_login_at',
         'last_login_ip',
-        'admin_notes',
     ];
 
     /**
@@ -43,6 +37,11 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $hidden = [
         'password',
         'remember_token',
+        // P3-06: admin-only fields never go to the browser by serialisation.
+        'admin_notes',
+        'ban_reason',
+        'banned_by',
+        'last_login_ip',
     ];
 
     protected $casts = [
@@ -299,12 +298,13 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function ban(string $reason, ?int $bannedById = null): void
     {
-        $this->update([
+        // Status and ban fields are not mass assignable (P3-06): set them explicitly.
+        $this->forceFill([
             'status' => 'banned',
             'banned_at' => now(),
             'ban_reason' => $reason,
             'banned_by' => $bannedById,
-        ]);
+        ])->save();
     }
 
     /**
@@ -312,12 +312,12 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function unban(): void
     {
-        $this->update([
+        $this->forceFill([
             'status' => 'active',
             'banned_at' => null,
             'ban_reason' => null,
             'banned_by' => null,
-        ]);
+        ])->save();
     }
 
     /**
@@ -325,7 +325,7 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function disable(): void
     {
-        $this->update(['status' => 'inactive']);
+        $this->forceFill(['status' => 'inactive'])->save();
     }
 
     /**
@@ -333,7 +333,7 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function enable(): void
     {
-        $this->update(['status' => 'active']);
+        $this->forceFill(['status' => 'active'])->save();
     }
 
     /**

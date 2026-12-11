@@ -4,7 +4,7 @@ namespace App\Notifications;
 
 use App\Models\UserSubscription;
 use App\Models\SubscriptionPlan;
-use App\Models\PaymentTransaction;
+use App\Models\Transaction;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -20,7 +20,7 @@ class PaymentSuccessfulNotification extends Notification implements ShouldQueue
     public function __construct(
         public UserSubscription $subscription,
         public SubscriptionPlan $plan,
-        public PaymentTransaction $transaction
+        public Transaction $transaction
     ) {
     }
 

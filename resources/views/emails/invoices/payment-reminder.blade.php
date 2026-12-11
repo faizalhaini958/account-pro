@@ -15,26 +15,28 @@
         </tr>
         <tr>
             <td style="border: none; padding: 4px 12px 4px 0;"><strong>Invoice Date:</strong></td>
-            <td style="border: none; padding: 4px 0;">{{ $invoice->invoice_date->format('F j, Y') }}</td>
+            <td style="border: none; padding: 4px 0;">{{ $invoice->date?->format('F j, Y') }}</td>
         </tr>
         <tr>
             <td style="border: none; padding: 4px 12px 4px 0;"><strong>Due Date:</strong></td>
-            <td style="border: none; padding: 4px 0;">{{ $invoice->due_date->format('F j, Y') }}</td>
+            <td style="border: none; padding: 4px 0;">{{ $invoice->due_date?->format('F j, Y') }}</td>
         </tr>
         <tr>
             <td style="border: none; padding: 4px 12px 4px 0;"><strong>Days Overdue:</strong></td>
             <td style="border: none; padding: 4px 0;">{{ $daysOverdue }}</td>
         </tr>
         <tr>
-            <td style="border: none; padding: 4px 12px 4px 0;"><strong>Amount Due:</strong></td>
-            <td style="border: none; padding: 4px 0;"><strong>{{ $invoice->currency }} {{ number_format($invoice->total_amount, 2) }}</strong></td>
+            <td style="border: none; padding: 4px 12px 4px 0;"><strong>Amount Outstanding:</strong></td>
+            <td style="border: none; padding: 4px 0;"><strong>{{ $invoice->tenant?->currency ?? 'MYR' }} {{ number_format((float) $invoice->outstanding_amount, 2) }}</strong></td>
         </tr>
     </table>
 </div>
 
 <p>Please arrange for payment at your earliest convenience. If you have already made this payment, please disregard this reminder.</p>
 
-<p class="text-muted">A copy of the original invoice is attached for your reference.</p>
+@if($invoice->tenant)
+<p class="text-muted">From {{ $invoice->tenant->name }}@if($invoice->tenant->email) ({{ $invoice->tenant->email }})@endif.</p>
+@endif
 
 <p>If you have any questions or need to discuss payment arrangements, please don't hesitate to contact us.</p>
 

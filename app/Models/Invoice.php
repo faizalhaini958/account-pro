@@ -126,6 +126,14 @@ class Invoice extends Model
         ];
     }
 
+    /**
+     * Emails and exports read `invoice_number`; the column is `number`.
+     */
+    protected function invoiceNumber(): \Illuminate\Database\Eloquent\Casts\Attribute
+    {
+        return \Illuminate\Database\Eloquent\Casts\Attribute::get(fn () => $this->attributes['number'] ?? null);
+    }
+
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);

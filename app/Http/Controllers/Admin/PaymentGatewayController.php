@@ -42,11 +42,10 @@ class PaymentGatewayController extends Controller
     {
         // Get config without encrypted values
         $config = $gateway->config ?? [];
-        $sensitiveKeys = ['secret_key', 'api_secret', 'private_key', 'password', 'webhook_secret'];
 
-        foreach ($sensitiveKeys as $key) {
+        foreach (PaymentGateway::SENSITIVE_KEYS as $key) {
             if (isset($config[$key]) && $config[$key]) {
-                $config[$key] = '********'; // Mask sensitive values
+                $config[$key] = PaymentGateway::MASK; // Mask sensitive values
             }
         }
 
@@ -85,11 +84,10 @@ class PaymentGatewayController extends Controller
         // Handle config separately for encryption
         $config = $validated['config'] ?? [];
         $existingConfig = $gateway->config ?? [];
-        $sensitiveKeys = ['secret_key', 'api_secret', 'private_key', 'password', 'webhook_secret'];
 
-        // Don't update masked values
-        foreach ($sensitiveKeys as $key) {
-            if (isset($config[$key]) && $config[$key] === '********') {
+        // Don't update masked values (setSecureConfig leaves the stored ciphertext alone)
+        foreach (PaymentGateway::SENSITIVE_KEYS as $key) {
+            if (isset($config[$key]) && $config[$key] === PaymentGateway::MASK) {
                 $config[$key] = $existingConfig[$key] ?? null;
             }
         }

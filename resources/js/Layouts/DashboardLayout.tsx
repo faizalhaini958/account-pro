@@ -13,7 +13,7 @@ import {
     SidebarProvider,
     SidebarTrigger,
 } from "@/Components/ui/sidebar"
-import { Head, usePage } from "@inertiajs/react"
+import { Head, Link, usePage } from "@inertiajs/react"
 import { PropsWithChildren, ReactNode } from "react"
 import { Toaster } from "@/Components/ui/toaster"
 import { LanguageSwitcher } from "@/Components/LanguageSwitcher"
@@ -40,6 +40,12 @@ export default function DashboardLayout({ children, header }: PropsWithChildren<
                 variant: "default",
             })
         }
+        if (flash?.warning) {
+            toast({
+                title: t('common.warning', 'Amaran'),
+                description: flash.warning,
+            })
+        }
         if (flash?.error) {
             toast({
                 title: "Error",
@@ -54,6 +60,14 @@ export default function DashboardLayout({ children, header }: PropsWithChildren<
             <AppSidebar />
             <SidebarInset>
                 <TrialBanner />
+                {props.auth?.read_only && (
+                    <div className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+                        {t('subscription.readOnlyBanner', 'Langganan syarikat ini telah tamat. Data boleh dilihat dan dieksport, tetapi tidak boleh diubah.')}{' '}
+                        <Link href={route('checkout.index')} className="font-medium underline">
+                            {t('subscription.renew', 'Perbaharui langganan')}
+                        </Link>
+                    </div>
+                )}
                 <TrialExpiredModal />
                 <header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12 border-b">
                     <div className="flex items-center gap-2 px-4">

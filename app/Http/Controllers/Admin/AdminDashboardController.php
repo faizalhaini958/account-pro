@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Tenant;
-use App\Models\PaymentTransaction;
+use App\Models\Transaction;
 use App\Models\UserSubscription;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -42,7 +42,8 @@ class AdminDashboardController extends Controller
         ];
 
         // Revenue this month
-        $revenueThisMonth = PaymentTransaction::where('status', 'completed')
+        // P3-09: payments live in `transactions` (status success), not payment_transactions.
+        $revenueThisMonth = Transaction::successful()
             ->where('paid_at', '>=', now()->startOfMonth())
             ->sum('amount');
 
@@ -52,7 +53,7 @@ class AdminDashboardController extends Controller
             ->get(['id', 'name', 'email', 'status', 'created_at']);
 
         // Recent transactions
-        $recentTransactions = PaymentTransaction::with('user:id,name,email')
+        $recentTransactions = Transaction::with('user:id,name,email')
             ->orderBy('created_at', 'desc')
             ->limit(5)
             ->get();
@@ -63,6 +64,8 @@ class AdminDashboardController extends Controller
             'subscriptionStats' => $subscriptionStats,
             'revenueThisMonth' => $revenueThisMonth,
             'recentUsers' => $recentUsers,
+            // P3-07: cron / queue health.
+            'scheduler' => \App\Support\SchedulerHealth::summary(),
             'recentTransactions' => $recentTransactions->map(fn ($t) => [
                 'id' => $t->id,
                 'user' => $t->user ? $t->user->name : 'Unknown',

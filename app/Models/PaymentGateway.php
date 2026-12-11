@@ -7,7 +7,18 @@ use Illuminate\Support\Facades\Crypt;
 
 class PaymentGateway extends Model
 {
+    /**
+     * Config keys stored encrypted and masked in the admin form (P3-06 adds api_key:
+     * CHIP's API key is the credential that moves money).
+     */
+    public const SENSITIVE_KEYS = ['api_key', 'secret_key', 'api_secret', 'private_key', 'password', 'webhook_secret'];
+
+    public const MASK = '********';
+
     protected $guarded = ['id'];
+
+    /** Never serialise credentials. */
+    protected $hidden = ['config'];
 
     protected $casts = [
         'is_active' => 'boolean',
@@ -46,15 +57,9 @@ class PaymentGateway extends Model
             return $default;
         }
 
-        // Sensitive keys are encrypted
-        $sensitiveKeys = ['secret_key', 'api_secret', 'private_key', 'password', 'webhook_secret'];
-
-        if (in_array($key, $sensitiveKeys)) {
-            try {
-                return Crypt::decryptString($value);
-            } catch (\Exception $e) {
-                return $value;
-            }
+        if (in_array($key, self::SENSITIVE_KEYS, true)) {
+            // Values saved before they were encrypted are returned as stored.
+            return self::decryptOrNull($value) ?? $value;
         }
 
         return $value;
@@ -65,15 +70,24 @@ class PaymentGateway extends Model
      */
     public function setSecureConfig(array $config): void
     {
-        $sensitiveKeys = ['secret_key', 'api_secret', 'private_key', 'password', 'webhook_secret'];
-
         foreach ($config as $key => $value) {
-            if (in_array($key, $sensitiveKeys) && $value !== null && $value !== '') {
+            // Already-encrypted values (kept from a masked form field) are not encrypted twice.
+            if (in_array($key, self::SENSITIVE_KEYS, true) && is_string($value) && $value !== ''
+                && self::decryptOrNull($value) === null) {
                 $config[$key] = Crypt::encryptString($value);
             }
         }
 
         $this->config = $config;
+    }
+
+    public static function decryptOrNull(string $value): ?string
+    {
+        try {
+            return Crypt::decryptString($value);
+        } catch (\Illuminate\Contracts\Encryption\DecryptException) {
+            return null;
+        }
     }
 
     /**

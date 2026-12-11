@@ -50,6 +50,14 @@ php artisan migrate --force
 php artisan storage:link
 ```
 
+### 5️⃣b Cron job (required: emails and scheduled jobs)
+cPanel → Cron Jobs → Once Per Minute:
+```
+cd /home/username/bukukira-app && /usr/local/bin/ea-php83 artisan schedule:run >> /dev/null 2>&1
+```
+Use the PHP 8.2+ CLI path for your host. One entry only: it also runs the queue worker.
+Check: Admin → Dashboard → "Scheduler & queue" heartbeat is under 5 minutes old.
+
 ### 6️⃣ Point Subdomain
 cPanel → Domains → Set document root to:
 ```
@@ -134,6 +142,7 @@ After uploading:
 - [ ] Permissions set (storage, bootstrap/cache)
 - [ ] Migrations run
 - [ ] Storage linked
+- [ ] Cron job runs `schedule:run` every minute (admin dashboard heartbeat is fresh)
 - [ ] Subdomain points to correct folder
 - [ ] Site loads without errors
 - [ ] Login works

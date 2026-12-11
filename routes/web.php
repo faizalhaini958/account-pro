@@ -44,10 +44,15 @@ Route::get('/dashboard', [\App\Http\Controllers\DashboardController::class, 'ind
 Route::match(['get', 'post'], '/checkout/callback/{gateway}', [\App\Http\Controllers\Subscription\PaymentCallbackController::class, 'handle'])
     ->name('checkout.callback');
 
-Route::middleware(['auth', 'subscription.active'])->group(function () {
+// Profile stays reachable before the email is verified, so a mistyped address can be corrected.
+Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+});
+
+// P3-10: the app needs a verified email; P3-11: writes need an active subscription.
+Route::middleware(['auth', 'verified', 'subscription.active'])->group(function () {
     Route::get('/profile/receipt/{transaction}', [ProfileController::class, 'receipt'])->name('profile.receipt');
     Route::delete('/subscription/cancel', [\App\Http\Controllers\Subscription\SubscriptionController::class, 'destroy'])->name('subscription.cancel');
     Route::post('/switch-tenant', \App\Http\Controllers\System\TenantSwitchController::class)->name('tenant.switch');

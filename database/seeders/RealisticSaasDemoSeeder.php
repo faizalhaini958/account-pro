@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\PaymentTransaction;
 use App\Models\Role;
 use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
@@ -192,7 +191,6 @@ class RealisticSaasDemoSeeder extends Seeder
         int $seed = 0
     ): void {
         UserSubscription::where('user_id', $user->id)->delete();
-        PaymentTransaction::where('user_id', $user->id)->delete();
         Transaction::where('user_id', $user->id)->delete();
 
         $startsAt = now()->subDays(20 + ($seed % 210));
@@ -235,53 +233,38 @@ class RealisticSaasDemoSeeder extends Seeder
 
             $reference = 'BK-' . now()->format('Ym') . '-' . str_pad((string) $user->id, 5, '0', STR_PAD_LEFT) . '-' . $i;
 
-            PaymentTransaction::create([
-                'user_id' => $user->id,
-                'subscription_id' => $subscription->id,
-                'gateway_code' => $gateway,
-                'gateway_transaction_id' => strtoupper($gateway) . '-' . $reference,
-                'gateway_reference' => $reference,
-                'amount' => $price,
-                'currency' => 'MYR',
-                'status' => 'completed',
-                'type' => 'subscription',
-                'description' => "{$plan->name} {$cycle} subscription",
-                'gateway_response' => ['demo' => true, 'paid_at' => $paidAt->toDateTimeString()],
-                'metadata' => ['plan_code' => $plan->code, 'billing_cycle' => $cycle],
-                'paid_at' => $paidAt,
-                'created_at' => $paidAt,
-                'updated_at' => $paidAt,
-            ]);
-
-            Transaction::create([
+            // Without events: demo data must not send payment emails (P3-09 observer).
+            Transaction::withoutEvents(fn () => Transaction::create([
                 'user_id' => $user->id,
                 'plan_id' => $plan->id,
+                'subscription_id' => $subscription->id,
                 'gateway' => $gateway,
                 'transaction_id' => $reference,
                 'amount' => $price,
                 'currency' => 'MYR',
                 'status' => 'success',
-                'metadata' => ['demo' => true, 'subscription_id' => $subscription->id],
+                'metadata' => ['demo' => true, 'plan_code' => $plan->code, 'billing_cycle' => $cycle],
+                'gateway_response' => ['demo' => true],
+                'paid_at' => $paidAt,
                 'created_at' => $paidAt,
                 'updated_at' => $paidAt,
-            ]);
+            ]));
         }
 
         if ($seed % 9 === 0) {
-            PaymentTransaction::create([
+            Transaction::withoutEvents(fn () => Transaction::create([
                 'user_id' => $user->id,
+                'plan_id' => $plan->id,
                 'subscription_id' => $subscription->id,
-                'gateway_code' => $gateway,
-                'gateway_reference' => 'PENDING-' . $user->id,
+                'gateway' => $gateway,
+                'transaction_id' => 'PENDING-' . $user->id,
                 'amount' => $price,
                 'currency' => 'MYR',
                 'status' => 'pending',
-                'type' => 'subscription',
-                'description' => "{$plan->name} renewal pending",
-                'metadata' => ['demo' => true],
+                'metadata' => ['demo' => true, 'description' => "{$plan->name} renewal pending"],
                 'created_at' => now()->subHours($seed % 48),
                 'updated_at' => now()->subHours($seed % 48),
-            ]);
+            ]));
         }
     }
 

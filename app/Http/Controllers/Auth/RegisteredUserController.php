@@ -49,24 +49,28 @@ class RegisteredUserController extends Controller
             'email' => 'required|string|lowercase|email|max:255|unique:'.User::class,
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
             'company_name' => 'nullable|string|max:255',
-            'plan_code' => 'required|string|exists:subscription_plans,code',
+            // P3-10: only plans that are on sale.
+            'plan_code' => ['required', 'string', \Illuminate\Validation\Rule::exists('subscription_plans', 'code')->where('is_active', true)],
             'billing_cycle' => 'required|string|in:monthly,yearly',
         ]);
 
         return DB::transaction(function () use ($request) {
             // Create the user
-            $user = User::create([
+            $user = new User([
                 'name' => $request->name,
                 'email' => $request->email,
                 'password' => Hash::make($request->password),
-                'status' => 'active',
             ]);
+            $user->forceFill(['status' => 'active'])->save();
 
-            // New signups can use the app immediately without an email verification step.
-            $user->markEmailAsVerified();
+            // P3-10: the address must be verified (the `verified` middleware guards the app);
+            // the Registered event below sends the verification email.
+            if (!config('features.require_email_verification')) {
+                $user->markEmailAsVerified();
+            }
 
             // Get the selected plan
-            $plan = SubscriptionPlan::where('code', $request->plan_code)->firstOrFail();
+            $plan = SubscriptionPlan::where('code', $request->plan_code)->where('is_active', true)->firstOrFail();
 
             // Create subscription for the user
             $price = $request->billing_cycle === 'monthly'

@@ -5,6 +5,10 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @deprecated P3-09: unused. Payments are App\Models\Transaction (`transactions`). Kept only until
+ *             the `payment_transactions` table is dropped in a later release.
+ */
 class PaymentTransaction extends Model
 {
     protected $guarded = ['id'];

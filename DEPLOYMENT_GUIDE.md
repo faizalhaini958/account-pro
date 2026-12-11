@@ -300,6 +300,28 @@ php artisan key:generate
 php artisan db:seed --class=AdminSeeder
 ```
 
+### 12. Cron job (scheduler and queue) — required
+
+Emails (invoices, reminders, password resets, notifications) are queued, and reminders and
+subscription expiry run on a schedule. On shared hosting **one** cron entry runs everything:
+`schedule:run` starts the queue worker, the heartbeat and the daily jobs.
+
+cPanel → **Cron Jobs** → *Add New Cron Job* → Common settings: **Once Per Minute** (`* * * * *`):
+
+```
+cd /home/USERNAME/bukukira-app && /usr/local/bin/ea-php83 artisan schedule:run >> /dev/null 2>&1
+```
+
+- Use the host's PHP 8.2+ **CLI** binary. Plain `php` in cron often points at an older version;
+  check with `/usr/local/bin/ea-php83 -v` (cPanel EasyApache) or ask the host for the path.
+- Do **not** add a separate `queue:work` cron or `queue:work --daemon`; the scheduler already runs
+  `queue:work --stop-when-empty --max-time=55` every minute without overlapping.
+- Check it works: `php artisan schedule:list`, then after two minutes open **Admin → Dashboard**:
+  the *Scheduler & queue* card shows a heartbeat less than 5 minutes old. A red card means cron is
+  not running.
+- Failed jobs: `php artisan queue:failed`, retry with `php artisan queue:retry all`. They are pruned
+  after 7 days.
+
 ## Verification Checklist
 
 - [ ] Visit https://bukukira.uitmappx.com - should load without errors
@@ -404,8 +426,10 @@ php artisan migrate --force
 # Create storage link
 php artisan storage:link
 
-# Run queue worker (if using)
-php artisan queue:work --daemon
+# Scheduler and queue (normally run by the one-minute cron job, see "Cron job")
+php artisan schedule:list
+php artisan queue:failed
+php artisan queue:retry all
 ```
 
 ## Contact Support If Needed

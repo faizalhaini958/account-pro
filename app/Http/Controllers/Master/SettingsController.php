@@ -27,6 +27,7 @@ class SettingsController extends Controller
             'gl_settings' => collect(\App\Services\Posting\GLAccountResolver::CONFIGURABLE_ROLES)
                 ->mapWithKeys(fn ($role) => [$role => (string) data_get($tenant->settings, "gl.{$role}", '')])
                 ->all(),
+            'payment_reminders' => (bool) data_get($tenant->settings, \App\Console\Commands\SendPaymentReminders::SETTING, false),
         ]);
     }
 
@@ -59,6 +60,7 @@ class SettingsController extends Controller
             'sst_rate' => 'required|numeric|min:0|max:100',
             'is_sst_registered' => 'boolean',
             'sst_registration_number' => 'nullable|string|max:50',
+            'payment_reminders' => 'nullable|boolean',
             ...\App\Services\Posting\GLAccountResolver::validationRules($tenant->id),
         ]);
 
@@ -66,6 +68,11 @@ class SettingsController extends Controller
             $tenant->settings ?? [],
             $validated['gl_settings'] ?? null,
         );
+
+        // P3-08: overdue reminders go to customers only when the company switches them on.
+        if ($request->has('payment_reminders')) {
+            data_set($settings, \App\Console\Commands\SendPaymentReminders::SETTING, $request->boolean('payment_reminders'));
+        }
 
         // Handle Logo Upload
         if ($request->hasFile('logo')) {

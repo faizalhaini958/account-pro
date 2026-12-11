@@ -34,14 +34,20 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'auth' => [
-                'user' => $user,
+                // P3-06: only what the UI needs; admin notes, ban details and login IPs stay server-side.
+                'user' => $user?->only(['id', 'name', 'email', 'avatar_url', 'current_tenant_id', 'email_verified_at']),
                 // Whitelist: the full model would expose credentials and settings to every member.
                 'current_tenant' => $user?->currentTenant?->only(['id', 'name', 'slug', 'logo_url']),
                 'tenants' => $user ? $user->activeTenants()->select('tenants.id', 'tenants.name')->get() : [],
                 'role' => $user ? $user->getCurrentRole()?->only(['id', 'name', 'slug']) : null,
                 'permissions' => $user ? $user->getPermissions() : [],
                 'is_super_admin' => $user ? $user->isSuperAdmin() : false,
-                'subscription' => $user ? $user->subscription : null,
+                'subscription' => $user?->subscription?->only([
+                    'id', 'plan_id', 'status', 'billing_cycle', 'starts_at', 'ends_at', 'trial_ends_at', 'cancelled_at',
+                ]),
+                'read_only' => $user && !$user->isSuperAdmin() && \App\Services\TenantContext::getTenant()
+                    ? app(\App\Services\SubscriptionLimitService::class)->isReadOnly(\App\Services\TenantContext::getTenant())
+                    : false,
             ],
             'features' => [
                 'einvoice_submission' => (bool) config('features.einvoice_submission'),
@@ -49,6 +55,7 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
+                'warning' => fn () => $request->session()->get('warning'),
             ],
         ];
     }

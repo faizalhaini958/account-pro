@@ -61,6 +61,7 @@ class FreePlanUpgradeTest extends TestCase
 
     public function test_verified_callback_upgrades_once_and_failed_payment_does_not_upgrade(): void
     {
+        \Illuminate\Support\Facades\Notification::fake();
         $payment = Transaction::create([
             'user_id' => $this->user->id, 'plan_id' => $this->basic->id,
             'gateway' => 'chip', 'transaction_id' => 'purchase-2',
@@ -85,6 +86,12 @@ class FreePlanUpgradeTest extends TestCase
         $this->post(route('checkout.callback', 'chip'), ['id' => 'purchase-2'])->assertOk();
         $this->assertSame($endsAt->toDateTimeString(), $subscription->fresh()->ends_at->toDateTimeString());
         $this->assertSame('success', $payment->fresh()->status);
+
+        // P3-09: one payment row, linked to the subscription, with paid_at, and the success email sent once.
+        $this->assertSame(1, Transaction::count());
+        $this->assertSame($subscription->id, $payment->fresh()->subscription_id);
+        $this->assertNotNull($payment->fresh()->paid_at);
+        \Illuminate\Support\Facades\Notification::assertSentToTimes($this->user, \App\Notifications\PaymentSuccessfulNotification::class, 1);
     }
 
     public function test_mismatched_gateway_amount_never_upgrades(): void
@@ -195,12 +202,15 @@ class FreePlanUpgradeTest extends TestCase
             $table->id();
             $table->foreignId('user_id');
             $table->foreignId('plan_id');
+            $table->foreignId('subscription_id')->nullable();
             $table->string('gateway');
             $table->string('transaction_id');
             $table->decimal('amount', 10, 2);
             $table->string('currency');
             $table->string('status');
             $table->json('metadata')->nullable();
+            $table->json('gateway_response')->nullable();
+            $table->timestamp('paid_at')->nullable();
             $table->timestamps();
         });
     }
