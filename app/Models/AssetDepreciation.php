@@ -66,6 +66,14 @@ class AssetDepreciation extends Model
     }
 
     /**
+     * Posting date: PostingService dates the journal entry from `$transaction->date`.
+     */
+    public function getDateAttribute()
+    {
+        return $this->depreciation_date;
+    }
+
+    /**
      * Get the period formatted string.
      */
     public function getPeriodStringAttribute(): string
