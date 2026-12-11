@@ -1103,16 +1103,16 @@ Run `php artisan test --coverage` (requires Xdebug/PCOV) and aim for ≥ 70 % on
 | ID | Question | Recommendation / **Decision** |
 |---|---|---|
 | D1 | Repair misposted AR/SST lines in place, or post adjusting entries? | **Decided 11 Dec 2026: in place**, with undo file + audit log (`accounting:repair-gl-mapping`, `--undo=<file>` to roll back) |
-| D2 | SST on purchases: add to cost, or track in a separate (non-claimable) account? | **Applied in Phase 2 (recommendation, confirm): add to cost.** Purchase SST is in the line cost and stock unit cost; SST reports show purchase SST for information only and never deduct it |
+| D2 | SST on purchases: add to cost, or track in a separate (non-claimable) account? | **Decided 11 Dec 2026 (applied in Phase 2): add to cost.** Purchase SST is in the line cost and stock unit cost; SST reports show purchase SST for information only and never deduct it |
 | D3 | Reset existing mock "validated" e-invoices to `prepared`? | **Decided 11 Dec 2026: yes**, and tell affected tenants (`einvoice:reset-mock-submissions` lists company name + email) |
 | D4 | Posted receipts: allow delete, or void only? | **Decided 11 Dec 2026: void only** (matches invoices; keeps audit trail). Delete route removed; `POST sales/receipts/{receipt}/void` with a required reason, permission `sales.approve` |
-| D5 | Credit notes debit Sales, or a separate "Sales Returns" account? | **Applied in Phase 2 (recommendation, confirm):** `4900 Sales Returns & Allowances` added to every tenant and mapped as `gl.sales_returns_account` (falls back to the sales account if unmapped) |
-| D6 | From which quotation statuses can you convert? | **Applied in Phase 2 (recommendation, confirm):** `sent` and `accepted`, once |
-| D7 | Expenses: keep one-step create-and-post, or add a draft step? | **Applied in Phase 2 (recommendation, confirm):** one-step; edits reverse and repost; delete = void |
-| D8 | Allow negative stock? | **Applied in Phase 2 (recommendation, confirm):** no; purchase void refused once its stock was sold; stock adjustments cannot go below zero |
-| D9 | Who can post/void documents: `.edit` or `.approve`? | **Applied in Phase 3 (recommendation, confirm):** `.approve` (Accountant/Owner/Admin) on every post/void route; depreciation posting `assets.approve` |
-| D10 | Sales Clerk quick-create of products from an invoice? | **Applied in Phase 3 (recommendation, confirm):** allowed with `sales.create` for **non-stock** items only (no tracking, no opening stock, no GL entry); stock items need `inventory.create` |
-| D11 | What happens when a subscription expires? | **Applied in Phase 3 (recommendation, confirm):** `subscriptions:expire` marks it expired; if everything the user owns fits the Free plan they move to Free, otherwise their companies are read-only (reads, exports, billing open) until renewal. Owners with no subscription history are never locked |
+| D5 | Credit notes debit Sales, or a separate "Sales Returns" account? | **Decided 11 Dec 2026 (applied in Phase 2):** `4900 Sales Returns & Allowances` added to every tenant and mapped as `gl.sales_returns_account` (falls back to the sales account if unmapped) |
+| D6 | From which quotation statuses can you convert? | **Decided 11 Dec 2026 (applied in Phase 2):** `sent` and `accepted`, once |
+| D7 | Expenses: keep one-step create-and-post, or add a draft step? | **Decided 11 Dec 2026 (applied in Phase 2):** one-step; edits reverse and repost; delete = void |
+| D8 | Allow negative stock? | **Decided 11 Dec 2026 (applied in Phase 2):** no; purchase void refused once its stock was sold; stock adjustments cannot go below zero |
+| D9 | Who can post/void documents: `.edit` or `.approve`? | **Decided 11 Dec 2026 (applied in Phase 3):** `.approve` (Accountant/Owner/Admin) on every post/void route; depreciation posting `assets.approve` |
+| D10 | Sales Clerk quick-create of products from an invoice? | **Decided 11 Dec 2026 (applied in Phase 3):** allowed with `sales.create` for **non-stock** items only (no tracking, no opening stock, no GL entry); stock items need `inventory.create` |
+| D11 | What happens when a subscription expires? | **Decided 11 Dec 2026 (applied in Phase 3):** `subscriptions:expire` marks it expired; if everything the user owns fits the Free plan they move to Free, otherwise their companies are read-only (reads, exports, billing open) until renewal. Owners with no subscription history are never locked |
 
 ---
 
