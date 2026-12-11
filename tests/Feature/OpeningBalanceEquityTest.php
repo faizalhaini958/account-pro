@@ -83,7 +83,8 @@ class OpeningBalanceEquityTest extends TestCase
         $migration->up();
 
         $tenant = Tenant::create(['name' => 'New Company', 'slug' => 'new-company']);
-        $account = ChartOfAccount::where('tenant_id', $tenant->id)->where('code', '3900')->firstOrFail();
+        // P3-14: tenant-scoped reads need a company in context.
+        $account = \App\Services\TenantContext::run($tenant, fn () => ChartOfAccount::where('code', '3900')->firstOrFail());
 
         $this->assertSame('Opening Balance Equity', $account->name);
         $this->assertSame('equity', $account->type);

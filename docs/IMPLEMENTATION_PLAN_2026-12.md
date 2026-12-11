@@ -1083,7 +1083,7 @@ Run `php artisan test --coverage` (requires Xdebug/PCOV) and aim for ≥ 70 % on
 | **R1 (Phase 1)** | P0-02, P0-03, P1-01 … P1-09 | `migrate --force` (GL settings backfill, system-entry flag, secret encryption, unique indexes, receipt void fields) → `accounting:repair-gl-mapping` dry run → review → `--apply` (D1) → `einvoice:reset-mock-submissions` dry run → `--apply` (D3) → `documents:report-date-shift --csv=…` | Announce to tenants: SST/AR figures corrected; MyInvois secret rotation; e-invoice submission paused and mock-filed e-invoices reset to *prepared* (D3, contact list from the command); receipts can now only be voided (D4) |
 | **R2 (Phase 2a)** | P2-01 … P2-08, P2-13 | numbering init migration; invoice balance recompute (dry run → apply) | |
 | **R3 (Phase 2b)** | P2-09 … P2-12, P2-14, P2-15, P2-03 step 4 | purchase / payment / expense backfill (dry run → apply); opening-balance JEs | P&L "direct expenses" removal ships **with** the expense backfill |
-| **R4 (Phase 3)** | P3-01 … P3-14 | encrypt CHIP key; payment model migration; set up cron | Verify heartbeat on admin dashboard |
+| **R4 (Phase 3)** | P3-01 … P3-14 | `migrate --force` (encrypt CHIP key, reminder columns, payment model) → `subscriptions:expire --dry-run` and review **before** adding the cron job (the first scheduled run expires every lapsed subscription and emails the owners) → add the one-minute cron (P3-07) | Verify heartbeat on admin dashboard. Announce: email verification now required for new sign-ups (`FEATURE_REQUIRE_EMAIL_VERIFICATION`), payment reminders are opt-in per company (Settings → Accounting), lapsed subscriptions become read-only (D11) |
 | **R5 (Phase 4)** | P4-01 … P4-06 | none | Pint commit lands right after R5 to avoid conflicts |
 
 **Per-release checklist (shared hosting)**
@@ -1110,9 +1110,9 @@ Run `php artisan test --coverage` (requires Xdebug/PCOV) and aim for ≥ 70 % on
 | D6 | From which quotation statuses can you convert? | **Applied in Phase 2 (recommendation, confirm):** `sent` and `accepted`, once |
 | D7 | Expenses: keep one-step create-and-post, or add a draft step? | **Applied in Phase 2 (recommendation, confirm):** one-step; edits reverse and repost; delete = void |
 | D8 | Allow negative stock? | **Applied in Phase 2 (recommendation, confirm):** no; purchase void refused once its stock was sold; stock adjustments cannot go below zero |
-| D9 | Who can post/void documents: `.edit` or `.approve`? | `.approve` (Accountant/Owner/Admin) |
-| D10 | Sales Clerk quick-create of products from an invoice? | Allow with `sales.create` (service products only), or grant `inventory.create` |
-| D11 | What happens when a subscription expires? | Read-only mode + downgrade to Free plan limits |
+| D9 | Who can post/void documents: `.edit` or `.approve`? | **Applied in Phase 3 (recommendation, confirm):** `.approve` (Accountant/Owner/Admin) on every post/void route; depreciation posting `assets.approve` |
+| D10 | Sales Clerk quick-create of products from an invoice? | **Applied in Phase 3 (recommendation, confirm):** allowed with `sales.create` for **non-stock** items only (no tracking, no opening stock, no GL entry); stock items need `inventory.create` |
+| D11 | What happens when a subscription expires? | **Applied in Phase 3 (recommendation, confirm):** `subscriptions:expire` marks it expired; if everything the user owns fits the Free plan they move to Free, otherwise their companies are read-only (reads, exports, billing open) until renewal. Owners with no subscription history are never locked |
 
 ---
 

@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ArrowLeft, Download, FileText, Send, FileSignature, Trash2 } from "lucide-react"
 import { Badge } from "@/Components/ui/badge"
 import { useState } from "react"
+import { usePermissions } from "@/hooks/use-permissions"
 import {
     Dialog,
     DialogContent,
@@ -24,6 +25,7 @@ interface Props {
 }
 
 export default function Show({ invoice, tenant }: Props) {
+    const { can } = usePermissions();
     const [signatureDialogOpen, setSignatureDialogOpen] = useState(false);
     const [processing, setProcessing] = useState(false);
 
@@ -213,6 +215,7 @@ export default function Show({ invoice, tenant }: Props) {
                                             <p className="text-sm font-medium mt-2">{invoice.signature_name}</p>
                                         )}
                                     </div>
+                                    {can('sales.edit') && (
                                     <Button
                                         variant="ghost"
                                         size="sm"
@@ -222,7 +225,10 @@ export default function Show({ invoice, tenant }: Props) {
                                         <Trash2 className="w-4 h-4 mr-2" />
                                         Remove Signature
                                     </Button>
+                                    )}
                                 </div>
+                            ) : !can('sales.edit') ? (
+                                <p className="text-sm text-muted-foreground">No signature</p>
                             ) : (
                                 <Dialog open={signatureDialogOpen} onOpenChange={setSignatureDialogOpen}>
                                     <DialogTrigger asChild>

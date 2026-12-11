@@ -14,6 +14,7 @@ import {
 } from "@/Components/ui/table"
 import { FileText, CheckCircle, Clock, XCircle, AlertCircle, Settings } from "lucide-react"
 import EInvoiceComingSoonBanner, { useEInvoiceSubmissionEnabled } from "@/Components/EInvoiceComingSoonBanner"
+import { usePermissions } from "@/hooks/use-permissions"
 
 interface EInvoiceDocument {
     id: number
@@ -54,6 +55,7 @@ interface EInvoiceIndexProps {
 
 export default function EInvoiceIndex({ documents, stats, filters, isConfigured }: EInvoiceIndexProps) {
     const submissionEnabled = useEInvoiceSubmissionEnabled()
+    const { can } = usePermissions()
     const formatCurrency = (amount: number) => {
         return new Intl.NumberFormat('en-MY', {
             style: 'currency',
@@ -121,7 +123,7 @@ export default function EInvoiceIndex({ documents, stats, filters, isConfigured 
                         <p className="text-muted-foreground">Manage LHDN e-Invoice submissions</p>
                     </div>
                     <div className="flex gap-2">
-                        {submissionEnabled && (
+                        {submissionEnabled && can('einvoice.submit') && (
                             <Button variant="outline" onClick={handleBatchSubmit}>
                                 Batch Submit
                             </Button>

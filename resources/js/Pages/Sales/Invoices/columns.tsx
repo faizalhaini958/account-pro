@@ -8,6 +8,7 @@ import { Checkbox } from "@/Components/ui/checkbox"
 import { Button } from "@/Components/ui/button"
 import { MoreHorizontal, ArrowUpDown } from "lucide-react"
 import { formatCurrency } from "@/lib/format"
+import { usePermissions } from "@/hooks/use-permissions"
 import { format } from "date-fns"
 import {
     DropdownMenu,
@@ -136,6 +137,7 @@ export const columns: ColumnDef<Invoice>[] = [
 
 const ActionCell = ({ invoice }: { invoice: Invoice }) => {
     const { t } = useTranslation()
+    const { can } = usePermissions()
     const { delete: destroy, post } = useInertiaForm({})
 
     const handleDelete = () => {
@@ -173,7 +175,7 @@ const ActionCell = ({ invoice }: { invoice: Invoice }) => {
                     <a href={route('sales.invoices.pdf', invoice.id)} target="_blank">Download PDF</a>
                 </DropdownMenuItem>
 
-                {['posted', 'partial', 'overdue'].includes(invoice.status) && (
+                {['posted', 'partial', 'overdue'].includes(invoice.status) && can('sales.create') && (
                     <DropdownMenuItem asChild>
                         <Link href={route('sales.invoices.payment', invoice.id)}>Record Payment</Link>
                     </DropdownMenuItem>
@@ -181,21 +183,33 @@ const ActionCell = ({ invoice }: { invoice: Invoice }) => {
 
                 {invoice.status === 'draft' && (
                     <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem asChild>
-                            <Link href={route('sales.invoices.edit', invoice.id)}>Edit</Link>
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={handlePost}>
-                            Post Invoice
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={handleDelete} className="text-red-600 focus:text-red-600">
-                            Delete
-                        </DropdownMenuItem>
+                        {can('sales.edit') && (
+                            <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem asChild>
+                                    <Link href={route('sales.invoices.edit', invoice.id)}>Edit</Link>
+                                </DropdownMenuItem>
+                            </>
+                        )}
+                        {can('sales.approve') && (
+                            <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onClick={handlePost}>
+                                    Post Invoice
+                                </DropdownMenuItem>
+                            </>
+                        )}
+                        {can('sales.delete') && (
+                            <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onClick={handleDelete} className="text-red-600 focus:text-red-600">
+                                    Delete
+                                </DropdownMenuItem>
+                            </>
+                        )}
                     </>
                 )}
-                {invoice.status === 'posted' && (
+                {invoice.status === 'posted' && can('sales.approve') && (
                     <DropdownMenuItem onClick={handleVoid} className="text-red-600 focus:text-red-600">
                         Void Invoice
                     </DropdownMenuItem>

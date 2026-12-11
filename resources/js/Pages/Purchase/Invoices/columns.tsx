@@ -17,6 +17,7 @@ import {
     DropdownMenuTrigger,
 } from "@/Components/ui/dropdown-menu"
 import { useTranslation } from "react-i18next"
+import { usePermissions } from "@/hooks/use-permissions"
 
 export type PurchaseInvoice = {
     id: number
@@ -130,6 +131,7 @@ export const columns: ColumnDef<PurchaseInvoice>[] = [
 const ActionCell = ({ invoice }: { invoice: PurchaseInvoice }) => {
     const { delete: destroy, post } = useInertiaForm({})
     const { t } = useTranslation()
+    const { can } = usePermissions()
 
     const handleDelete = () => {
         if (confirm(t('purchaseInvoices.deleteConfirmation'))) {
@@ -149,6 +151,10 @@ const ActionCell = ({ invoice }: { invoice: PurchaseInvoice }) => {
         }
     }
 
+    const hasActions = (invoice.status === 'draft' && (can('purchases.edit') || can('purchases.approve') || can('purchases.delete')))
+        || (invoice.status === 'posted' && can('purchases.approve'))
+    if (!hasActions) return null
+
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -161,19 +167,27 @@ const ActionCell = ({ invoice }: { invoice: PurchaseInvoice }) => {
                 <DropdownMenuLabel>{t('master.actions')}</DropdownMenuLabel>
                 {invoice.status === 'draft' && (
                     <>
+                        {can('purchases.edit') && (
                         <DropdownMenuItem asChild>
                             <Link href={route('purchase.invoices.edit', invoice.id)}>{t('common.edit')}</Link>
                         </DropdownMenuItem>
+                        )}
+                        {can('purchases.approve') && (
                         <DropdownMenuItem onClick={handlePost}>
                             {t('purchaseInvoices.post')}
                         </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={handleDelete} className="text-red-600 focus:text-red-600">
-                            {t('common.delete')}
-                        </DropdownMenuItem>
+                        )}
+                        {can('purchases.delete') && (
+                            <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onClick={handleDelete} className="text-red-600 focus:text-red-600">
+                                    {t('common.delete')}
+                                </DropdownMenuItem>
+                            </>
+                        )}
                     </>
                 )}
-                {invoice.status === 'posted' && (
+                {invoice.status === 'posted' && can('purchases.approve') && (
                     <>
                         <DropdownMenuItem onClick={handleVoid} className="text-red-600 focus:text-red-600">
                             {t('purchaseInvoices.void')}

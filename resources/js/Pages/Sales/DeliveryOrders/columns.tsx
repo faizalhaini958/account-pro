@@ -16,6 +16,7 @@ import {
     DropdownMenuTrigger,
 } from "@/Components/ui/dropdown-menu"
 import { format } from "date-fns"
+import { usePermissions } from "@/hooks/use-permissions"
 
 export type DeliveryOrder = {
     id: string
@@ -130,6 +131,7 @@ export const columns: ColumnDef<DeliveryOrder>[] = [
 
 const ActionCell = ({ deliveryOrder }: { deliveryOrder: DeliveryOrder }) => {
     const { t } = useTranslation()
+    const { can } = usePermissions()
     const { delete: destroy } = useInertiaForm({})
 
     const handleDelete = () => {
@@ -162,12 +164,16 @@ const ActionCell = ({ deliveryOrder }: { deliveryOrder: DeliveryOrder }) => {
 
                 {deliveryOrder.status === 'draft' && (
                     <>
+                        {can('sales.edit') && (
                         <DropdownMenuItem asChild>
                             <Link href={route('sales.delivery-orders.edit', deliveryOrder.id)}>Edit</Link>
                         </DropdownMenuItem>
+                        )}
+                        {can('sales.delete') && (
                         <DropdownMenuItem onClick={handleDelete} className="text-red-600 focus:text-red-600">
                             Delete
                         </DropdownMenuItem>
+                        )}
                     </>
                 )}
             </DropdownMenuContent>

@@ -14,6 +14,7 @@ import { MoreHorizontal, Eye, Trash2, TrendingUp, TrendingDown, FileText, CheckC
 import { formatCurrency } from "@/lib/format"
 import { format } from "date-fns"
 import { useTranslation } from "react-i18next"
+import { usePermissions } from "@/hooks/use-permissions"
 
 interface CashTransaction {
     id: number
@@ -175,6 +176,7 @@ export const columns: ColumnDef<CashTransaction>[] = [
 
 function ActionsCell({ tx }: { tx: CashTransaction }) {
     const { t } = useTranslation()
+    const { can } = usePermissions()
     const handleDelete = () => {
         if (confirm("Are you sure you want to delete this transaction?")) {
             router.delete(route("sales.cash-transactions.destroy", tx.id))
@@ -206,17 +208,21 @@ function ActionsCell({ tx }: { tx: CashTransaction }) {
                         <DropdownMenuSeparator />
                         {tx.status === "draft" && (
                             <>
+                                {can('sales.approve') && (
                                 <DropdownMenuItem onClick={handlePost}>
                                     <CheckCircle className="mr-2 h-4 w-4" />
                                     {t(tx.type === "cash_sale" ? "cashTransactions.confirmSale" : "cashTransactions.confirmExpense", tx.type === "cash_sale" ? "Confirm sale" : "Confirm expense")}
                                 </DropdownMenuItem>
+                                )}
+                                {can('sales.delete') && (
                                 <DropdownMenuItem onClick={handleDelete} className="text-destructive">
                                     <Trash2 className="mr-2 h-4 w-4" />
                                     {t("common.delete", "Padam")}
                                 </DropdownMenuItem>
+                                )}
                             </>
                         )}
-                        {tx.status === "posted" && (
+                        {tx.status === "posted" && can('sales.approve') && (
                             <DropdownMenuItem onClick={handleVoid} className="text-destructive">
                                 <XCircle className="mr-2 h-4 w-4" />
                                 {t("cashTransactions.voidTransaction", "Batalkan Transaksi")}

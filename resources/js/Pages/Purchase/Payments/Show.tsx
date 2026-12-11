@@ -7,6 +7,7 @@ import { format } from "date-fns"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/Components/ui/table"
 import { Badge } from "@/Components/ui/badge"
 import { useTranslation } from "react-i18next";
+import { usePermissions } from "@/hooks/use-permissions"
 
 interface Props {
     payment: {
@@ -42,6 +43,7 @@ interface Props {
 
 export default function Show({ payment }: Props) {
     const { t } = useTranslation()
+    const { can } = usePermissions()
     return (
         <DashboardLayout header={t('payments.viewHeader', { reference: payment.reference_number })}>
             <Head title={t('payments.viewHeader', { reference: payment.reference_number })} />
@@ -134,9 +136,13 @@ export default function Show({ payment }: Props) {
                                         payment.allocations.map(allocation => (
                                             <TableRow key={allocation.id}>
                                                 <TableCell className="font-medium">
+                                                    {can('purchases.edit') ? (
                                                     <Link href={route('purchase.invoices.edit', allocation.purchase_invoice?.id || 0)} className="text-blue-600 hover:underline">
                                                         {allocation.purchase_invoice?.reference_number || 'N/A'}
                                                     </Link>
+                                                    ) : (
+                                                        allocation.purchase_invoice?.reference_number || 'N/A'
+                                                    )}
                                                 </TableCell>
                                                 <TableCell>
                                                     {allocation.purchase_invoice ? format(new Date(allocation.purchase_invoice.date), "dd/MM/yyyy") : '-'}

@@ -17,6 +17,7 @@ import {
     DropdownMenuTrigger,
 } from "@/Components/ui/dropdown-menu"
 import { useTranslation } from "react-i18next";
+import { usePermissions } from "@/hooks/use-permissions"
 
 export type Expense = {
     id: number
@@ -124,6 +125,7 @@ export const getColumns = (t: any): ColumnDef<Expense>[] => [
 const ActionCell = ({ expense }: { expense: Expense }) => {
     const { delete: destroy } = useInertiaForm({})
     const { t } = useTranslation()
+    const { can } = usePermissions()
 
     const isVoid = expense.status === 'void'
 
@@ -133,6 +135,8 @@ const ActionCell = ({ expense }: { expense: Expense }) => {
             destroy(route("purchase.expenses.destroy", expense.id))
         }
     }
+
+    if (!expense.attachment && (isVoid || (!can('purchases.edit') && !can('purchases.delete')))) return null
 
     return (
         <DropdownMenu>
@@ -147,13 +151,19 @@ const ActionCell = ({ expense }: { expense: Expense }) => {
                 {expense.attachment && <DropdownMenuItem asChild><a href={route('purchase.expenses.attachment', expense.id)}>Download attachment</a></DropdownMenuItem>}
                 {!isVoid && (
                     <>
+                        {can('purchases.edit') && (
                         <DropdownMenuItem asChild>
                             <Link href={route('purchase.expenses.edit', expense.id)}>{t('common.edit')}</Link>
                         </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={handleVoid} className="text-red-600 focus:text-red-600">
-                            Batal / Void
-                        </DropdownMenuItem>
+                        )}
+                        {can('purchases.delete') && (
+                            <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onClick={handleVoid} className="text-red-600 focus:text-red-600">
+                                    Batal / Void
+                                </DropdownMenuItem>
+                            </>
+                        )}
                     </>
                 )}
             </DropdownMenuContent>

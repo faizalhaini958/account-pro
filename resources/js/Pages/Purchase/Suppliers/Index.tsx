@@ -19,6 +19,7 @@ import { Input } from "@/Components/ui/input"
 import { Label } from "@/Components/ui/label"
 import { Textarea } from "@/Components/ui/textarea"
 import { Separator } from "@/Components/ui/separator"
+import { usePermissions } from "@/hooks/use-permissions"
 
 export default function Index({ suppliers }: { suppliers: any }) {
     const [open, setOpen] = useState(false)
@@ -51,6 +52,7 @@ export default function Index({ suppliers }: { suppliers: any }) {
     }
 
     const { t } = useTranslation()
+    const { can } = usePermissions()
 
     return (
         <DashboardLayout header={t('suppliers.title')}>
@@ -61,12 +63,14 @@ export default function Index({ suppliers }: { suppliers: any }) {
                     <h2 className="text-3xl font-bold tracking-tight">{t('suppliers.title')}</h2>
                     <div className="flex items-center space-x-2">
                         <Dialog open={open} onOpenChange={setOpen}>
+                            {can('purchases.create') && (
                             <DialogTrigger asChild>
                                 <Button>
                                     <Plus className="mr-2 h-4 w-4" />
                                     {t('suppliers.new')}
                                 </Button>
                             </DialogTrigger>
+                            )}
                             <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
                                 <DialogHeader>
                                     <DialogTitle>{t('suppliers.createTitle')}</DialogTitle>

@@ -27,6 +27,7 @@ import {
     DropdownMenuTrigger,
 } from "@/Components/ui/dropdown-menu"
 import { useState } from "react"
+import { usePermissions } from "@/hooks/use-permissions"
 
 interface Category {
     id: number
@@ -57,6 +58,7 @@ const methodLabels: Record<string, string> = {
 
 export default function Index({ categories }: Props) {
     const { t } = useTranslation()
+    const { can } = usePermissions()
     const [open, setOpen] = useState(false)
     const [editCategory, setEditCategory] = useState<Category | null>(null)
 
@@ -128,12 +130,14 @@ export default function Index({ categories }: Props) {
                 <div className="flex items-center justify-between">
                     <h2 className="text-3xl font-bold tracking-tight">{t('assets.categories')}</h2>
                     <Dialog open={open} onOpenChange={handleOpenChange}>
+                        {can('assets.create') && (
                         <DialogTrigger asChild>
                             <Button>
                                 <Plus className="mr-2 h-4 w-4" />
                                 {t('assets.newCategory')}
                             </Button>
                         </DialogTrigger>
+                        )}
                         <DialogContent className="max-w-2xl">
                             <DialogHeader>
                                 <DialogTitle>
@@ -294,6 +298,7 @@ export default function Index({ categories }: Props) {
                                                 </Badge>
                                             </TableCell>
                                             <TableCell>
+                                                {(can('assets.edit') || can('assets.delete')) && (
                                                 <DropdownMenu>
                                                     <DropdownMenuTrigger asChild>
                                                         <Button variant="ghost" className="h-8 w-8 p-0">
@@ -301,10 +306,13 @@ export default function Index({ categories }: Props) {
                                                         </Button>
                                                     </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end">
+                                                        {can('assets.edit') && (
                                                         <DropdownMenuItem onClick={() => handleEdit(category)}>
                                                             <Pencil className="mr-2 h-4 w-4" />
                                                             {t('common.edit')}
                                                         </DropdownMenuItem>
+                                                        )}
+                                                        {can('assets.delete') && (
                                                         <DropdownMenuItem
                                                             onClick={() => handleDelete(category)}
                                                             className="text-red-600"
@@ -313,8 +321,10 @@ export default function Index({ categories }: Props) {
                                                             <Trash2 className="mr-2 h-4 w-4" />
                                                             {t('common.delete')}
                                                         </DropdownMenuItem>
+                                                        )}
                                                     </DropdownMenuContent>
                                                 </DropdownMenu>
+                                                )}
                                             </TableCell>
                                         </TableRow>
                                     ))

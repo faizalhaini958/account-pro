@@ -35,6 +35,7 @@ import {
     CommandList,
 } from "@/Components/ui/command"
 import { toYmd } from "@/lib/date"
+import { usePermissions } from "@/hooks/use-permissions"
 
 interface IndexProps {
     creditNotes: any
@@ -54,6 +55,7 @@ interface CreditNoteItem {
 
 export default function Index({ creditNotes, customers, products, invoices = [] }: IndexProps) {
     const { t } = useTranslation()
+    const { can } = usePermissions()
     const [open, setOpen] = useState(false)
     const [invoiceOpen, setInvoiceOpen] = useState(false)
     const { data, setData, post, transform, processing, errors, reset } = useForm({
@@ -149,12 +151,14 @@ export default function Index({ creditNotes, customers, products, invoices = [] 
                     <h2 className="text-3xl font-bold tracking-tight">Credit Notes</h2>
                     <div className="flex items-center space-x-2">
                         <Dialog open={open} onOpenChange={setOpen}>
+                            {can('sales.create') && (
                             <DialogTrigger asChild>
                                 <Button>
                                     <Plus className="mr-2 h-4 w-4" />
                                     Create Credit Note
                                 </Button>
                             </DialogTrigger>
+                            )}
                             <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
                                 <DialogHeader>
                                     <DialogTitle>Create New Credit Note</DialogTitle>

@@ -24,6 +24,7 @@ import { ArrowLeft, Pencil, Trash2, TrendingDown, Wrench, Calendar, DollarSign, 
 import { formatCurrency, formatDate } from "@/lib/format"
 import { useState } from "react"
 import { todayYmd } from "@/lib/date"
+import { usePermissions } from "@/hooks/use-permissions"
 
 interface Depreciation {
     id: number
@@ -90,6 +91,7 @@ const statusColors: Record<string, string> = {
 
 export default function Show({ asset }: Props) {
     const { t } = useTranslation()
+    const { can } = usePermissions()
     const [disposeOpen, setDisposeOpen] = useState(false)
 
     const disposeForm = useForm({
@@ -138,7 +140,7 @@ export default function Show({ asset }: Props) {
                         </div>
                     </div>
                     <div className="flex gap-2">
-                        {asset.status === 'active' && (
+                        {asset.status === 'active' && can('assets.edit') && (
                             <Dialog open={disposeOpen} onOpenChange={setDisposeOpen}>
                                 <DialogTrigger asChild>
                                     <Button variant="outline">{t('assets.dispose')}</Button>
@@ -203,16 +205,20 @@ export default function Show({ asset }: Props) {
                                 </DialogContent>
                             </Dialog>
                         )}
+                        {can('assets.edit') && (
                         <Button variant="outline" asChild>
                             <Link href={route('assets.edit', asset.id)}>
                                 <Pencil className="mr-2 h-4 w-4" />
                                 {t('common.edit')}
                             </Link>
                         </Button>
+                        )}
+                        {can('assets.delete') && (
                         <Button variant="destructive" onClick={handleDelete}>
                             <Trash2 className="mr-2 h-4 w-4" />
                             {t('common.delete')}
                         </Button>
+                        )}
                     </div>
                 </div>
 

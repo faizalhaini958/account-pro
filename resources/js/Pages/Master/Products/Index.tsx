@@ -20,9 +20,11 @@ import { Label } from "@/Components/ui/label"
 import { Textarea } from "@/Components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/Components/ui/select"
 import { Checkbox } from "@/Components/ui/checkbox"
+import { usePermissions } from "@/hooks/use-permissions"
 
 export default function Index({ products, categories }: { products: any; categories: any }) {
     const { t } = useTranslation()
+    const { can } = usePermissions()
     const [open, setOpen] = useState(false)
     const { data, setData, post, processing, errors, reset } = useForm({
         name: "",
@@ -66,12 +68,14 @@ export default function Index({ products, categories }: { products: any; categor
                     <h2 className="text-3xl font-bold tracking-tight">{t('products.title')}</h2>
                     <div className="flex items-center space-x-2">
                         <Dialog open={open} onOpenChange={setOpen}>
+                            {can('inventory.create') && (
                             <DialogTrigger asChild>
                                 <Button>
                                     <Plus className="mr-2 h-4 w-4" />
                                     {t('products.new')}
                                 </Button>
                             </DialogTrigger>
+                            )}
                             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                                 <DialogHeader>
                                     <DialogTitle>{t('products.createTitle')}</DialogTitle>
@@ -228,7 +232,7 @@ export default function Index({ products, categories }: { products: any; categor
                     <DataTable
                         columns={columns}
                         data={products.data}
-                        onBulkDelete={handleBulkDelete}
+                        onBulkDelete={can('inventory.delete') ? handleBulkDelete : undefined}
                     />
                 </div>
             </div>

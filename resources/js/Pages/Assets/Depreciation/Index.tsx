@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Calculator, CheckCircle, Clock, Play, FileText } from "lucide-react"
 import { formatCurrency } from "@/lib/format"
 import { useState } from "react"
+import { usePermissions } from "@/hooks/use-permissions"
 
 interface DepreciationRecord {
     id: number
@@ -62,6 +63,7 @@ const months = [
 
 export default function Index({ depreciations, depreciableAssets, summary, currentPeriod }: Props) {
     const { t } = useTranslation()
+    const { can } = usePermissions()
     const [year, setYear] = useState(currentPeriod.year.toString())
     const [month, setMonth] = useState(currentPeriod.month.toString())
 
@@ -142,11 +144,13 @@ export default function Index({ depreciations, depreciableAssets, summary, curre
                                 {t('assets.loadPeriod')}
                             </Button>
                             <div className="flex-1" />
+                            {can('assets.create') && (
                             <Button onClick={handleCalculate} disabled={processing}>
                                 <Calculator className="mr-2 h-4 w-4" />
                                 {t('assets.calculateDepreciation')}
                             </Button>
-                            {summary.draft_count > 0 && (
+                            )}
+                            {summary.draft_count > 0 && can('assets.approve') && (
                                 <Button variant="default" onClick={handlePost} disabled={processing}>
                                     <CheckCircle className="mr-2 h-4 w-4" />
                                     {t('assets.postToGL')}

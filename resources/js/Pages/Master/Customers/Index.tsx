@@ -19,9 +19,11 @@ import { Input } from "@/Components/ui/input"
 import { Label } from "@/Components/ui/label"
 import { Textarea } from "@/Components/ui/textarea"
 import { Switch } from "@/Components/ui/switch"
+import { usePermissions } from "@/hooks/use-permissions"
 
 export default function Index({ customers }: { customers: any }) {
     const { t } = useTranslation()
+    const { can } = usePermissions()
     const [open, setOpen] = useState(false)
     const { data, setData, post, processing, errors, reset } = useForm({
         name: "",
@@ -58,12 +60,14 @@ export default function Index({ customers }: { customers: any }) {
                     <h2 className="text-3xl font-bold tracking-tight">{t('customers.title')}</h2>
                     <div className="flex items-center space-x-2">
                         <Dialog open={open} onOpenChange={setOpen}>
+                            {can('sales.create') && (
                             <DialogTrigger asChild>
                                 <Button>
                                     <Plus className="mr-2 h-4 w-4" />
                                     {t('customers.new')}
                                 </Button>
                             </DialogTrigger>
+                            )}
                             <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
                                 <DialogHeader>
                                     <DialogTitle>{t('customers.createTitle')}</DialogTitle>

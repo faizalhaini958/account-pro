@@ -190,36 +190,48 @@ class ChipGateway implements PaymentGatewayInterface
     }
 
     /**
-     * Verify webhook signature from CHIP
+     * Verify a CHIP callback/webhook signature (P3-13).
      *
-     * CHIP sends webhooks with X-Signature header containing
-     * the public key signature for verification
+     * CHIP signs the raw request body with RSA-SHA256 and sends the base64 signature in X-Signature.
+     * `webhook_secret` holds CHIP's public key (PEM, from the CHIP dashboard / GET /public_key/).
+     * A missing or wrong signature is refused. The purchase is still re-fetched from the CHIP API
+     * and the amount compared (SubscriptionPaymentService) as a second layer.
      */
     protected function verifyWebhookSignature(Request $request): void
     {
         $signature = $request->header('X-Signature');
 
         if (!$signature) {
-            Log::warning('CHIP: Webhook received without signature');
+            Log::warning('CHIP: callback received without signature');
             throw new \Exception('Missing webhook signature');
         }
 
-        // The webhook_secret contains the public key
-        // Verify the signature matches the webhook_secret
-        // Note: CHIP's webhook verification process uses the public key
-        // that you get when registering your webhook URL
+        $publicKey = openssl_pkey_get_public(self::normalisePublicKey((string) $this->webhookSecret));
+        if ($publicKey === false) {
+            Log::error('CHIP: configured public key (webhook_secret) is not a valid PEM public key');
+            throw new \Exception('Invalid CHIP public key configuration');
+        }
 
-        $payload = $request->getContent();
+        $rawSignature = base64_decode($signature, true);
+        $valid = $rawSignature !== false
+            && openssl_verify($request->getContent(), $rawSignature, $publicKey, OPENSSL_ALGO_SHA256) === 1;
 
-        // For now, we're logging for debugging
-        // In production, implement proper signature verification based on CHIP's documentation
-        Log::info('CHIP: Webhook signature verification', [
-            'signature' => $signature,
-            'has_secret' => !empty($this->webhookSecret)
-        ]);
+        if (!$valid) {
+            Log::warning('CHIP: callback signature verification failed', ['ip' => $request->ip()]);
+            throw new \Exception('Invalid webhook signature');
+        }
+    }
 
-        // TODO: Implement actual signature verification using openssl_verify
-        // with the public key (webhook_secret) and the signature
+    /**
+     * Accepts the key as pasted into a one-line admin field: rebuilds a valid PEM block
+     * (64-character lines between the BEGIN/END markers), also from literal "\n" sequences.
+     */
+    public static function normalisePublicKey(string $key): string
+    {
+        // Removes the markers, literal backslash-n sequences and all whitespace (real line breaks).
+        $body = preg_replace('/-----(BEGIN|END) PUBLIC KEY-----|\\\\n|\s+/', '', $key);
+
+        return "-----BEGIN PUBLIC KEY-----\n".chunk_split((string) $body, 64, "\n")."-----END PUBLIC KEY-----\n";
     }
 
     protected function mapStatus($chipStatus): string

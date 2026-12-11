@@ -25,6 +25,7 @@ import { Input } from "@/Components/ui/input"
 import { Label } from "@/Components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/Components/ui/select"
 import { Checkbox } from "@/Components/ui/checkbox"
+import { usePermissions } from "@/hooks/use-permissions"
 
 interface BankAccount {
     id: number
@@ -51,6 +52,7 @@ interface BankAccountsIndexProps {
 }
 
 export default function BankAccountsIndex({ bankAccounts, chartOfAccounts }: BankAccountsIndexProps) {
+    const { can } = usePermissions()
     const [open, setOpen] = useState(false)
     const { data, setData, post, processing, errors, reset } = useForm({
         name: '',
@@ -138,12 +140,15 @@ export default function BankAccountsIndex({ bankAccounts, chartOfAccounts }: Ban
                                     Reconciliation
                                 </Link>
                             </DropdownMenuItem>
+                            {can('accounting.edit') && (
                             <DropdownMenuItem asChild>
                                 <Link href={route('accounting.bank-accounts.edit', account.id)}>
                                     <Pencil className="mr-2 h-4 w-4" />
                                     Edit
                                 </Link>
                             </DropdownMenuItem>
+                            )}
+                            {can('accounting.delete') && (
                             <DropdownMenuItem
                                 onClick={() => {
                                     if (confirm('Are you sure you want to delete this bank account?')) {
@@ -155,6 +160,7 @@ export default function BankAccountsIndex({ bankAccounts, chartOfAccounts }: Ban
                                 <Trash2 className="mr-2 h-4 w-4" />
                                 Delete
                             </DropdownMenuItem>
+                            )}
                         </DropdownMenuContent>
                     </DropdownMenu>
                 )
@@ -173,12 +179,14 @@ export default function BankAccountsIndex({ bankAccounts, chartOfAccounts }: Ban
                         <p className="text-muted-foreground">Manage your bank accounts</p>
                     </div>
                     <Dialog open={open} onOpenChange={setOpen}>
+                        {can('accounting.create') && (
                         <DialogTrigger asChild>
                             <Button>
                                 <Plus className="mr-2 h-4 w-4" />
                                 New Bank Account
                             </Button>
                         </DialogTrigger>
+                        )}
                         <DialogContent className="max-w-2xl">
                             <DialogHeader>
                                 <DialogTitle>Create Bank Account</DialogTitle>

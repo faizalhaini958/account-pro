@@ -17,6 +17,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/Components/ui/dropdown-menu"
+import { usePermissions } from "@/hooks/use-permissions"
 
 export type Receipt = {
     id: number
@@ -125,6 +126,7 @@ export const columns: ColumnDef<Receipt>[] = [
 
 const ActionCell = ({ receipt }: { receipt: Receipt }) => {
     const { t } = useTranslation()
+    const { can } = usePermissions()
     const handleVoid = () => {
         // D4: receipts are voided (kept, GL reversed), never deleted.
         const reason = window.prompt("Sebab batal resit ini? (Reason for voiding this receipt)")
@@ -152,7 +154,7 @@ const ActionCell = ({ receipt }: { receipt: Receipt }) => {
                         Download PDF
                     </a>
                 </DropdownMenuItem>
-                {receipt.status !== 'void' && (
+                {receipt.status !== 'void' && can('sales.approve') && (
                     <>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onClick={handleVoid} className="text-red-600 focus:text-red-600">

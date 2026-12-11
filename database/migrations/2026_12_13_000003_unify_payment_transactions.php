@@ -50,9 +50,17 @@ return new class extends Migration
         }
 
         DB::table('payment_transactions')->orderBy('id')->each(function ($row) {
-            $alreadyCopied = $row->gateway_transaction_id && DB::table('transactions')
-                ->where('gateway', $row->gateway_code)
-                ->where('transaction_id', $row->gateway_transaction_id)
+            // The same payment may already be in `transactions` under either gateway reference
+            // (the demo seeder wrote both tables), or copied by an earlier run.
+            $references = array_values(array_filter([$row->gateway_transaction_id, $row->gateway_reference]));
+            $alreadyCopied = DB::table('transactions')
+                ->where(function ($q) use ($row, $references) {
+                    $q->where('metadata', 'like', '%"migrated_from_payment_transactions":'.$row->id.'}%')
+                        ->orWhere('metadata', 'like', '%"migrated_from_payment_transactions":'.$row->id.',%');
+                    if ($references !== []) {
+                        $q->orWhere(fn ($q) => $q->where('gateway', $row->gateway_code)->whereIn('transaction_id', $references));
+                    }
+                })
                 ->exists();
 
             if ($alreadyCopied) {

@@ -153,11 +153,13 @@ export default function Index({ entries, accounts }: Props) {
                     </div>
                     <div className="flex items-center space-x-2">
                         <Dialog open={open} onOpenChange={setOpen}>
+                            {can('accounting.create') && (
                             <DialogTrigger asChild>
                                 <Button onClick={() => { setEditingEntry(null); reset(); clearErrors() }}>
                                     <Plus className="mr-2 h-4 w-4" /> New Journal Entry
                                 </Button>
                             </DialogTrigger>
+                            )}
                             <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
                                 <DialogHeader>
                                     <DialogTitle>{editingEntry ? `Edit ${editingEntry.number}` : 'New Journal Entry'}</DialogTitle>

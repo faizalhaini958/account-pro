@@ -20,9 +20,11 @@ import { Textarea } from "@/Components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/Components/ui/select"
 import { Switch } from "@/Components/ui/switch"
 import { useTranslation } from 'react-i18next';
+import { usePermissions } from "@/hooks/use-permissions"
 
 export default function Index({ categories, accounts }: { categories: any; accounts: any[] }) {
     const { t } = useTranslation()
+    const { can } = usePermissions()
     const [open, setOpen] = useState(false)
     const { data, setData, post, processing, errors, reset } = useForm({
         name: "",
@@ -50,12 +52,14 @@ export default function Index({ categories, accounts }: { categories: any; accou
                     <h2 className="text-3xl font-bold tracking-tight">{t('expenseCategories.header')}</h2>
                     <div className="flex items-center space-x-2">
                         <Dialog open={open} onOpenChange={setOpen}>
+                            {can('purchases.create') && (
                             <DialogTrigger asChild>
                                 <Button>
                                     <Plus className="mr-2 h-4 w-4" />
                                     {t('expenseCategories.new')}
                                 </Button>
                             </DialogTrigger>
+                            )}
                             <DialogContent className="max-w-md">
                                 <DialogHeader>
                                     <DialogTitle>{t('expenseCategories.createTitle')}</DialogTitle>

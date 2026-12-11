@@ -99,6 +99,9 @@ class AppServiceProvider extends ServiceProvider
                 ->exists();
         }, 'The selected :attribute is invalid.');
 
+        // P3-14: queued jobs run as the company they were dispatched from.
+        \App\Support\QueueTenantContext::register();
+
         // Load SMTP settings from database
         $this->configureMail();
 

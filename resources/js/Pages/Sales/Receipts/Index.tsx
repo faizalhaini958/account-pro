@@ -27,6 +27,7 @@ import axios from "axios"
 import { formatCurrency } from "@/lib/format"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/Components/ui/table"
 import { toYmd } from "@/lib/date"
+import { usePermissions } from "@/hooks/use-permissions"
 
 type Invoice = {
     id: number
@@ -45,6 +46,7 @@ interface IndexProps {
 
 export default function Index({ receipts, customers, bankAccounts }: IndexProps) {
     const { t } = useTranslation()
+    const { can } = usePermissions()
     const [open, setOpen] = useState(false)
     const [outstandingInvoices, setOutstandingInvoices] = useState<Invoice[]>([])
     const [allocations, setAllocations] = useState<Record<number, number>>({})
@@ -134,12 +136,14 @@ export default function Index({ receipts, customers, bankAccounts }: IndexProps)
                     <h2 className="text-3xl font-bold tracking-tight">{t('receipts.title')}</h2>
                     <div className="flex items-center space-x-2">
                         <Dialog open={open} onOpenChange={setOpen}>
+                            {can('sales.create') && (
                             <DialogTrigger asChild>
                                 <Button>
                                     <Plus className="mr-2 h-4 w-4" />
                                     {t('receipts.create')}
                                 </Button>
                             </DialogTrigger>
+                            )}
                             <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
                                 <DialogHeader>
                                     <DialogTitle>{t('receipts.create')}</DialogTitle>

@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/Components/ui/input"
 import { formatCurrency } from "@/lib/format"
 import { useState } from "react"
+import { usePermissions } from "@/hooks/use-permissions"
 
 interface Props {
     assets: {
@@ -37,6 +38,7 @@ interface Props {
 
 export default function Index({ assets, categories, locations, statistics, filters }: Props) {
     const { t } = useTranslation()
+    const { can } = usePermissions()
     const [search, setSearch] = useState(filters.search || "")
 
     const handleFilter = (key: string, value: string) => {
@@ -73,12 +75,14 @@ export default function Index({ assets, categories, locations, statistics, filte
                 <div className="flex items-center justify-between space-y-2">
                     <h2 className="text-3xl font-bold tracking-tight">{t('assets.title')}</h2>
                     <div className="flex items-center space-x-2">
+                        {can('assets.create') && (
                         <Button asChild>
                             <Link href={route('assets.create')}>
                                 <Plus className="mr-2 h-4 w-4" />
                                 {t('assets.new')}
                             </Link>
                         </Button>
+                        )}
                     </div>
                 </div>
 
@@ -184,7 +188,7 @@ export default function Index({ assets, categories, locations, statistics, filte
                 <DataTable
                     columns={columns}
                     data={assets.data}
-                    onBulkDelete={handleBulkDelete}
+                    onBulkDelete={can('assets.delete') ? handleBulkDelete : undefined}
                 />
             </div>
         </DashboardLayout>

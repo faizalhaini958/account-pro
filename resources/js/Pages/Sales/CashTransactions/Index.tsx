@@ -43,6 +43,7 @@ import { formatCurrency } from "@/lib/format"
 import { Card, CardContent, CardHeader, CardTitle } from "@/Components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/Components/ui/tabs"
 import { Badge } from "@/Components/ui/badge"
+import { usePermissions } from "@/hooks/use-permissions"
 
 interface CashTransaction {
     id: number
@@ -101,6 +102,7 @@ export default function Index({
     bankAccounts,
 }: IndexProps) {
     const { t } = useTranslation()
+    const { can } = usePermissions()
     const [open, setOpen] = useState(false)
     const [transactionType, setTransactionType] = useState<"cash_sale" | "cash_expense">("cash_sale")
     const [receiptFile, setReceiptFile] = useState<File | null>(null)
@@ -204,12 +206,14 @@ export default function Index({
                         {t("cashTransactions.title", "Cash Transactions")}
                     </h2>
                     <Dialog open={open} onOpenChange={setOpen}>
+                        {can('sales.create') && (
                         <DialogTrigger asChild>
                             <Button>
                                 <Plus className="mr-2 h-4 w-4" />
                                 {t("cashTransactions.create", "New Transaction")}
                             </Button>
                         </DialogTrigger>
+                        )}
                         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                             <DialogHeader>
                                 <DialogTitle>{t("cashTransactions.create", "New Cash Transaction")}</DialogTitle>

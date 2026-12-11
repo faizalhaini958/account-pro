@@ -41,6 +41,7 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from "@/Components/ui/alert-dialog"
+import { usePermissions } from "@/hooks/use-permissions"
 
 interface Account {
     id: number
@@ -62,6 +63,7 @@ interface Props {
 }
 
 export default function Index({ accounts, parents, types }: Props) {
+    const { can } = usePermissions()
     // Debug log to see what data is received
     console.log('COA accounts received:', accounts)
     console.log('COA total accounts:', Object.values(accounts || {}).reduce((sum, accs) => sum + (accs?.length || 0), 0))
@@ -167,7 +169,7 @@ export default function Index({ accounts, parents, types }: Props) {
                 <div className="flex items-center justify-between space-y-2">
                     <h2 className="text-3xl font-bold tracking-tight">Chart of Accounts</h2>
                     <div className="flex items-center space-x-2">
-                        {totalAccounts === 0 && (
+                        {totalAccounts === 0 && can('accounting.create') && (
                             <AlertDialog open={confirmDialogOpen} onOpenChange={setConfirmDialogOpen}>
                                 <AlertDialogTrigger asChild>
                                     <Button variant="outline" disabled={seedingDefaults}>
@@ -241,11 +243,13 @@ export default function Index({ accounts, parents, types }: Props) {
                         </Dialog>
 
                         <Dialog open={open} onOpenChange={setOpen}>
+                            {can('accounting.create') && (
                             <DialogTrigger asChild>
                                 <Button>
                                     <Plus className="mr-2 h-4 w-4" /> New Account
                                 </Button>
                             </DialogTrigger>
+                            )}
                             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                                 <DialogHeader>
                                     <DialogTitle>Create New Account</DialogTitle>
@@ -408,6 +412,7 @@ export default function Index({ accounts, parents, types }: Props) {
                                                         )}
                                                     </TableCell>
                                                     <TableCell className="text-right pr-6">
+                                                        {(can('accounting.edit') || (!account.is_system && can('accounting.delete'))) && (
                                                         <DropdownMenu>
                                                             <DropdownMenuTrigger asChild>
                                                                 <Button variant="ghost" className="h-8 w-8 p-0">
@@ -417,25 +422,34 @@ export default function Index({ accounts, parents, types }: Props) {
                                                             </DropdownMenuTrigger>
                                                             <DropdownMenuContent align="end">
                                                                 <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                                                {can('accounting.edit') && (
                                                                 <DropdownMenuItem asChild>
                                                                     <Link href={route('accounting.coa.edit', account.id)}>Edit Details</Link>
                                                                 </DropdownMenuItem>
+                                                                )}
                                                                 {!account.is_system && (
                                                                     <>
+                                                                        {can('accounting.edit') && (
                                                                         <DropdownMenuItem onClick={() => handleToggleActive(account)}>
                                                                             {account.is_active ? 'Nyahaktifkan (Deactivate)' : 'Aktifkan (Activate)'}
                                                                         </DropdownMenuItem>
-                                                                        <DropdownMenuSeparator />
-                                                                        <DropdownMenuItem
-                                                                            onClick={() => handleDelete(account.id)}
-                                                                            className="text-red-600 focus:text-red-600"
-                                                                        >
-                                                                            Delete
-                                                                        </DropdownMenuItem>
+                                                                        )}
+                                                                        {can('accounting.delete') && (
+                                                                            <>
+                                                                                <DropdownMenuSeparator />
+                                                                                <DropdownMenuItem
+                                                                                    onClick={() => handleDelete(account.id)}
+                                                                                    className="text-red-600 focus:text-red-600"
+                                                                                >
+                                                                                    Delete
+                                                                                </DropdownMenuItem>
+                                                                            </>
+                                                                        )}
                                                                     </>
                                                                 )}
                                                             </DropdownMenuContent>
                                                         </DropdownMenu>
+                                                        )}
                                                     </TableCell>
                                                 </TableRow>
                                             ))}

@@ -29,6 +29,7 @@ import {
 import { formatCurrency, formatDate } from "@/lib/format"
 import { useState } from "react"
 import { todayYmd } from "@/lib/date"
+import { usePermissions } from "@/hooks/use-permissions"
 
 interface Maintenance {
     id: number
@@ -88,6 +89,7 @@ const statusColors: Record<string, string> = {
 
 export default function Index({ maintenances, assets, overdueCount, filters }: Props) {
     const { t } = useTranslation()
+    const { can } = usePermissions()
     const [open, setOpen] = useState(false)
     const [editMaintenance, setEditMaintenance] = useState<Maintenance | null>(null)
 
@@ -182,12 +184,14 @@ export default function Index({ maintenances, assets, overdueCount, filters }: P
                         <p className="text-muted-foreground">{t('assets.maintenancePageDesc')}</p>
                     </div>
                     <Dialog open={open} onOpenChange={handleOpenChange}>
+                        {can('assets.create') && (
                         <DialogTrigger asChild>
                             <Button>
                                 <Plus className="mr-2 h-4 w-4" />
                                 {t('assets.newMaintenance')}
                             </Button>
                         </DialogTrigger>
+                        )}
                         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                             <DialogHeader>
                                 <DialogTitle>
@@ -432,6 +436,7 @@ export default function Index({ maintenances, assets, overdueCount, filters }: P
                                                 </Badge>
                                             </TableCell>
                                             <TableCell>
+                                                {(can('assets.edit') || can('assets.delete')) && (
                                                 <DropdownMenu>
                                                     <DropdownMenuTrigger asChild>
                                                         <Button variant="ghost" className="h-8 w-8 p-0">
@@ -439,10 +444,13 @@ export default function Index({ maintenances, assets, overdueCount, filters }: P
                                                         </Button>
                                                     </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end">
+                                                        {can('assets.edit') && (
                                                         <DropdownMenuItem onClick={() => handleEdit(maintenance)}>
                                                             <Pencil className="mr-2 h-4 w-4" />
                                                             {t('common.edit')}
                                                         </DropdownMenuItem>
+                                                        )}
+                                                        {can('assets.delete') && (
                                                         <DropdownMenuItem
                                                             onClick={() => handleDelete(maintenance)}
                                                             className="text-red-600"
@@ -450,8 +458,10 @@ export default function Index({ maintenances, assets, overdueCount, filters }: P
                                                             <Trash2 className="mr-2 h-4 w-4" />
                                                             {t('common.delete')}
                                                         </DropdownMenuItem>
+                                                        )}
                                                     </DropdownMenuContent>
                                                 </DropdownMenu>
+                                                )}
                                             </TableCell>
                                         </TableRow>
                                     ))

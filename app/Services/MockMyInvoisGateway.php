@@ -14,20 +14,22 @@ use App\Services\TenantContext;
  */
 class MockMyInvoisGateway implements MyInvoisGateway
 {
-    protected string $baseUrl;
-    protected string $clientId;
-    protected string $clientSecret;
-    protected bool $sandboxMode;
-    
-    public function __construct()
+    /**
+     * Company credentials, read at call time (P3-12: queue jobs set the company just before calling).
+     *
+     * @return array{base_url: string, client_id: string, client_secret: string, sandbox: bool}
+     */
+    protected function credentials(): array
     {
         $tenant = TenantContext::getTenant();
-        $this->sandboxMode = $tenant?->myinvois_sandbox_mode ?? true;
-        $this->baseUrl = $this->sandboxMode 
-            ? 'https://preprod-api.myinvois.hasil.gov.my'
-            : 'https://api.myinvois.hasil.gov.my';
-        $this->clientId = $tenant?->myinvois_client_id ?? '';
-        $this->clientSecret = $tenant?->myinvois_client_secret ?? '';
+        $sandbox = $tenant?->myinvois_sandbox_mode ?? true;
+
+        return [
+            'base_url' => $sandbox ? 'https://preprod-api.myinvois.hasil.gov.my' : 'https://api.myinvois.hasil.gov.my',
+            'client_id' => (string) ($tenant?->myinvois_client_id ?? ''),
+            'client_secret' => (string) ($tenant?->myinvois_client_secret ?? ''),
+            'sandbox' => $sandbox,
+        ];
     }
     
     /**
@@ -39,7 +41,6 @@ class MockMyInvoisGateway implements MyInvoisGateway
         // In production, this would make actual API call
         // For now, simulate successful submission
         
-        sleep(1); // Simulate API delay
         
         // Generate mock UUID
         $uuid = Str::uuid()->toString();
@@ -176,6 +177,8 @@ class MockMyInvoisGateway implements MyInvoisGateway
      */
     public function isConfigured(): bool
     {
-        return !empty($this->clientId) && !empty($this->clientSecret);
+        $credentials = $this->credentials();
+
+        return $credentials['client_id'] !== '' && $credentials['client_secret'] !== '';
     }
 }

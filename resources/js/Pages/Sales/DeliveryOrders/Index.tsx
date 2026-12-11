@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils"
 import { format } from "date-fns"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/Components/ui/table"
 import { toYmd } from "@/lib/date"
+import { usePermissions } from "@/hooks/use-permissions"
 
 interface IndexProps {
     deliveryOrders: any
@@ -40,6 +41,7 @@ interface DeliveryOrderItem {
 
 export default function Index({ deliveryOrders, customers, products }: IndexProps) {
     const { t } = useTranslation()
+    const { can } = usePermissions()
     const [open, setOpen] = useState(false)
     const { data, setData, post, transform, processing, errors, reset } = useForm({
         customer_id: "",
@@ -107,12 +109,14 @@ export default function Index({ deliveryOrders, customers, products }: IndexProp
                     <h2 className="text-3xl font-bold tracking-tight">{t('deliveryOrders.title')}</h2>
                     <div className="flex items-center space-x-2">
                         <Dialog open={open} onOpenChange={setOpen}>
+                            {can('sales.create') && (
                             <DialogTrigger asChild>
                                 <Button>
                                     <Plus className="mr-2 h-4 w-4" />
                                     {t('deliveryOrders.create')}
                                 </Button>
                             </DialogTrigger>
+                            )}
                             <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
                                 <DialogHeader>
                                     <DialogTitle>{t('deliveryOrders.create')}</DialogTitle>

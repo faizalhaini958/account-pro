@@ -26,6 +26,7 @@ import {
     DropdownMenuTrigger,
 } from "@/Components/ui/dropdown-menu"
 import { useState } from "react"
+import { usePermissions } from "@/hooks/use-permissions"
 
 interface Location {
     id: number
@@ -44,6 +45,7 @@ interface Props {
 
 export default function Index({ locations }: Props) {
     const { t } = useTranslation()
+    const { can } = usePermissions()
     const [open, setOpen] = useState(false)
     const [editLocation, setEditLocation] = useState<Location | null>(null)
 
@@ -114,12 +116,14 @@ export default function Index({ locations }: Props) {
                         <p className="text-muted-foreground">{t('assets.locationsDesc')}</p>
                     </div>
                     <Dialog open={open} onOpenChange={handleOpenChange}>
+                        {can('assets.create') && (
                         <DialogTrigger asChild>
                             <Button>
                                 <Plus className="mr-2 h-4 w-4" />
                                 {t('assets.newLocation')}
                             </Button>
                         </DialogTrigger>
+                        )}
                         <DialogContent className="max-w-lg">
                             <DialogHeader>
                                 <DialogTitle>
@@ -252,6 +256,7 @@ export default function Index({ locations }: Props) {
                                                 </Badge>
                                             </TableCell>
                                             <TableCell>
+                                                {(can('assets.edit') || can('assets.delete')) && (
                                                 <DropdownMenu>
                                                     <DropdownMenuTrigger asChild>
                                                         <Button variant="ghost" className="h-8 w-8 p-0">
@@ -259,10 +264,13 @@ export default function Index({ locations }: Props) {
                                                         </Button>
                                                     </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end">
+                                                        {can('assets.edit') && (
                                                         <DropdownMenuItem onClick={() => handleEdit(location)}>
                                                             <Pencil className="mr-2 h-4 w-4" />
                                                             {t('common.edit')}
                                                         </DropdownMenuItem>
+                                                        )}
+                                                        {can('assets.delete') && (
                                                         <DropdownMenuItem
                                                             onClick={() => handleDelete(location)}
                                                             className="text-red-600"
@@ -271,8 +279,10 @@ export default function Index({ locations }: Props) {
                                                             <Trash2 className="mr-2 h-4 w-4" />
                                                             {t('common.delete')}
                                                         </DropdownMenuItem>
+                                                        )}
                                                     </DropdownMenuContent>
                                                 </DropdownMenu>
+                                                )}
                                             </TableCell>
                                         </TableRow>
                                     ))

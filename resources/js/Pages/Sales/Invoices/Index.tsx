@@ -29,6 +29,7 @@ import { Checkbox } from "@/Components/ui/checkbox"
 import { CreateCustomerModal } from "@/Components/Sales/CreateCustomerModal"
 import { CreateProductModal } from "@/Components/Sales/CreateProductModal"
 import { toYmd } from "@/lib/date"
+import { usePermissions } from "@/hooks/use-permissions"
 
 interface IndexProps {
     invoices: any
@@ -51,6 +52,7 @@ interface InvoiceItem {
 
 export default function Index({ invoices, customers, products, tenant }: IndexProps) {
     const { t } = useTranslation()
+    const { can } = usePermissions()
     const [open, setOpen] = useState(false)
 
     // Manage customers list locally to support adding new ones
@@ -185,12 +187,14 @@ export default function Index({ invoices, customers, products, tenant }: IndexPr
                     <h2 className="text-3xl font-bold tracking-tight">{t('invoices.title')}</h2>
                     <div className="flex items-center space-x-2">
                         <Dialog open={open} onOpenChange={setOpen}>
+                            {can('sales.create') && (
                             <DialogTrigger asChild>
                                 <Button>
                                     <Plus className="mr-2 h-4 w-4" />
                                     {t('invoices.new')}
                                 </Button>
                             </DialogTrigger>
+                            )}
                             <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
                                 <DialogHeader>
                                     <DialogTitle>{t('invoices.create')}</DialogTitle>

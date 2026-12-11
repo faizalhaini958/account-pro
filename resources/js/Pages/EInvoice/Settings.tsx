@@ -8,6 +8,7 @@ import { Input } from "@/Components/ui/input"
 import { Label } from "@/Components/ui/label"
 import { Switch } from "@/Components/ui/switch"
 import { Loader2 } from "lucide-react"
+import { usePermissions } from "@/hooks/use-permissions"
 
 interface Props {
     settings: {
@@ -24,6 +25,7 @@ interface Props {
 }
 
 export default function Settings({ settings }: Props) {
+    const { can } = usePermissions()
     const { data, setData, post, processing, errors } = useForm({
         einvoice_enabled: settings.einvoice_enabled || false,
         tin: settings.tin || "",
@@ -164,12 +166,14 @@ export default function Settings({ settings }: Props) {
                                     </div>
                                 </div>
 
+                                {can('settings.edit') && (
                                 <div className="flex justify-end">
                                     <Button type="submit" disabled={processing}>
                                         {processing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                                         Save Changes
                                     </Button>
                                 </div>
+                                )}
                             </CardContent>
                         </Card>
                     </form>

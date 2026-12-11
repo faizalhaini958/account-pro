@@ -15,6 +15,7 @@ import {
     DropdownMenuTrigger,
 } from "@/Components/ui/dropdown-menu"
 import { useTranslation } from "react-i18next";
+import { usePermissions } from "@/hooks/use-permissions"
 
 export type SupplierPayment = {
     id: number
@@ -133,6 +134,7 @@ export const getColumns = (t: any): ColumnDef<SupplierPayment>[] => [
 const ActionCell = ({ payment }: { payment: SupplierPayment }) => {
     const { delete: destroy } = useInertiaForm({})
     const { t } = useTranslation()
+    const { can } = usePermissions()
 
     const handleDelete = () => {
         if (confirm(t('payments.deleteConfirmation'))) {
@@ -153,10 +155,14 @@ const ActionCell = ({ payment }: { payment: SupplierPayment }) => {
                 <DropdownMenuItem asChild>
                     <Link href={route('purchase.payments.show', payment.id)}>{t('common.viewDetails')}</Link>
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={handleDelete} className="text-red-600 focus:text-red-600">
-                    {t('common.delete')}
-                </DropdownMenuItem>
+                {can('purchases.delete') && (
+                    <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onClick={handleDelete} className="text-red-600 focus:text-red-600">
+                            {t('common.delete')}
+                        </DropdownMenuItem>
+                    </>
+                )}
             </DropdownMenuContent>
         </DropdownMenu>
     )

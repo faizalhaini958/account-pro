@@ -17,6 +17,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/Components/ui/dropdown-menu"
+import { usePermissions } from "@/hooks/use-permissions"
 
 // This type is used to define the shape of our data.
 export type Quotation = {
@@ -124,6 +125,7 @@ export const columns: ColumnDef<Quotation>[] = [
 
 const ActionCell = ({ quotation }: { quotation: Quotation }) => {
     const { t } = useTranslation()
+    const { can } = usePermissions()
     const { delete: destroy } = useInertiaForm({})
 
     const handleDelete = () => {
@@ -155,11 +157,13 @@ const ActionCell = ({ quotation }: { quotation: Quotation }) => {
                     </Link>
                 </DropdownMenuItem>
 
+                {can('sales.edit') && (
                 <DropdownMenuItem asChild>
                     <Link href={route('sales.quotations.edit', quotation.id)}>
                         Edit
                     </Link>
                 </DropdownMenuItem>
+                )}
 
                 <DropdownMenuItem asChild>
                     <a href={route('sales.quotations.pdf', quotation.id)} target="_blank">
@@ -167,7 +171,7 @@ const ActionCell = ({ quotation }: { quotation: Quotation }) => {
                     </a>
                 </DropdownMenuItem>
 
-                {quotation.status === 'draft' && (
+                {quotation.status === 'draft' && can('sales.edit') && (
                     <DropdownMenuItem asChild>
                         <Link href={route('sales.quotations.mark-sent', quotation.id)} method="post" as="button" className="w-full text-left">
                             Mark as Sent
@@ -175,7 +179,7 @@ const ActionCell = ({ quotation }: { quotation: Quotation }) => {
                     </DropdownMenuItem>
                 )}
 
-                {(quotation.status === 'sent' || quotation.status === 'draft') && (
+                {(quotation.status === 'sent' || quotation.status === 'draft') && can('sales.edit') && (
                     <DropdownMenuItem asChild>
                         <Link href={route('sales.quotations.mark-accepted', quotation.id)} method="post" as="button" className="w-full text-left">
                             Mark as Accepted
@@ -183,7 +187,7 @@ const ActionCell = ({ quotation }: { quotation: Quotation }) => {
                     </DropdownMenuItem>
                 )}
 
-                {(quotation.status === 'sent' || quotation.status === 'accepted') && (
+                {(quotation.status === 'sent' || quotation.status === 'accepted') && can('sales.edit') && (
                     <DropdownMenuItem asChild>
                         <Link href={route('sales.quotations.mark-rejected', quotation.id)} method="post" as="button" className="w-full text-left text-red-600 focus:text-red-600">
                             Mark as Rejected
@@ -192,7 +196,7 @@ const ActionCell = ({ quotation }: { quotation: Quotation }) => {
                 )}
 
                 {/* D6: sent or accepted quotations can be converted */}
-                {(quotation.status === 'sent' || quotation.status === 'accepted') && (
+                {(quotation.status === 'sent' || quotation.status === 'accepted') && can('sales.create') && (
                     <DropdownMenuItem asChild>
                         <Link href={route('sales.quotations.convert', quotation.id)} method="post" as="button" className="w-full text-left">
                             Convert to Invoice
@@ -200,11 +204,15 @@ const ActionCell = ({ quotation }: { quotation: Quotation }) => {
                     </DropdownMenuItem>
                 )}
 
-                <DropdownMenuSeparator />
+                {can('sales.delete') && (
+                    <>
+                        <DropdownMenuSeparator />
 
-                <DropdownMenuItem onClick={handleDelete} className="text-red-600 focus:text-red-600">
-                    Delete
-                </DropdownMenuItem>
+                        <DropdownMenuItem onClick={handleDelete} className="text-red-600 focus:text-red-600">
+                            Delete
+                        </DropdownMenuItem>
+                    </>
+                )}
             </DropdownMenuContent>
         </DropdownMenu>
     )

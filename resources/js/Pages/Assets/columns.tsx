@@ -13,6 +13,7 @@ import {
 import { MoreHorizontal, Pencil, Trash2, Eye } from "lucide-react"
 import { Link, router } from "@inertiajs/react"
 import { formatCurrency, formatDate } from "@/lib/format"
+import { usePermissions } from "@/hooks/use-permissions"
 
 export type Asset = {
     id: number
@@ -125,45 +126,53 @@ export const columns: ColumnDef<Asset>[] = [
     {
         id: "actions",
         enableHiding: false,
-        cell: ({ row }) => {
-            const asset = row.original
+        cell: ({ row }) => <AssetRowActions asset={row.original} />,
+    },
+]
 
-            const handleDelete = () => {
-                if (confirm("Are you sure you want to delete this asset?")) {
-                    router.delete(route('assets.destroy', asset.id))
-                }
-            }
+function AssetRowActions({ asset }: { asset: Asset }) {
+    const { can } = usePermissions()
 
-            return (
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" className="h-8 w-8 p-0">
-                            <span className="sr-only">Open menu</span>
-                            <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <DropdownMenuItem asChild>
-                            <Link href={route('assets.show', asset.id)}>
-                                <Eye className="mr-2 h-4 w-4" />
-                                View
-                            </Link>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem asChild>
-                            <Link href={route('assets.edit', asset.id)}>
-                                <Pencil className="mr-2 h-4 w-4" />
-                                Edit
-                            </Link>
-                        </DropdownMenuItem>
+    const handleDelete = () => {
+        if (confirm("Are you sure you want to delete this asset?")) {
+            router.delete(route('assets.destroy', asset.id))
+        }
+    }
+
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="h-8 w-8 p-0">
+                    <span className="sr-only">Open menu</span>
+                    <MoreHorizontal className="h-4 w-4" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                <DropdownMenuItem asChild>
+                    <Link href={route('assets.show', asset.id)}>
+                        <Eye className="mr-2 h-4 w-4" />
+                        View
+                    </Link>
+                </DropdownMenuItem>
+                {can('assets.edit') && (
+                <DropdownMenuItem asChild>
+                    <Link href={route('assets.edit', asset.id)}>
+                        <Pencil className="mr-2 h-4 w-4" />
+                        Edit
+                    </Link>
+                </DropdownMenuItem>
+                )}
+                {can('assets.delete') && (
+                    <>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onClick={handleDelete} className="text-red-600">
                             <Trash2 className="mr-2 h-4 w-4" />
                             Delete
                         </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            )
-        },
-    },
-]
+                    </>
+                )}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    )
+}

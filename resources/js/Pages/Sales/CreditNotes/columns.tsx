@@ -16,6 +16,7 @@ import {
     DropdownMenuTrigger,
 } from "@/Components/ui/dropdown-menu"
 import { format } from "date-fns"
+import { usePermissions } from "@/hooks/use-permissions"
 
 export type CreditNote = {
     id: string
@@ -146,6 +147,7 @@ export const columns: ColumnDef<CreditNote>[] = [
 
 const ActionCell = ({ creditNote }: { creditNote: CreditNote }) => {
     const { t } = useTranslation()
+    const { can } = usePermissions()
     const { delete: destroy } = useInertiaForm({})
     const { post } = useInertiaForm({})
 
@@ -192,18 +194,24 @@ const ActionCell = ({ creditNote }: { creditNote: CreditNote }) => {
 
                 {creditNote.status === 'draft' && (
                     <>
+                        {can('sales.approve') && (
                         <DropdownMenuItem onClick={handlePost}>
                             Post
                         </DropdownMenuItem>
+                        )}
+                        {can('sales.edit') && (
                         <DropdownMenuItem asChild>
                             <Link href={route('sales.credit-notes.edit', creditNote.id)}>Edit</Link>
                         </DropdownMenuItem>
+                        )}
+                        {can('sales.delete') && (
                         <DropdownMenuItem onClick={handleDelete} className="text-red-600 focus:text-red-600">
                             Delete
                         </DropdownMenuItem>
+                        )}
                     </>
                 )}
-                {creditNote.status === 'posted' && (
+                {creditNote.status === 'posted' && can('sales.approve') && (
                     <DropdownMenuItem onClick={handleVoid} className="text-red-600 focus:text-red-600">
                         Batal / Void
                     </DropdownMenuItem>

@@ -24,6 +24,7 @@ import { Calendar } from "@/Components/ui/calendar"
 import { cn } from "@/lib/utils"
 import { format } from "date-fns"
 import { toYmd } from "@/lib/date"
+import { usePermissions } from "@/hooks/use-permissions"
 
 interface IndexProps {
     expenses: any
@@ -48,6 +49,7 @@ export default function Index({ expenses, categories, suppliers, bankAccounts }:
     })
 
     const { t } = useTranslation()
+    const { can } = usePermissions()
 
 
     const columns = useMemo(() => getColumns(t), [t])
@@ -74,12 +76,14 @@ export default function Index({ expenses, categories, suppliers, bankAccounts }:
                     <h2 className="text-3xl font-bold tracking-tight">{t('expenses.title')}</h2>
                     <div className="flex items-center space-x-2">
                         <Dialog open={open} onOpenChange={setOpen}>
+                            {can('purchases.create') && (
                             <DialogTrigger asChild>
                                 <Button>
                                     <Plus className="mr-2 h-4 w-4" />
                                     {t('expenses.new')}
                                 </Button>
                             </DialogTrigger>
+                            )}
                             <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
                                 <DialogHeader>
                                     <DialogTitle>{t('expenses.createTitle')}</DialogTitle>

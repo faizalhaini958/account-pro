@@ -20,9 +20,11 @@ import { Label } from "@/Components/ui/label"
 import { Textarea } from "@/Components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/Components/ui/select"
 import { Switch } from "@/Components/ui/switch"
+import { usePermissions } from "@/hooks/use-permissions"
 
 export default function Index({ categories, parents }: { categories: any; parents: any }) {
     const { t } = useTranslation()
+    const { can } = usePermissions()
     const [open, setOpen] = useState(false)
     const { data, setData, post, processing, errors, reset } = useForm({
         name: "",
@@ -60,12 +62,14 @@ export default function Index({ categories, parents }: { categories: any; parent
                     <h2 className="text-3xl font-bold tracking-tight">{t('categories.title')}</h2>
                     <div className="flex items-center space-x-2">
                         <Dialog open={open} onOpenChange={setOpen}>
+                            {can('inventory.create') && (
                             <DialogTrigger asChild>
                                 <Button>
                                     <Plus className="mr-2 h-4 w-4" />
                                     {t('categories.new')}
                                 </Button>
                             </DialogTrigger>
+                            )}
                             <DialogContent className="max-w-2xl">
                                 <DialogHeader>
                                     <DialogTitle>{t('categories.createTitle')}</DialogTitle>
@@ -151,7 +155,7 @@ export default function Index({ categories, parents }: { categories: any; parent
                     <DataTable
                         columns={columns}
                         data={categories}
-                        onBulkDelete={handleBulkDelete}
+                        onBulkDelete={can('inventory.delete') ? handleBulkDelete : undefined}
                     />
                 </div>
             </div>

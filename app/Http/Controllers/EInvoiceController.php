@@ -148,6 +148,12 @@ class EInvoiceController extends Controller
             return redirect()->back()->with('error', 'Document has not been submitted yet');
         }
 
+        // LHDN only accepts cancellation within 72 hours of validation (or submission).
+        $since = $document->validated_at ?? $document->submitted_at;
+        if ($since && $since->lt(now()->subHours(72))) {
+            return redirect()->back()->with('error', __('e-Invois hanya boleh dibatalkan dalam 72 jam. Keluarkan nota kredit sebagai ganti.'));
+        }
+
         $result = $this->gateway->cancelDocument($document->uuid, $request->reason);
 
         if ($result['success']) {

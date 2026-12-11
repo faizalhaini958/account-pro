@@ -25,6 +25,7 @@ import {
 import { formatCurrency } from "@/lib/format"
 import { format } from "date-fns"
 import { useState } from "react"
+import { usePermissions } from "@/hooks/use-permissions"
 
 interface CashTransaction {
     id: number
@@ -84,6 +85,7 @@ const formatPaymentMethod = (method: string) => {
 
 export default function Show({ transaction }: ShowProps) {
     const { t } = useTranslation()
+    const { can } = usePermissions()
     const [uploading, setUploading] = useState(false)
     const isSale = transaction.type === "cash_sale"
 
@@ -158,17 +160,21 @@ export default function Show({ transaction }: ShowProps) {
                     <div className="flex items-center gap-2">
                         {transaction.status === "draft" && (
                             <>
+                                {can('sales.approve') && (
                                 <Button onClick={handlePost}>
                                     <CheckCircle className="mr-2 h-4 w-4" />
                                     {t(isSale ? "cashTransactions.confirmSale" : "cashTransactions.confirmExpense", isSale ? "Confirm sale" : "Confirm expense")}
                                 </Button>
+                                )}
+                                {can('sales.delete') && (
                                 <Button variant="destructive" onClick={handleDelete}>
                                     <Trash2 className="mr-2 h-4 w-4" />
                                     {t("common.delete", "Delete")}
                                 </Button>
+                                )}
                             </>
                         )}
-                        {transaction.status === "posted" && (
+                        {transaction.status === "posted" && can('sales.approve') && (
                             <Button variant="destructive" onClick={handleVoid}>
                                 <XCircle className="mr-2 h-4 w-4" />
                                 {t("common.void", "Void")}
@@ -334,11 +340,15 @@ export default function Show({ transaction }: ShowProps) {
                                                     {t("common.view", "View")}
                                                 </Button>
                                             </a>
+                                            {can('sales.edit') && (
                                             <Button variant="destructive" size="icon" onClick={handleRemoveReceipt}>
                                                 <Trash2 className="h-4 w-4" />
                                             </Button>
+                                            )}
                                         </div>
                                     </div>
+                                ) : !can('sales.edit') ? (
+                                    <p className="text-sm text-muted-foreground">{t("cashTransactions.noReceipt", "No receipt uploaded")}</p>
                                 ) : (
                                     <div className="border-2 border-dashed rounded-lg p-6 text-center">
                                         <input

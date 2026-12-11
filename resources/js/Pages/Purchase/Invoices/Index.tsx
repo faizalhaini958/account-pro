@@ -26,6 +26,7 @@ import { format } from "date-fns"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/Components/ui/table"
 import { formatCurrency } from "@/lib/format"
 import { toYmd } from "@/lib/date"
+import { usePermissions } from "@/hooks/use-permissions"
 
 interface IndexProps {
     invoices: any
@@ -44,6 +45,7 @@ interface InvoiceItem {
 
 export default function Index({ invoices, suppliers, products }: IndexProps) {
     const { t } = useTranslation()
+    const { can } = usePermissions()
     const [open, setOpen] = useState(false)
     const { data, setData, post, transform, processing, errors, reset } = useForm({
         supplier_id: "",
@@ -107,12 +109,14 @@ export default function Index({ invoices, suppliers, products }: IndexProps) {
                     <h2 className="text-3xl font-bold tracking-tight">{t('purchaseInvoices.title')}</h2>
                     <div className="flex items-center space-x-2">
                         <Dialog open={open} onOpenChange={setOpen}>
+                            {can('purchases.create') && (
                             <DialogTrigger asChild>
                                 <Button>
                                     <Plus className="mr-2 h-4 w-4" />
                                     {t('purchaseInvoices.new')}
                                 </Button>
                             </DialogTrigger>
+                            )}
                             <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
                                 <DialogHeader>
                                     <DialogTitle>{t('purchaseInvoices.create')}</DialogTitle>

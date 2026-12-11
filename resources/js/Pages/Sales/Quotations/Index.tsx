@@ -51,9 +51,11 @@ interface QuotationItem {
 import { CreateCustomerModal } from "@/Components/Sales/CreateCustomerModal"
 import { CreateProductModal } from "@/Components/Sales/CreateProductModal"
 import { toYmd } from "@/lib/date"
+import { usePermissions } from "@/hooks/use-permissions"
 
 export default function Index({ quotations, customers, products, tenant }: IndexProps) {
     const { t } = useTranslation()
+    const { can } = usePermissions()
     const [open, setOpen] = useState(false)
 
     // Manage customers list locally to support adding new ones
@@ -184,12 +186,14 @@ export default function Index({ quotations, customers, products, tenant }: Index
                     <h2 className="text-3xl font-bold tracking-tight">{t('quotations.title')}</h2>
                     <div className="flex items-center space-x-2">
                         <Dialog open={open} onOpenChange={setOpen}>
+                            {can('sales.create') && (
                             <DialogTrigger asChild>
                                 <Button>
                                     <PlusCircle className="mr-2 h-4 w-4" />
                                     {t('quotations.create')}
                                 </Button>
                             </DialogTrigger>
+                            )}
                             <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
                                 <DialogHeader>
                                     <DialogTitle>{t('quotations.create')}</DialogTitle>

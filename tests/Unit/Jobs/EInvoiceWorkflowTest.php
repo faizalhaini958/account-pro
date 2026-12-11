@@ -38,7 +38,8 @@ class EInvoiceWorkflowTest extends TestCase
         $gateway = Mockery::mock(MyInvoisGateway::class);
         $gateway->shouldReceive('submitDocument')
             ->once()
-            ->with($document)
+            // The job re-reads the document before sending (P3-12), so match by id.
+            ->with(Mockery::on(fn ($d) => $d->is($document)))
             ->andReturn(['success' => true]);
 
         $job = new SubmitEInvoiceJob($document);

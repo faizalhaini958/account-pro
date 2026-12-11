@@ -13,6 +13,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/Components/ui/dropdown-menu"
+import { usePermissions } from "@/hooks/use-permissions"
 
 export type Customer = {
     id: number
@@ -113,12 +114,15 @@ export const columns: ColumnDef<Customer>[] = [
 const ActionCell = ({ customer }: { customer: Customer }) => {
     const { delete: destroy } = useInertiaForm({})
     const { t } = useTranslation()
+    const { can } = usePermissions()
 
     const handleDelete = () => {
         if (confirm(t('customers.deleteConfirm'))) {
             destroy(route("master.customers.destroy", customer.id))
         }
     }
+
+    if (!can('sales.edit') && !can('sales.delete')) return null
 
     return (
         <DropdownMenu>
@@ -130,13 +134,19 @@ const ActionCell = ({ customer }: { customer: Customer }) => {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
                 <DropdownMenuLabel>{t('master.actions')}</DropdownMenuLabel>
+                {can('sales.edit') && (
                 <DropdownMenuItem asChild>
                     <Link href={route('master.customers.edit', customer.id)}>{t('master.edit')}</Link>
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={handleDelete} className="text-red-600 focus:text-red-600">
-                    {t('master.delete')}
-                </DropdownMenuItem>
+                )}
+                {can('sales.delete') && (
+                    <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onClick={handleDelete} className="text-red-600 focus:text-red-600">
+                            {t('master.delete')}
+                        </DropdownMenuItem>
+                    </>
+                )}
             </DropdownMenuContent>
         </DropdownMenu>
     )

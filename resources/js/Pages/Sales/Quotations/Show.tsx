@@ -17,6 +17,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from "@/Components/ui/dialog"
+import { usePermissions } from "@/hooks/use-permissions"
 
 interface Props {
     quotation: any
@@ -24,6 +25,7 @@ interface Props {
 }
 
 export default function Show({ quotation, tenant }: Props) {
+    const { can } = usePermissions();
     const [signatureDialogOpen, setSignatureDialogOpen] = useState(false);
     const [processing, setProcessing] = useState(false);
 
@@ -193,6 +195,7 @@ export default function Show({ quotation, tenant }: Props) {
                                             <p className="text-sm font-medium mt-2">{quotation.signature_name}</p>
                                         )}
                                     </div>
+                                    {can('sales.edit') && (
                                     <Button
                                         variant="ghost"
                                         size="sm"
@@ -202,7 +205,10 @@ export default function Show({ quotation, tenant }: Props) {
                                         <Trash2 className="w-4 h-4 mr-2" />
                                         Remove Signature
                                     </Button>
+                                    )}
                                 </div>
+                            ) : !can('sales.edit') ? (
+                                <p className="text-sm text-muted-foreground">No signature</p>
                             ) : (
                                 <Dialog open={signatureDialogOpen} onOpenChange={setSignatureDialogOpen}>
                                     <DialogTrigger asChild>

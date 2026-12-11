@@ -13,6 +13,7 @@ import {
     DropdownMenuTrigger,
 } from "@/Components/ui/dropdown-menu"
 import { useTranslation } from "react-i18next";
+import { usePermissions } from "@/hooks/use-permissions"
 
 export type ExpenseCategory = {
     id: number
@@ -91,12 +92,15 @@ export const getColumns = (t: any): ColumnDef<ExpenseCategory>[] => [
 const ActionCell = ({ category }: { category: ExpenseCategory }) => {
     const { delete: destroy } = useInertiaForm({})
     const { t } = useTranslation()
+    const { can } = usePermissions()
 
     const handleDelete = () => {
         if (confirm("Are you sure you want to delete this category?")) {
             destroy(route("purchase.expense-categories.destroy", category.id))
         }
     }
+
+    if (!can('purchases.edit') && !can('purchases.delete')) return null
 
     return (
         <DropdownMenu>
@@ -108,13 +112,19 @@ const ActionCell = ({ category }: { category: ExpenseCategory }) => {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
                 <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                {can('purchases.edit') && (
                 <DropdownMenuItem asChild>
                     <Link href={route('purchase.expense-categories.edit', category.id)}>Edit</Link>
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={handleDelete} className="text-red-600 focus:text-red-600">
-                    Delete
-                </DropdownMenuItem>
+                )}
+                {can('purchases.delete') && (
+                    <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onClick={handleDelete} className="text-red-600 focus:text-red-600">
+                            Delete
+                        </DropdownMenuItem>
+                    </>
+                )}
             </DropdownMenuContent>
         </DropdownMenu>
     )
