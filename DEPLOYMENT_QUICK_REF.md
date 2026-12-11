@@ -1,5 +1,7 @@
 # Quick Deployment Reference
 
+> **Production now runs on RunCloud and deploys from git** (push to `main`). See [DEPLOYMENT_RUNCLOUD.md](DEPLOYMENT_RUNCLOUD.md). This guide covers the older cPanel shared-hosting setup.
+
 ## Server Info
 - **URL**: https://bukukira.uitmappx.com
 - **DB Name**: uitmappx_accpro

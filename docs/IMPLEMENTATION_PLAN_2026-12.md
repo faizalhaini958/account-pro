@@ -1086,6 +1086,8 @@ Run `php artisan test --coverage` (requires Xdebug/PCOV) and aim for ≥ 70 % on
 | **R4 (Phase 3)** | P3-01 … P3-14 | `migrate --force` (encrypt CHIP key, reminder columns, payment model) → `subscriptions:expire --dry-run` and review **before** adding the cron job (the first scheduled run expires every lapsed subscription and emails the owners) → add the one-minute cron (P3-07) | Verify heartbeat on admin dashboard. Announce: email verification now required for new sign-ups (`FEATURE_REQUIRE_EMAIL_VERIFICATION`), payment reminders are opt-in per company (Settings → Accounting), lapsed subscriptions become read-only (D11) |
 | **R5 (Phase 4)** | P4-01 … P4-06 | none | Pint commit lands right after R5 to avoid conflicts |
 
+**Production moved to RunCloud (11 Dec 2026):** a push to `main` deploys through the RunCloud git webhook and `scripts/runcloud-deploy.sh` (composer, npm build, `migrate --force`, optimize). Data is loaded by importing a prepared dump of the local database. The R1–R5 data commands were rehearsed on a clone of that database on 11 Dec 2026 and found nothing to change. See `DEPLOYMENT_RUNCLOUD.md`; the shared-hosting checklist below is kept for reference.
+
 **Per-release checklist (shared hosting)**
 1. Rehearse on staging (P0-01) with a fresh production dump.
 2. `composer install --no-dev -o`, `npm run build`, `./deploy-prepare.sh` → package.
