@@ -42,4 +42,9 @@ class Product extends Model
     {
         return $this->belongsTo(ChartOfAccount::class, 'sales_account_id');
     }
+
+    public function stockMovements(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(StockMovement::class);
+    }
 }

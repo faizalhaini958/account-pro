@@ -125,6 +125,27 @@ class InventoryIntegrityTest extends TestCase
         $this->artisan('inventory:verify')->expectsOutputToContain('Widget')->assertFailed();
     }
 
+    public function test_baseline_turns_stock_without_movements_into_an_opening_layer_once(): void
+    {
+        // Legacy: 6 units typed into the old product form, then 4 bought through a purchase.
+        DB::table('products')->where('id', $this->product->id)->update(['current_stock' => 6, 'purchase_cost' => 10]);
+        $this->inventory->stockIn($this->product->fresh(), 4, 12, 'Purchase');
+        $this->assertEquals(10, (float) $this->product->fresh()->current_stock);
+
+        $this->artisan('inventory:baseline-layers')->assertSuccessful();
+        $this->assertSame(1, StockMovement::count(), 'dry run');
+
+        $this->artisan('inventory:baseline-layers', ['--apply' => true])->assertSuccessful();
+
+        $this->assertEquals(10, (float) $this->product->fresh()->current_stock, 'stock itself unchanged');
+        $this->assertEquals(6, (float) StockMovement::where('type', 'opening_balance')->value('balance_quantity'));
+        $this->assertEquals(72, $this->balance('1120'), 'only the 6 legacy units are valued, at the current average cost 12');
+        $this->assertEquals(-72, $this->balance('3900'));
+        $this->artisan('inventory:verify')->assertSuccessful();
+
+        $this->artisan('inventory:baseline-layers', ['--apply' => true])->expectsOutputToContain('already matches');
+    }
+
     private function sell(float $qty): Invoice
     {
         $invoice = Invoice::factory()->create(['tenant_id' => $this->tenant->id, 'status' => 'draft', 'subtotal' => 100, 'tax_amount' => 0, 'total' => 100]);
