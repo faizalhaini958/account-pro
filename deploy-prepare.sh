@@ -22,6 +22,12 @@ command -v php >/dev/null 2>&1 || { echo -e "${RED}PHP is required but not insta
 echo -e "${GREEN}✓ All required tools are installed${NC}"
 echo ""
 
+# Step 1b: Code style must pass before a package is built (P4-05).
+echo -e "${YELLOW}Step 1b: Checking code style (Pint)...${NC}"
+./vendor/bin/pint --test || { echo -e "${RED}Code style check failed. Run ./vendor/bin/pint and commit.${NC}"; exit 1; }
+echo -e "${GREEN}✓ Code style OK${NC}"
+echo ""
+
 # Step 2: Clear existing caches
 echo -e "${YELLOW}Step 2: Clearing existing caches...${NC}"
 php artisan config:clear
