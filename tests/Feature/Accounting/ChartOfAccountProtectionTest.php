@@ -146,11 +146,12 @@ class ChartOfAccountProtectionTest extends TestCase
             ->assertSessionHas('success');
         $this->assertFalse($account->fresh()->is_active);
 
-        $this->get(route('accounting.journals.create'))
+        // The pickers live in the Index pages' dialogs (P4-03 removed the dead create routes).
+        $this->get(route('accounting.journals.index'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page->where('accounts', fn ($accounts) => ! collect($accounts)->contains('id', $account->id))->etc());
 
-        $this->get(route('purchase.expense-categories.create'))
+        $this->get(route('purchase.expense-categories.index'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->where('accounts', fn ($accounts) => ! collect($accounts)->contains('id', $account->id)

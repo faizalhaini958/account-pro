@@ -41,24 +41,6 @@ class CreditNoteController extends Controller
         ]);
     }
 
-    public function create()
-    {
-        $this->authorize('sales.create');
-
-        $customers = \App\Models\Customer::orderBy('name')->select('id', 'name', 'company_name')->get();
-        $products = \App\Models\Product::where('is_active', true)->orderBy('name')->select('id', 'name', 'sku', 'retail_price', 'unit_id')->get();
-        
-        $invoices = \App\Models\Invoice::whereIn('status', ['posted', 'partial', 'paid', 'overdue'])
-            ->orderBy('number', 'desc')
-            ->select('id', 'number', 'date', 'total', 'outstanding_amount', 'customer_id')
-            ->get();
-
-        return Inertia::render('Sales/CreditNotes/Create', [
-            'customers' => $customers,
-            'products' => $products,
-            'invoices' => $invoices,
-        ]);
-    }
 
     public function store(Request $request)
     {

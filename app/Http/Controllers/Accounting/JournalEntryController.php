@@ -32,18 +32,6 @@ class JournalEntryController extends Controller
         ]);
     }
 
-    public function create()
-    {
-        $this->authorize('accounting.create');
-
-        $accounts = ChartOfAccount::where('is_active', true)
-            ->orderBy('code')
-            ->get();
-
-        return Inertia::render('Accounting/Journals/Create', [
-            'accounts' => $accounts,
-        ]);
-    }
 
     public function store(Request $request)
     {

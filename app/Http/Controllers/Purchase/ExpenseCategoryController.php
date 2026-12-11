@@ -32,18 +32,6 @@ class ExpenseCategoryController extends Controller
         ]);
     }
 
-    public function create()
-    {
-        $this->authorize('purchases.create');
-
-        $accounts = ChartOfAccount::selectable()->where('type', 'expense')
-            ->orderBy('code')
-            ->get();
-
-        return Inertia::render('Purchase/ExpenseCategories/Create', [
-            'accounts' => $accounts,
-        ]);
-    }
 
     public function store(Request $request)
     {

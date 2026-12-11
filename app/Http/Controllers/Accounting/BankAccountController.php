@@ -49,19 +49,6 @@ class BankAccountController extends Controller
         ]);
     }
 
-    public function create()
-    {
-        $this->authorize('accounting.create');
-
-        $chartOfAccounts = ChartOfAccount::selectable()->where('type', 'asset')
-            ->where('code', 'like', '11%') // Bank accounts typically start with 11
-            ->orderBy('code')
-            ->get();
-
-        return Inertia::render('Accounting/BankAccounts/Create', [
-            'chartOfAccounts' => $chartOfAccounts,
-        ]);
-    }
 
     public function store(Request $request)
     {

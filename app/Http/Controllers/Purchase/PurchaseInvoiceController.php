@@ -43,18 +43,6 @@ class PurchaseInvoiceController extends Controller
         ]);
     }
 
-    public function create()
-    {
-        $this->authorize('purchases.create');
-
-        $suppliers = Supplier::where('is_active', true)->orderBy('name')->get();
-        $products = Product::where('is_active', true)->orderBy('name')->get();
-
-        return Inertia::render('Purchase/Invoices/Create', [
-            'suppliers' => $suppliers,
-            'products' => $products,
-        ]);
-    }
 
     public function store(Request $request)
     {

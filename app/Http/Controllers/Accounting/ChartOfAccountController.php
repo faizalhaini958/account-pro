@@ -43,17 +43,6 @@ class ChartOfAccountController extends Controller
         ]);
     }
 
-    public function create()
-    {
-        $this->authorize('accounting.create');
-
-        $parents = ChartOfAccount::orderBy('code')->get();
-
-        return Inertia::render('Accounting/CoA/Create', [
-            'parents' => $parents,
-            'types' => $this->getAccountTypes(),
-        ]);
-    }
 
     public function store(Request $request)
     {

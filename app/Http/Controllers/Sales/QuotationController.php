@@ -35,18 +35,6 @@ class QuotationController extends Controller
         ]);
     }
 
-    public function create()
-    {
-        $this->authorize('sales.create');
-
-        $customers = \App\Models\Customer::orderBy('name')->select('id', 'name', 'company_name', 'email')->get();
-        $products = \App\Models\Product::where('is_active', true)->orderBy('name')->select('id', 'name', 'sku', 'retail_price', 'unit_id')->get();
-
-        return Inertia::render('Sales/Quotations/Create', [
-            'customers' => $customers,
-            'products' => $products,
-        ]);
-    }
 
     public function store(Request $request, \App\Services\NumberingService $numberingService)
     {

@@ -21,12 +21,6 @@ class SupplierController extends Controller
         ]);
     }
 
-    public function create()
-    {
-        $this->authorize('purchases.create');
-
-        return Inertia::render('Purchase/Suppliers/Create');
-    }
 
     public function store(Request $request)
     {

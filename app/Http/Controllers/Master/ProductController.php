@@ -27,14 +27,6 @@ class ProductController extends Controller
         ]);
     }
 
-    public function create()
-    {
-        $categories = ProductCategory::where('is_active', true)->orderBy('name')->get();
-
-        return Inertia::render('Master/Products/Create', [
-            'categories' => $categories,
-        ]);
-    }
 
     public function store(Request $request)
     {

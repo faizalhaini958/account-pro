@@ -21,10 +21,6 @@ class CustomerController extends Controller
         ]);
     }
 
-    public function create()
-    {
-        return Inertia::render('Master/Customers/Create');
-    }
 
     public function store(Request $request)
     {

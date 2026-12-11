@@ -27,33 +27,6 @@ class AssetCategoryController extends Controller
         ]);
     }
 
-    public function create()
-    {
-        $this->authorize('assets.create');
-
-        $assetAccounts = ChartOfAccount::selectable()->where('type', 'asset')
-            ->where('subtype', 'fixed_asset')
-            ->orderBy('code')
-            ->get(['id', 'code', 'name']);
-
-        $expenseAccounts = ChartOfAccount::selectable()->where('type', 'expense')
-            ->orderBy('code')
-            ->get(['id', 'code', 'name']);
-
-        $liabilityAccounts = ChartOfAccount::selectable()->where('type', 'asset')
-            ->where(function($q) {
-                $q->where('subtype', 'fixed_asset')
-                    ->orWhere('name', 'like', '%accumulated%depreciation%');
-            })
-            ->orderBy('code')
-            ->get(['id', 'code', 'name']);
-
-        return Inertia::render('Assets/Categories/Create', [
-            'assetAccounts' => $assetAccounts,
-            'expenseAccounts' => $expenseAccounts,
-            'liabilityAccounts' => $liabilityAccounts,
-        ]);
-    }
 
     public function store(Request $request)
     {
@@ -83,36 +56,6 @@ class AssetCategoryController extends Controller
             ->with('success', 'Asset category created successfully.');
     }
 
-    public function edit(AssetCategory $category)
-    {
-        $this->authorize('assets.edit');
-
-        $selectedAccountIds = [$category->asset_account_id, $category->depreciation_account_id, $category->accumulated_depreciation_account_id];
-
-        $assetAccounts = ChartOfAccount::selectable(...$selectedAccountIds)->where('type', 'asset')
-            ->where('subtype', 'fixed_asset')
-            ->orderBy('code')
-            ->get(['id', 'code', 'name']);
-
-        $expenseAccounts = ChartOfAccount::selectable(...$selectedAccountIds)->where('type', 'expense')
-            ->orderBy('code')
-            ->get(['id', 'code', 'name']);
-
-        $liabilityAccounts = ChartOfAccount::selectable(...$selectedAccountIds)->where('type', 'asset')
-            ->where(function($q) {
-                $q->where('subtype', 'fixed_asset')
-                    ->orWhere('name', 'like', '%accumulated%depreciation%');
-            })
-            ->orderBy('code')
-            ->get(['id', 'code', 'name']);
-
-        return Inertia::render('Assets/Categories/Edit', [
-            'category' => $category,
-            'assetAccounts' => $assetAccounts,
-            'expenseAccounts' => $expenseAccounts,
-            'liabilityAccounts' => $liabilityAccounts,
-        ]);
-    }
 
     public function update(Request $request, AssetCategory $category)
     {

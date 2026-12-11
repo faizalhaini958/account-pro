@@ -66,7 +66,7 @@ class TenantMembershipTest extends TestCase
             'is_active' => false,
         ])->assertRedirect(route('master.users.index'));
 
-        $response = $this->actingAs($clerk->fresh())->get(route('sales.invoices.create'));
+        $response = $this->actingAs($clerk->fresh())->post(route('sales.invoices.store'), []);
 
         // Now working in company B as a Viewer: cannot create invoices there.
         $this->assertSame($other->id, $clerk->fresh()->current_tenant_id);
@@ -145,7 +145,7 @@ class TenantMembershipTest extends TestCase
             'is_active' => true,
         ])->assertRedirect(route('master.users.index'));
 
-        $this->actingAs($accountant->fresh())->get(route('accounting.journals.create'))->assertForbidden();
+        $this->actingAs($accountant->fresh())->post(route('accounting.journals.store'), [])->assertForbidden();
     }
 
     public function test_one_cache_key_is_used_everywhere(): void

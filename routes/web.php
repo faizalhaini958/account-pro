@@ -85,19 +85,17 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
         Route::post('quotations/{quotation}/signature/live', [\App\Http\Controllers\Sales\QuotationController::class, 'addLiveSignature'])->middleware('permission:sales.edit')->name('quotations.signature.live');
         Route::delete('quotations/{quotation}/signature', [\App\Http\Controllers\Sales\QuotationController::class, 'removeSignature'])->middleware('permission:sales.edit')->name('quotations.signature.remove');
 
-        Route::resource('quotations', \App\Http\Controllers\Sales\QuotationController::class)->permissions('sales');
-        Route::resource('delivery-orders', \App\Http\Controllers\Sales\DeliveryOrderController::class)->permissions('sales');
+        Route::resource('quotations', \App\Http\Controllers\Sales\QuotationController::class)->except(['create'])->permissions('sales');
+        Route::resource('delivery-orders', \App\Http\Controllers\Sales\DeliveryOrderController::class)->except(['create', 'show'])->permissions('sales');
 
         Route::get('credit-notes/{creditNote}/pdf', [\App\Http\Controllers\Sales\CreditNoteController::class, 'pdf'])->name('credit-notes.pdf');
         // D9: posting and voiding need .approve
         Route::post('credit-notes/{creditNote}/post', [\App\Http\Controllers\Sales\CreditNoteController::class, 'post'])->middleware('permission:sales.approve')->name('credit-notes.post');
         Route::post('credit-notes/{creditNote}/void', [\App\Http\Controllers\Sales\CreditNoteController::class, 'void'])->middleware('permission:sales.approve')->name('credit-notes.void');
         Route::get('delivery-orders/{deliveryOrder}/pdf', [\App\Http\Controllers\Sales\DeliveryOrderController::class, 'pdf'])->name('delivery-orders.pdf');
-        Route::resource('credit-notes', \App\Http\Controllers\Sales\CreditNoteController::class)->permissions('sales');
+        Route::resource('credit-notes', \App\Http\Controllers\Sales\CreditNoteController::class)->except(['create', 'show'])->permissions('sales');
 
-        Route::get('invoices', function () { return Inertia::render('Dashboard'); })->name('invoices.index'); // Placeholder
-        Route::get('receipts', function () { return Inertia::render('Dashboard'); })->name('receipts.index'); // Placeholder
-        Route::resource('customers', \App\Http\Controllers\Master\CustomerController::class)->permissions('sales');
+        Route::resource('customers', \App\Http\Controllers\Master\CustomerController::class)->except(['create', 'show'])->permissions('sales');
     });
 
     // Sales Module
@@ -116,10 +114,10 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
         Route::post('invoices/{invoice}/signature/live', [\App\Http\Controllers\Sales\SalesInvoiceController::class, 'addLiveSignature'])->middleware('permission:sales.edit')->name('invoices.signature.live');
         Route::delete('invoices/{invoice}/signature', [\App\Http\Controllers\Sales\SalesInvoiceController::class, 'removeSignature'])->middleware('permission:sales.edit')->name('invoices.signature.remove');
 
-        Route::resource('invoices', \App\Http\Controllers\Sales\SalesInvoiceController::class)->permissions('sales');
+        Route::resource('invoices', \App\Http\Controllers\Sales\SalesInvoiceController::class)->except(['create'])->permissions('sales');
         // D4: receipts are voided, never deleted (keeps the audit trail).
         Route::post('receipts/{receipt}/void', [\App\Http\Controllers\Sales\ReceiptController::class, 'void'])->middleware('permission:sales.approve')->name('receipts.void');
-        Route::resource('receipts', \App\Http\Controllers\Sales\ReceiptController::class)->except(['destroy'])->permissions('sales');
+        Route::resource('receipts', \App\Http\Controllers\Sales\ReceiptController::class)->except(['create', 'edit', 'update', 'destroy'])->permissions('sales');
 
         // Cash Transactions
         Route::get('cash-transactions/{cashTransaction}/receipt', [\App\Http\Controllers\Sales\CashTransactionController::class, 'receipt'])->name('cash-transactions.receipt');
@@ -127,25 +125,27 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
         Route::post('cash-transactions/{cashTransaction}/void', [\App\Http\Controllers\Sales\CashTransactionController::class, 'void'])->middleware('permission:sales.approve')->name('cash-transactions.void');
         Route::post('cash-transactions/{cashTransaction}/upload-receipt', [\App\Http\Controllers\Sales\CashTransactionController::class, 'uploadReceipt'])->middleware('permission:sales.edit')->name('cash-transactions.upload-receipt');
         Route::delete('cash-transactions/{cashTransaction}/remove-receipt', [\App\Http\Controllers\Sales\CashTransactionController::class, 'removeReceipt'])->middleware('permission:sales.edit')->name('cash-transactions.remove-receipt');
-        Route::resource('cash-transactions', \App\Http\Controllers\Sales\CashTransactionController::class)->permissions('sales');
+        Route::resource('cash-transactions', \App\Http\Controllers\Sales\CashTransactionController::class)->except(['create', 'edit'])->permissions('sales');
     });
 
     // Purchase Module
     Route::prefix('purchase')->name('purchase.')->middleware('permission:purchases.view')->group(function () {
         Route::get('expenses/{expense}/attachment', [\App\Http\Controllers\Purchase\ExpenseController::class, 'attachment'])->name('expenses.attachment');
         Route::get('suppliers/{supplier}/outstanding-invoices', [\App\Http\Controllers\Purchase\PurchaseInvoiceController::class, 'getOutstanding'])->name('suppliers.outstanding-invoices');
-        Route::resource('suppliers', \App\Http\Controllers\Purchase\SupplierController::class)->permissions('purchases');
-        Route::resource('expense-categories', \App\Http\Controllers\Purchase\ExpenseCategoryController::class)->permissions('purchases');
-        Route::resource('expenses', \App\Http\Controllers\Purchase\ExpenseController::class)->permissions('purchases');
+        Route::resource('suppliers', \App\Http\Controllers\Purchase\SupplierController::class)->except(['create', 'show'])->permissions('purchases');
+        Route::resource('expense-categories', \App\Http\Controllers\Purchase\ExpenseCategoryController::class)->except(['create', 'show'])->permissions('purchases');
+        Route::resource('expenses', \App\Http\Controllers\Purchase\ExpenseController::class)->except(['create', 'show'])->permissions('purchases');
 
         Route::post('invoices/{purchaseInvoice}/post', [\App\Http\Controllers\Purchase\PurchaseInvoiceController::class, 'markAsPosted'])->middleware('permission:purchases.approve')->name('invoices.post');
         Route::post('invoices/{purchaseInvoice}/void', [\App\Http\Controllers\Purchase\PurchaseInvoiceController::class, 'markAsVoid'])->middleware('permission:purchases.approve')->name('invoices.void');
         // Parameter names must match the controllers' $purchaseInvoice / $supplierPayment, or Laravel injects an empty model.
         Route::resource('invoices', \App\Http\Controllers\Purchase\PurchaseInvoiceController::class)
             ->parameters(['invoices' => 'purchaseInvoice'])
+            ->except(['create', 'show'])
             ->permissions('purchases');
         Route::resource('payments', \App\Http\Controllers\Purchase\SupplierPaymentController::class)
             ->parameters(['payments' => 'supplierPayment'])
+            ->except(['create', 'edit', 'update'])
             ->permissions('purchases');
     });
 
@@ -154,13 +154,13 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
         Route::post('coa/seed-defaults', [\App\Http\Controllers\Accounting\ChartOfAccountController::class, 'seedDefaults'])->middleware('permission:accounting.create')->name('coa.seed-defaults');
         Route::post('coa/{chartOfAccount}/deactivate', [\App\Http\Controllers\Accounting\ChartOfAccountController::class, 'deactivate'])->middleware('permission:accounting.edit')->name('coa.deactivate');
         Route::post('coa/{chartOfAccount}/activate', [\App\Http\Controllers\Accounting\ChartOfAccountController::class, 'activate'])->middleware('permission:accounting.edit')->name('coa.activate');
-        Route::resource('coa', \App\Http\Controllers\Accounting\ChartOfAccountController::class)->parameters(['coa' => 'chartOfAccount'])->permissions('accounting');
-        Route::resource('journals', \App\Http\Controllers\Accounting\JournalEntryController::class)->permissions('accounting');
+        Route::resource('coa', \App\Http\Controllers\Accounting\ChartOfAccountController::class)->parameters(['coa' => 'chartOfAccount'])->except(['create', 'show'])->permissions('accounting');
+        Route::resource('journals', \App\Http\Controllers\Accounting\JournalEntryController::class)->except(['create', 'edit'])->permissions('accounting');
         Route::get('general-ledger', [\App\Http\Controllers\Accounting\GeneralLedgerController::class, 'index'])->name('general-ledger');
         Route::get('cashbook', [\App\Http\Controllers\Accounting\CashbookController::class, 'index'])->name('cashbook');
 
         // Bank Accounts
-        Route::resource('bank-accounts', \App\Http\Controllers\Accounting\BankAccountController::class)->permissions('accounting');
+        Route::resource('bank-accounts', \App\Http\Controllers\Accounting\BankAccountController::class)->except(['create', 'show'])->permissions('accounting');
         Route::get('bank-accounts/{bankAccount}/reconciliation', [\App\Http\Controllers\Accounting\BankAccountController::class, 'reconciliation'])->name('bank-accounts.reconciliation');
         Route::get('bank-accounts/{bankAccount}/statement', [\App\Http\Controllers\Accounting\BankAccountController::class, 'statement'])->name('bank-accounts.statement');
     });
@@ -209,8 +209,8 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
     // Inventory Module
     Route::prefix('inventory')->name('inventory.')->middleware('permission:inventory.view')->group(function () {
          // D10: store is decided in the controller (inventory.create, or sales.create for non-stock items).
-         Route::resource('products', \App\Http\Controllers\Master\ProductController::class)->permissions('inventory', ['store' => null]);
-         Route::resource('categories', \App\Http\Controllers\Master\ProductCategoryController::class)->parameters(['categories' => 'category'])->permissions('inventory');
+         Route::resource('products', \App\Http\Controllers\Master\ProductController::class)->except(['create', 'show'])->permissions('inventory', ['store' => null]);
+         Route::resource('categories', \App\Http\Controllers\Master\ProductCategoryController::class)->parameters(['categories' => 'category'])->except(['create', 'show'])->permissions('inventory');
          Route::get('movements', function () { return Inertia::render('Inventory/Movements/Index'); })->name('movements.index');
     });
 
@@ -222,7 +222,7 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
         Route::post('/', [\App\Http\Controllers\Assets\AssetController::class, 'store'])->middleware('permission:assets.create')->name('store');
 
         // Asset Categories
-        Route::resource('categories', \App\Http\Controllers\Assets\AssetCategoryController::class)->parameters(['categories' => 'category'])->permissions('assets');
+        Route::resource('categories', \App\Http\Controllers\Assets\AssetCategoryController::class)->parameters(['categories' => 'category'])->except(['create', 'show', 'edit'])->permissions('assets');
 
         // Asset Locations
         Route::get('/locations', [\App\Http\Controllers\Assets\AssetLocationController::class, 'index'])->name('locations.index');
@@ -264,14 +264,14 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
         Route::post('settings', [\App\Http\Controllers\Master\SettingsController::class, 'update'])->middleware('permission:settings.edit')->name('settings.update');
 
         // User management (role-escalation rules live in TenantUserPolicy, P3-04)
-        Route::resource('users', \App\Http\Controllers\Master\TenantUserController::class)->permissions('users');
+        Route::resource('users', \App\Http\Controllers\Master\TenantUserController::class)->except(['create', 'show'])->permissions('users');
 
         // Customer/Product management - part of sales/inventory
-        Route::resource('customers', \App\Http\Controllers\Master\CustomerController::class)->permissions('sales');
+        Route::resource('customers', \App\Http\Controllers\Master\CustomerController::class)->except(['create', 'show'])->permissions('sales');
         Route::post('products/{product}/adjust-stock', [\App\Http\Controllers\Master\ProductController::class, 'adjustStock'])->name('products.adjust-stock')->middleware('permission:inventory.edit');
         // D10: store is decided in the controller (inventory.create, or sales.create for non-stock items).
-        Route::resource('products', \App\Http\Controllers\Master\ProductController::class)->permissions('inventory', ['store' => null]);
-        Route::resource('categories', \App\Http\Controllers\Master\ProductCategoryController::class)->parameters(['categories' => 'category'])->permissions('inventory');
+        Route::resource('products', \App\Http\Controllers\Master\ProductController::class)->except(['create', 'show'])->permissions('inventory', ['store' => null]);
+        Route::resource('categories', \App\Http\Controllers\Master\ProductCategoryController::class)->parameters(['categories' => 'category'])->except(['create', 'show'])->permissions('inventory');
     });
 
     // Super Admin Routes
@@ -310,7 +310,7 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
         // Subscription Management
         Route::post('/subscriptions/{subscription}/resume', [\App\Http\Controllers\Admin\SubscriptionController::class, 'resume'])->name('subscriptions.resume');
         Route::post('/subscriptions/{subscription}/extend', [\App\Http\Controllers\Admin\SubscriptionController::class, 'extend'])->name('subscriptions.extend');
-        Route::resource('subscriptions', \App\Http\Controllers\Admin\SubscriptionController::class)->only(['index', 'update', 'destroy']);
+        Route::resource('subscriptions', \App\Http\Controllers\Admin\SubscriptionController::class)->only(['index', 'destroy']);
         Route::resource('transactions', \App\Http\Controllers\Admin\TransactionController::class)->only(['index']);
 
         // User Management

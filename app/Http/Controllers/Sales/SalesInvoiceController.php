@@ -61,15 +61,6 @@ class SalesInvoiceController extends Controller
         ]);
     }
 
-    public function create()
-    {
-        $this->authorize('sales.create');
-
-        return Inertia::render('Sales/Invoices/Create', [
-            'customers' => Customer::where('is_active', true)->orderBy('name')->get(),
-            'products' => Product::where('is_active', true)->orderBy('name')->get(), // Loading all for now, optimize with search later
-        ]);
-    }
 
     public function store(Request $request)
     {

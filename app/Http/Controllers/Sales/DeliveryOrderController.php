@@ -27,18 +27,6 @@ class DeliveryOrderController extends Controller
         ]);
     }
 
-    public function create()
-    {
-        $this->authorize('sales.create');
-
-        $customers = \App\Models\Customer::orderBy('name')->select('id', 'name', 'company_name')->get();
-        $products = \App\Models\Product::where('is_active', true)->orderBy('name')->select('id', 'name', 'sku')->get();
-
-        return Inertia::render('Sales/DeliveryOrders/Create', [
-            'customers' => $customers,
-            'products' => $products,
-        ]);
-    }
 
     public function store(Request $request)
     {

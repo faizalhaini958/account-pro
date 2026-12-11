@@ -16,9 +16,6 @@ use Tests\TestCase;
  */
 class RouteParameterBindingTest extends TestCase
 {
-    /** Resource verbs without a controller method are dead routes, handled in P4-03. */
-    private const RESOURCE_VERBS = ['index', 'create', 'store', 'show', 'edit', 'update', 'destroy'];
-
     public function test_every_controller_action_exists_and_model_parameters_match_route_parameters(): void
     {
         $problems = [];
@@ -32,10 +29,9 @@ class RouteParameterBindingTest extends TestCase
             [$class, $method] = explode('@', $action);
             $label = implode('|', $route->methods()).' '.$route->uri()." → {$action}";
 
+            // P4-03: no exemption any more; resources declare only the actions that exist.
             if (! method_exists($class, $method)) {
-                if (! in_array($method, self::RESOURCE_VERBS, true)) {
-                    $problems[] = "{$label}: method does not exist";
-                }
+                $problems[] = "{$label}: method does not exist";
 
                 continue;
             }
@@ -60,5 +56,31 @@ class RouteParameterBindingTest extends TestCase
         }
 
         $this->assertSame([], $problems, "Route binding problems:\n".implode("\n", $problems));
+    }
+
+    /**
+     * P4-03: every Inertia page a controller (or route closure) renders must exist, so no route
+     * answers with a blank page or a Vite manifest 500.
+     */
+    public function test_every_rendered_inertia_page_exists(): void
+    {
+        $missing = [];
+        $files = array_merge(
+            glob(app_path('Http/Controllers/*.php')),
+            glob(app_path('Http/Controllers/*/*.php')),
+            [base_path('routes/web.php')],
+        );
+
+        foreach ($files as $file) {
+            preg_match_all("/(?:Inertia::render|inertia)\\(\\s*'([^']+)'/", file_get_contents($file), $matches);
+
+            foreach ($matches[1] as $page) {
+                if (! file_exists(resource_path("js/Pages/{$page}.tsx")) && ! file_exists(resource_path("js/Pages/{$page}.jsx"))) {
+                    $missing[] = basename($file).": {$page}";
+                }
+            }
+        }
+
+        $this->assertSame([], $missing, "Rendered pages that do not exist:\n".implode("\n", $missing));
     }
 }

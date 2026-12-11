@@ -48,21 +48,6 @@ class ExpenseController extends Controller
         ]);
     }
 
-    public function create()
-    {
-        $this->authorize('purchases.create');
-        app(ExpenseCategoryDefaults::class)->ensureForCurrentTenant();
-
-        $categories = ExpenseCategory::where('is_active', true)->orderBy('name')->get();
-        $suppliers = Supplier::where('is_active', true)->orderBy('name')->get();
-        $bankAccounts = BankAccount::where('is_active', true)->orderBy('bank_name')->get();
-
-        return Inertia::render('Purchase/Expenses/Create', [
-            'categories' => $categories,
-            'suppliers' => $suppliers,
-            'bankAccounts' => $bankAccounts,
-        ]);
-    }
 
     public function store(Request $request)
     {

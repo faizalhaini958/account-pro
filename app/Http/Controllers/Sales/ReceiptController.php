@@ -45,15 +45,6 @@ class ReceiptController extends Controller
         ]);
     }
 
-    public function create()
-    {
-        $this->authorize('sales.create');
-
-        return Inertia::render('Sales/Receipts/Create', [
-            'customers' => Customer::where('is_active', true)->orderBy('name')->get(),
-            'bankAccounts' => BankAccount::where('is_active', true)->get(),
-        ]);
-    }
 
     public function store(Request $request)
     {

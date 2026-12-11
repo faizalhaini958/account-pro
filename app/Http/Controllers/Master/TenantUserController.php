@@ -62,14 +62,6 @@ class TenantUserController extends Controller
         ]);
     }
 
-    public function create()
-    {
-        $this->authorize('users.create');
-
-        return Inertia::render('Master/Users/Create', [
-            'roles' => TenantUserPolicy::assignableRoles(auth()->user(), TenantContext::getTenant()),
-        ]);
-    }
 
     public function store(Request $request)
     {

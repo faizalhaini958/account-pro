@@ -42,18 +42,6 @@ class SupplierPaymentController extends Controller
         ]);
     }
 
-    public function create()
-    {
-        $this->authorize('purchases.create');
-
-        $suppliers = Supplier::where('is_active', true)->orderBy('name')->get();
-        $bankAccounts = BankAccount::where('is_active', true)->orderBy('bank_name')->get();
-
-        return Inertia::render('Purchase/Payments/Create', [
-            'suppliers' => $suppliers,
-            'bankAccounts' => $bankAccounts,
-        ]);
-    }
 
     public function store(Request $request, PostingService $postingService, GLAccountResolver $glResolver)
     {
