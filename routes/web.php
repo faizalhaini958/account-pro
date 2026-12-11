@@ -167,22 +167,22 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
 
     // Reporting Module
     Route::prefix('reporting')->name('reporting.')->middleware('permission:reports.view')->group(function () {
-        Route::get('/', [\App\Http\Controllers\Reporting\ReportController::class, 'index'])->name('index');
-        Route::get('/sales', [\App\Http\Controllers\Reporting\ReportController::class, 'sales'])->name('sales');
-        Route::get('/stock', [\App\Http\Controllers\Reporting\ReportController::class, 'stock'])->name('stock');
+        Route::get('/', [\App\Http\Controllers\Reports\OperationalReportController::class, 'index'])->name('index');
+        Route::get('/sales', [\App\Http\Controllers\Reports\OperationalReportController::class, 'sales'])->name('sales');
+        Route::get('/stock', [\App\Http\Controllers\Reports\OperationalReportController::class, 'stock'])->name('stock');
     });
 
     // Financial Reports Module
     Route::prefix('reports')->name('reports.')->middleware('permission:reports.view')->group(function () {
-        Route::get('/', [\App\Http\Controllers\ReportController::class, 'index'])->name('index');
-        Route::get('/profit-and-loss', [\App\Http\Controllers\ReportController::class, 'profitAndLoss'])->name('profit-and-loss');
-        Route::get('/balance-sheet', [\App\Http\Controllers\ReportController::class, 'balanceSheet'])->name('balance-sheet');
-        Route::get('/trial-balance', [\App\Http\Controllers\ReportController::class, 'trialBalance'])->name('trial-balance');
-        Route::get('/ar-aging', [\App\Http\Controllers\ReportController::class, 'arAging'])->name('ar-aging');
-        Route::get('/ap-aging', [\App\Http\Controllers\ReportController::class, 'apAging'])->name('ap-aging');
-        Route::get('/inventory-valuation', [\App\Http\Controllers\ReportController::class, 'inventoryValuation'])->name('inventory-valuation');
-        Route::get('/sst-summary', [\App\Http\Controllers\ReportController::class, 'sstSummary'])->name('sst-summary');
-        Route::get('/audit-trail', [\App\Http\Controllers\ReportController::class, 'auditTrail'])->name('audit-trail');
+        Route::get('/', [\App\Http\Controllers\Reports\FinancialReportController::class, 'index'])->name('index');
+        Route::get('/profit-and-loss', [\App\Http\Controllers\Reports\FinancialReportController::class, 'profitAndLoss'])->name('profit-and-loss');
+        Route::get('/balance-sheet', [\App\Http\Controllers\Reports\FinancialReportController::class, 'balanceSheet'])->name('balance-sheet');
+        Route::get('/trial-balance', [\App\Http\Controllers\Reports\FinancialReportController::class, 'trialBalance'])->name('trial-balance');
+        Route::get('/ar-aging', [\App\Http\Controllers\Reports\FinancialReportController::class, 'arAging'])->name('ar-aging');
+        Route::get('/ap-aging', [\App\Http\Controllers\Reports\FinancialReportController::class, 'apAging'])->name('ap-aging');
+        Route::get('/inventory-valuation', [\App\Http\Controllers\Reports\FinancialReportController::class, 'inventoryValuation'])->name('inventory-valuation');
+        Route::get('/sst-summary', [\App\Http\Controllers\Reports\FinancialReportController::class, 'sstSummary'])->name('sst-summary');
+        Route::get('/audit-trail', [\App\Http\Controllers\Reports\FinancialReportController::class, 'auditTrail'])->name('audit-trail');
     });
 
     // e-Invoice Module

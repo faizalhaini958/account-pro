@@ -1,6 +1,8 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Reports;
+
+use App\Http\Controllers\Controller;
 
 use App\Services\ReportService;
 use App\Services\PDFService;
@@ -16,7 +18,11 @@ use Inertia\Inertia;
 use Carbon\Carbon;
 use Maatwebsite\Excel\Facades\Excel;
 
-class ReportController extends Controller
+/**
+ * Financial statements and ledgers (/reports/*), read from posted journal lines. Operational
+ * listings are OperationalReportController (/reporting/*). P4-06.
+ */
+class FinancialReportController extends Controller
 {
     protected ReportService $reportService;
     protected PDFService $pdfService;
