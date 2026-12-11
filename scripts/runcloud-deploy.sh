@@ -12,7 +12,14 @@ PHP="${PHP_BIN:-php}"
 cd "$(dirname "$0")/.."
 
 echo "== PHP $($PHP -r 'echo PHP_VERSION;'), Node $(node -v)"
-node -e 'if (parseInt(process.versions.node) < 22) { console.error("Node 22+ is required (i18next 27)"); process.exit(1) }'
+# Vite 7 and laravel-vite-plugin 2 need Node ^20.19.0 || >=22.12.0.
+node -e '
+const [major, minor] = process.versions.node.split(".").map(Number);
+const ok = (major === 20 && minor >= 19) || (major === 22 && minor >= 12) || major > 22;
+if (!ok) {
+  console.error(`Node ${process.versions.node} is too old: the frontend build (Vite 7) needs Node 20.19+ or 22.12+.`);
+  process.exit(1);
+}'
 
 echo "== PHP dependencies"
 composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader

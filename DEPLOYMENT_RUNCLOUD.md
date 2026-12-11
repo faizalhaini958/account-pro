@@ -14,8 +14,9 @@ does not need them.
 
 - PHP 8.2 or later (CLI and FPM), with the usual Laravel extensions.
 - Composer.
-- Node.js 22 or later. The build uses i18next 27, which needs Node 22; the deployment
-  script stops if Node is older.
+- Node.js 20.19+ or 22.12+ (Vite 7's requirement). The deployment script stops with the
+  version it found if Node is older. To upgrade on the server (as root), e.g. Node 22:
+  `curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && apt-get install -y nodejs`.
 - MySQL / MariaDB.
 
 ## Web application settings
