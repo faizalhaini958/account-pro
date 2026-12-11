@@ -138,8 +138,14 @@ class BankAccountController extends Controller
 
     public function destroy(BankAccount $bankAccount)
     {
-        // Check if bank account has transactions
-        // TODO: Add validation
+        $this->authorize('accounting.delete');
+
+        // Documents keep pointing at the account after a delete, but it would vanish from
+        // every picker and from reconciliation: an account in use is deactivated instead.
+        if ($usage = $this->usage($bankAccount)) {
+            return back()->with('error', "Akaun bank ini digunakan ({$usage}) dan tidak boleh dipadam. Nyahaktifkan akaun ini sebagai ganti. "
+                ."(This bank account is used by {$usage} and cannot be deleted. Deactivate it instead.)");
+        }
 
         app(OpeningBalanceService::class)->rebuildAfter(function () use ($bankAccount) {
             $bankAccount->delete();
@@ -150,6 +156,38 @@ class BankAccountController extends Controller
 
         return redirect()->route('accounting.bank-accounts.index')
             ->with('success', 'Bank account deleted successfully.');
+    }
+
+    /** Tables whose rows name a bank account, with the label used in the message. */
+    private const USED_BY = [
+        'receipts' => 'receipts',
+        'supplier_payments' => 'supplier payments',
+        'payment_vouchers' => 'payment vouchers',
+        'expenses' => 'expenses',
+        'cash_transactions' => 'cash transactions',
+        'bank_statements' => 'bank statements',
+        'bank_reconciliations' => 'bank reconciliations',
+    ];
+
+    /**
+     * What uses this bank account, e.g. "3 receipts, 1 expenses"; null when nothing does.
+     */
+    private function usage(BankAccount $bankAccount): ?string
+    {
+        $parts = [];
+        foreach (self::USED_BY as $table => $label) {
+            $query = \DB::table($table)
+                ->where('tenant_id', $bankAccount->tenant_id)
+                ->where('bank_account_id', $bankAccount->id);
+            if (\Schema::hasColumn($table, 'deleted_at')) {
+                $query->whereNull('deleted_at');
+            }
+            if ($count = $query->count()) {
+                $parts[] = "{$count} {$label}";
+            }
+        }
+
+        return $parts ? implode(', ', $parts) : null;
     }
 
     /**
@@ -180,22 +218,76 @@ class BankAccountController extends Controller
     }
 
     /**
-     * Show bank reconciliation page
+     * Bank reconciliation worksheet: tick the lines that appear on the statement.
      */
     public function reconciliation(BankAccount $bankAccount, Request $request)
     {
-        $upToDate = $request->input('up_to_date')
-            ? Carbon::parse($request->input('up_to_date'))
-            : now();
+        $this->authorize('accounting.view');
 
-        $data = $this->reconciliationService->getUnreconciledTransactions($bankAccount, $upToDate);
+        $date = $request->input('statement_date', $request->input('up_to_date'));
+        $request->validate(['statement_date' => 'nullable|date_format:Y-m-d', 'up_to_date' => 'nullable|date_format:Y-m-d']);
 
         return Inertia::render('Accounting/BankAccounts/Reconciliation', [
             'bankAccount' => $bankAccount->load('chartOfAccount'),
-            'transactions' => $data['transactions'],
-            'bookBalance' => $data['book_balance'],
-            'upToDate' => $upToDate->format('Y-m-d'),
+            'worksheet' => $this->reconciliationService->worksheet($bankAccount, $date ? Carbon::parse($date) : null),
         ]);
+    }
+
+    /**
+     * Save the ticked lines; with `complete`, finish the reconciliation (difference must be 0).
+     */
+    public function saveReconciliation(BankAccount $bankAccount, Request $request)
+    {
+        $this->authorize('accounting.edit');
+
+        $validated = $request->validate([
+            'statement_date' => 'required|date_format:Y-m-d',
+            'statement_balance' => 'required|numeric|between:-9999999999999.99,9999999999999.99',
+            'line_ids' => 'present|array',
+            'line_ids.*' => 'integer',
+            'complete' => 'boolean',
+        ]);
+
+        $reconciliation = $this->reconciliationService->save(
+            $bankAccount,
+            Carbon::parse($validated['statement_date']),
+            (float) $validated['statement_balance'],
+            $validated['line_ids'],
+            (bool) ($validated['complete'] ?? false),
+        );
+
+        return redirect()
+            ->route('accounting.bank-accounts.reconciliation', [$bankAccount, 'statement_date' => $validated['statement_date']])
+            ->with('success', $reconciliation->status === 'completed'
+                ? 'Penyesuaian bank selesai. (Bank reconciliation completed.)'
+                : 'Penyesuaian bank disimpan. (Bank reconciliation saved.)');
+    }
+
+    /**
+     * Reopen the latest completed reconciliation of this account.
+     */
+    public function reopenReconciliation(BankAccount $bankAccount)
+    {
+        $this->authorize('accounting.edit');
+
+        $reconciliation = $this->reconciliationService->reopenLatest($bankAccount);
+
+        return redirect()
+            ->route('accounting.bank-accounts.reconciliation', [$bankAccount, 'statement_date' => $reconciliation->statement_date->format('Y-m-d')])
+            ->with('success', 'Penyesuaian terakhir dibuka semula. (Latest reconciliation reopened.)');
+    }
+
+    /**
+     * Discard the reconciliation in progress (its ticks are cleared).
+     */
+    public function discardReconciliation(BankAccount $bankAccount)
+    {
+        $this->authorize('accounting.edit');
+
+        $this->reconciliationService->discardDraft($bankAccount);
+
+        return redirect()->route('accounting.bank-accounts.reconciliation', $bankAccount)
+            ->with('success', 'Penyesuaian yang sedang dibuka telah dibuang. (Reconciliation in progress discarded.)');
     }
 
     /**

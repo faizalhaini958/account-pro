@@ -86,6 +86,7 @@ class TenantObserver
             ['code' => '4300', 'name' => 'Other Income', 'type' => 'income', 'subtype' => 'other', 'is_system' => false],
             ['code' => '4301', 'name' => 'Interest Income', 'type' => 'income', 'subtype' => 'interest', 'is_system' => false],
             ['code' => '4302', 'name' => 'Discount Received', 'type' => 'income', 'subtype' => 'discount', 'is_system' => false],
+            ['code' => '4310', 'name' => 'Gain on Disposal of Fixed Assets', 'type' => 'income', 'subtype' => 'other', 'is_system' => false],
             ['code' => '4900', 'name' => 'Sales Returns & Allowances', 'type' => 'income', 'subtype' => 'discount', 'is_system' => false],
 
             // COST OF GOODS SOLD (5000-5999)
@@ -115,6 +116,7 @@ class TenantObserver
             ['code' => '6310', 'name' => 'Interest Expense', 'type' => 'expense', 'subtype' => 'interest', 'is_system' => false],
             ['code' => '6320', 'name' => 'Bad Debt Expense', 'type' => 'expense', 'subtype' => 'bad_debt', 'is_system' => false],
             ['code' => '6330', 'name' => 'License & Permit Fees', 'type' => 'expense', 'subtype' => 'compliance', 'is_system' => false],
+            ['code' => '6340', 'name' => 'Loss on Disposal of Fixed Assets', 'type' => 'expense', 'subtype' => 'other', 'is_system' => false],
             ['code' => '6900', 'name' => 'Miscellaneous Expense', 'type' => 'expense', 'subtype' => 'other', 'is_system' => false],
         ];
 

@@ -162,6 +162,9 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
         // Bank Accounts
         Route::resource('bank-accounts', \App\Http\Controllers\Accounting\BankAccountController::class)->except(['create', 'show'])->permissions('accounting');
         Route::get('bank-accounts/{bankAccount}/reconciliation', [\App\Http\Controllers\Accounting\BankAccountController::class, 'reconciliation'])->name('bank-accounts.reconciliation');
+        Route::post('bank-accounts/{bankAccount}/reconciliation', [\App\Http\Controllers\Accounting\BankAccountController::class, 'saveReconciliation'])->middleware('permission:accounting.edit')->name('bank-accounts.reconciliation.save');
+        Route::post('bank-accounts/{bankAccount}/reconciliation/reopen', [\App\Http\Controllers\Accounting\BankAccountController::class, 'reopenReconciliation'])->middleware('permission:accounting.edit')->name('bank-accounts.reconciliation.reopen');
+        Route::delete('bank-accounts/{bankAccount}/reconciliation', [\App\Http\Controllers\Accounting\BankAccountController::class, 'discardReconciliation'])->middleware('permission:accounting.edit')->name('bank-accounts.reconciliation.discard');
         Route::get('bank-accounts/{bankAccount}/statement', [\App\Http\Controllers\Accounting\BankAccountController::class, 'statement'])->name('bank-accounts.statement');
     });
 
@@ -248,7 +251,7 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
         Route::get('/{asset}/edit', [\App\Http\Controllers\Assets\AssetController::class, 'edit'])->middleware('permission:assets.edit')->name('edit');
         Route::patch('/{asset}', [\App\Http\Controllers\Assets\AssetController::class, 'update'])->middleware('permission:assets.edit')->name('update');
         Route::delete('/{asset}', [\App\Http\Controllers\Assets\AssetController::class, 'destroy'])->middleware('permission:assets.delete')->name('destroy');
-        Route::post('/{asset}/dispose', [\App\Http\Controllers\Assets\AssetController::class, 'dispose'])->middleware('permission:assets.edit')->name('dispose');
+        Route::post('/{asset}/dispose', [\App\Http\Controllers\Assets\AssetController::class, 'dispose'])->middleware('permission:assets.approve')->name('dispose');
         Route::get('/{asset}/depreciation-schedule', [\App\Http\Controllers\Assets\DepreciationController::class, 'schedule'])->name('depreciation.schedule');
     });
 

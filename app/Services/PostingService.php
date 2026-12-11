@@ -21,11 +21,13 @@ class PostingService
     /**
      * Post a transaction to the general ledger
      *
+     * @param  mixed  $date  Entry date; defaults to the transaction's `date`, then today.
+     *
      * @throws \Exception
      */
-    public function post(Model $transaction, PostingRuleInterface $rule): JournalEntry
+    public function post(Model $transaction, PostingRuleInterface $rule, mixed $date = null): JournalEntry
     {
-        return DB::transaction(function () use ($transaction, $rule) {
+        return DB::transaction(function () use ($transaction, $rule, $date) {
             // Get journal lines from the rule
             $lines = $rule->getJournalLines($transaction);
 
@@ -35,7 +37,7 @@ class PostingService
             // Create journal entry
             $entry = JournalEntry::create([
                 'number' => $this->generateEntryNumber(),
-                'date' => $transaction->date ?? now(),
+                'date' => $date ?? $transaction->date ?? now(),
                 'description' => $rule->getDescription($transaction),
                 'reference_number' => $rule->getReference($transaction), // Map reference -> reference_number
                 'reference_type' => $transaction->getMorphClass(), // Map source_type -> reference_type

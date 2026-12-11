@@ -2,21 +2,29 @@
 
 namespace App\Http\Controllers\Assets;
 
+use App\Exceptions\DocumentStateException;
 use App\Http\Controllers\Controller;
 use App\Models\Asset;
 use App\Models\AssetCategory;
+use App\Models\AssetDepreciation;
 use App\Models\AssetLocation;
 use App\Models\ChartOfAccount;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Services\Posting\Rules\AssetDisposalPostingRule;
+use App\Services\PostingService;
 use App\Services\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class AssetController extends Controller
 {
+    /** Statuses an asset can be disposed of from. */
+    private const DISPOSABLE = ['active', 'inactive', 'fully_depreciated'];
+
     public function index(Request $request)
     {
         $this->authorize('assets.view');
@@ -173,10 +181,18 @@ class AssetController extends Controller
             'assignedUser',
             'depreciations' => fn ($q) => $q->orderByDesc('depreciation_date')->limit(12),
             'maintenances' => fn ($q) => $q->orderByDesc('maintenance_date')->limit(10),
+            'disposalAccount:id,code,name',
+            'disposalJournal:id,number',
         ]);
 
         return Inertia::render('Assets/Show', [
-            'asset' => $asset,
+            'asset' => $asset->append('disposal_gain_loss'),
+            // Where disposal proceeds can be received: cash, bank and other non-fixed asset accounts.
+            'proceedsAccounts' => ChartOfAccount::selectable()
+                ->where('type', 'asset')
+                ->where(fn ($q) => $q->whereNull('subtype')->orWhereNotIn('subtype', ['fixed_asset', 'depreciation']))
+                ->orderBy('code')
+                ->get(['id', 'code', 'name']),
         ]);
     }
 
@@ -280,32 +296,82 @@ class AssetController extends Controller
     }
 
     /**
-     * Dispose of an asset.
+     * Dispose of an asset and post the disposal to the ledger (see AssetDisposalPostingRule).
+     * Posting to the GL needs .approve (D9).
      */
-    public function dispose(Request $request, Asset $asset)
+    public function dispose(Request $request, Asset $asset, PostingService $postingService, AssetDisposalPostingRule $rule)
     {
-        $this->authorize('assets.edit');
+        $this->authorize('assets.approve');
 
         $validated = $request->validate([
-            'disposal_date' => 'required|date',
+            'disposal_date' => 'required|date_format:Y-m-d',
             'disposal_method' => 'required|in:sold,scrapped,donated,traded_in,stolen,other',
-            'disposal_amount' => 'nullable|numeric|min:0',
+            'disposal_amount' => 'nullable|numeric|min:0|max:9999999999999.99',
+            'disposal_account_id' => [
+                'nullable',
+                Rule::exists('chart_of_accounts', 'id')
+                    ->where('tenant_id', TenantContext::getTenantId())
+                    ->where('type', 'asset')
+                    ->where(fn ($q) => $q->whereNull('subtype')->orWhereNotIn('subtype', ['fixed_asset', 'depreciation']))
+                    ->where('is_active', true)
+                    ->whereNull('deleted_at'),
+            ],
             'disposal_notes' => 'nullable|string',
         ]);
 
-        DB::transaction(function () use ($asset, $validated) {
-            $asset->update([
+        $amount = round((float) ($validated['disposal_amount'] ?? 0), 2);
+        if ($amount > 0 && empty($validated['disposal_account_id'])) {
+            throw ValidationException::withMessages([
+                'disposal_account_id' => 'Pilih akaun yang menerima hasil pelupusan. (Choose the account that received the proceeds.)',
+            ]);
+        }
+
+        DB::transaction(function () use ($asset, $validated, $amount, $postingService, $rule) {
+            $asset = Asset::with('category')->lockForUpdate()->findOrFail($asset->id);
+
+            if (! in_array($asset->status, self::DISPOSABLE, true)) {
+                throw new DocumentStateException('Aset ini sudah dilupuskan. (This asset has already been disposed of.)');
+            }
+
+            $date = $validated['disposal_date'];
+            if ($asset->last_depreciation_date && $date < $asset->last_depreciation_date->format('Y-m-d')) {
+                throw new DocumentStateException(
+                    'Tarikh pelupusan tidak boleh sebelum susut nilai terakhir yang telah dipos ('.$asset->last_depreciation_date->format('d/m/Y').'). '
+                    .'(The disposal date cannot be before the last posted depreciation, '.$asset->last_depreciation_date->format('d/m/Y').'.)'
+                );
+            }
+
+            // Depreciation not yet posted: up to the disposal date it must be posted first
+            // (it changes the book value); after it, it no longer applies.
+            $drafts = AssetDepreciation::where('asset_id', $asset->id)->draft();
+            if ((clone $drafts)->whereDate('depreciation_date', '<=', $date)->exists()) {
+                throw new DocumentStateException(
+                    'Pos susut nilai draf aset ini sehingga tarikh pelupusan dahulu. '
+                    .'(Post this asset\'s draft depreciation up to the disposal date first.)'
+                );
+            }
+            (clone $drafts)->delete();
+
+            $asset->fill([
                 'status' => $validated['disposal_method'] === 'sold' ? 'sold' : 'disposed',
-                'disposal_date' => $validated['disposal_date'],
+                'disposal_date' => $date,
                 'disposal_method' => $validated['disposal_method'],
-                'disposal_amount' => $validated['disposal_amount'] ?? 0,
-                'disposal_notes' => $validated['disposal_notes'],
+                'disposal_amount' => $amount,
+                'disposal_account_id' => $amount > 0 ? $validated['disposal_account_id'] : null,
+                'disposal_notes' => $validated['disposal_notes'] ?? null,
             ]);
 
-            // TODO: Create disposal journal entry if needed
+            $lines = $rule->getJournalLines($asset);
+            if ($lines !== []) {
+                $entry = $postingService->post($asset, $rule, $date);
+                $asset->disposal_journal_id = $entry->id;
+            }
+
+            $asset->current_book_value = 0;
+            $asset->save();
         });
 
         return redirect()->route('assets.show', $asset)
-            ->with('success', 'Asset disposed successfully.');
+            ->with('success', 'Aset dilupuskan dan dipos ke lejar. (Asset disposed of and posted to the ledger.)');
     }
 }

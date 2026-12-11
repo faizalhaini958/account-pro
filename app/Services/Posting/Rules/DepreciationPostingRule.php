@@ -2,6 +2,7 @@
 
 namespace App\Services\Posting\Rules;
 
+use App\Models\Asset;
 use App\Models\AssetDepreciation;
 use App\Models\ChartOfAccount;
 use App\Services\Posting\Contracts\PostingRuleInterface;
@@ -70,10 +71,7 @@ class DepreciationPostingRule implements PostingRuleInterface
             ?? $this->existing($category?->depreciation_account_id)
             ?? $this->byCode(self::DEFAULT_EXPENSE_CODE);
 
-        $accumulated = $this->existing($asset->accumulated_depreciation_account_id)
-            ?? $this->existing($category?->accumulated_depreciation_account_id)
-            ?? $this->byCode(data_get(TenantContext::getTenant()?->settings, 'gl.accumulated_depreciation'))
-            ?? $this->byCode(self::DEFAULT_ACCUMULATED_CODE);
+        $accumulated = $this->resolveAccumulated($asset);
 
         if (! $expense || ! $accumulated) {
             throw new RuntimeException(
@@ -83,6 +81,24 @@ class DepreciationPostingRule implements PostingRuleInterface
         }
 
         return [$expense, $accumulated];
+    }
+
+    /**
+     * The asset's accumulated depreciation account (also used when it is disposed of).
+     */
+    public function accumulatedAccountFor(Asset $asset): int
+    {
+        return $this->resolveAccumulated($asset) ?? throw new RuntimeException(
+            "Asset {$asset->asset_code}: set the accumulated depreciation account on the asset or its category."
+        );
+    }
+
+    private function resolveAccumulated(Asset $asset): ?int
+    {
+        return $this->existing($asset->accumulated_depreciation_account_id)
+            ?? $this->existing($asset->category?->accumulated_depreciation_account_id)
+            ?? $this->byCode(data_get(TenantContext::getTenant()?->settings, 'gl.accumulated_depreciation'))
+            ?? $this->byCode(self::DEFAULT_ACCUMULATED_CODE);
     }
 
     private function existing(?int $accountId): ?int

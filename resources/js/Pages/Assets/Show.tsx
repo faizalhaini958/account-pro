@@ -77,7 +77,20 @@ interface Props {
         assigned_user?: { id: number; name: string }
         depreciations: Depreciation[]
         maintenances: Maintenance[]
+        disposal_date?: string | null
+        disposal_method?: string | null
+        disposal_amount?: number | null
+        disposal_notes?: string | null
+        disposal_gain_loss?: number | null
+        disposal_account?: { id: number; code: string; name: string } | null
+        disposal_journal?: { id: number; number: string } | null
     }
+    proceedsAccounts: Array<{ id: number; code: string; name: string }>
+}
+
+const DISPOSABLE = ['active', 'inactive', 'fully_depreciated']
+const methodKey: Record<string, string> = {
+    sold: 'sold', scrapped: 'scrapped', donated: 'donated', traded_in: 'tradedIn', stolen: 'stolen', other: 'other',
 }
 
 const statusColors: Record<string, string> = {
@@ -89,7 +102,7 @@ const statusColors: Record<string, string> = {
     fully_depreciated: 'bg-yellow-100 text-yellow-800',
 }
 
-export default function Show({ asset }: Props) {
+export default function Show({ asset, proceedsAccounts }: Props) {
     const { t } = useTranslation()
     const { can } = usePermissions()
     const [disposeOpen, setDisposeOpen] = useState(false)
@@ -98,8 +111,13 @@ export default function Show({ asset }: Props) {
         disposal_date: todayYmd(),
         disposal_method: 'sold',
         disposal_amount: '',
+        disposal_account_id: '',
         disposal_notes: '',
     })
+
+    const bookValue = Number(asset.purchase_cost) - Number(asset.accumulated_depreciation)
+    const proceeds = parseFloat(disposeForm.data.disposal_amount) || 0
+    const gainLoss = Math.round((proceeds - bookValue) * 100) / 100
 
     const handleDispose = (e: React.FormEvent) => {
         e.preventDefault()
@@ -140,7 +158,7 @@ export default function Show({ asset }: Props) {
                         </div>
                     </div>
                     <div className="flex gap-2">
-                        {asset.status === 'active' && can('assets.edit') && (
+                        {DISPOSABLE.includes(asset.status) && can('assets.approve') && (
                             <Dialog open={disposeOpen} onOpenChange={setDisposeOpen}>
                                 <DialogTrigger asChild>
                                     <Button variant="outline">{t('assets.dispose')}</Button>
@@ -159,6 +177,7 @@ export default function Show({ asset }: Props) {
                                                 onChange={(e) => disposeForm.setData('disposal_date', e.target.value)}
                                                 required
                                             />
+                                            {disposeForm.errors.disposal_date && <p className="text-sm text-destructive mt-1">{disposeForm.errors.disposal_date}</p>}
                                         </div>
                                         <div>
                                             <Label>{t('assets.disposalMethod')}</Label>
@@ -185,6 +204,36 @@ export default function Show({ asset }: Props) {
                                                 onChange={(e) => disposeForm.setData('disposal_amount', e.target.value)}
                                                 placeholder="0.00"
                                             />
+                                            {disposeForm.errors.disposal_amount && <p className="text-sm text-destructive mt-1">{disposeForm.errors.disposal_amount}</p>}
+                                        </div>
+                                        {proceeds > 0 && (
+                                            <div>
+                                                <Label>{t('assets.disposalAccount')}</Label>
+                                                <Select value={disposeForm.data.disposal_account_id} onValueChange={(val) => disposeForm.setData('disposal_account_id', val)}>
+                                                    <SelectTrigger>
+                                                        <SelectValue placeholder={t('assets.disposalAccountPlaceholder')} />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {proceedsAccounts.map((account) => (
+                                                            <SelectItem key={account.id} value={String(account.id)}>
+                                                                {account.code} - {account.name}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                                {disposeForm.errors.disposal_account_id && <p className="text-sm text-destructive mt-1">{disposeForm.errors.disposal_account_id}</p>}
+                                            </div>
+                                        )}
+                                        <div className="rounded-md border p-3 text-sm space-y-1">
+                                            <div className="flex justify-between">
+                                                <span className="text-muted-foreground">{t('assets.bookValue')}</span>
+                                                <span>{formatCurrency(bookValue)}</span>
+                                            </div>
+                                            <div className="flex justify-between font-medium">
+                                                <span>{gainLoss >= 0 ? t('assets.disposalGain') : t('assets.disposalLoss')}</span>
+                                                <span className={gainLoss >= 0 ? 'text-green-600' : 'text-red-600'}>{formatCurrency(Math.abs(gainLoss))}</span>
+                                            </div>
+                                            <p className="text-xs text-muted-foreground">{t('assets.disposalPostingNote')}</p>
                                         </div>
                                         <div>
                                             <Label>{t('assets.disposalNotes')}</Label>
@@ -221,6 +270,49 @@ export default function Show({ asset }: Props) {
                         )}
                     </div>
                 </div>
+
+                {asset.disposal_date && (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>{t('assets.disposalDetails')}</CardTitle>
+                        </CardHeader>
+                        <CardContent className="grid gap-4 md:grid-cols-5 text-sm">
+                            <div>
+                                <div className="text-muted-foreground">{t('assets.disposalDate')}</div>
+                                <div className="font-medium">{formatDate(asset.disposal_date)}</div>
+                            </div>
+                            <div>
+                                <div className="text-muted-foreground">{t('assets.disposalMethod')}</div>
+                                <div className="font-medium">{asset.disposal_method ? t(`assets.disposal.${methodKey[asset.disposal_method] ?? 'other'}`) : '-'}</div>
+                            </div>
+                            <div>
+                                <div className="text-muted-foreground">{t('assets.disposalAmount')}</div>
+                                <div className="font-medium">
+                                    {formatCurrency(asset.disposal_amount ?? 0)}
+                                    {asset.disposal_account && <span className="text-muted-foreground"> ({asset.disposal_account.code})</span>}
+                                </div>
+                            </div>
+                            <div>
+                                <div className="text-muted-foreground">
+                                    {(asset.disposal_gain_loss ?? 0) >= 0 ? t('assets.disposalGain') : t('assets.disposalLoss')}
+                                </div>
+                                <div className={`font-medium ${(asset.disposal_gain_loss ?? 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                    {formatCurrency(Math.abs(asset.disposal_gain_loss ?? 0))}
+                                </div>
+                            </div>
+                            <div>
+                                <div className="text-muted-foreground">{t('assets.disposalJournal')}</div>
+                                <div className="font-medium">
+                                    {asset.disposal_journal ? (
+                                        <Link className="underline" href={route('accounting.journals.show', asset.disposal_journal.id)}>
+                                            {asset.disposal_journal.number}
+                                        </Link>
+                                    ) : '-'}
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+                )}
 
                 {/* Statistics Cards */}
                 <div className="grid gap-4 md:grid-cols-4">

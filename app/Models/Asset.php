@@ -92,6 +92,14 @@ class Asset extends Model
     }
 
     /**
+     * The account that received the disposal proceeds.
+     */
+    public function disposalAccount(): BelongsTo
+    {
+        return $this->belongsTo(ChartOfAccount::class, 'disposal_account_id');
+    }
+
+    /**
      * Get the asset GL account.
      */
     public function assetAccount(): BelongsTo
@@ -223,14 +231,15 @@ class Asset extends Model
     }
 
     /**
-     * Get gain/loss on disposal.
+     * Gain (+) or loss (-) on disposal: proceeds less the book value at disposal.
+     * (current_book_value is 0 once disposed, so the book value is rebuilt from cost.)
      */
     public function getDisposalGainLossAttribute(): ?float
     {
-        if (! $this->disposal_amount) {
+        if (! $this->disposal_date) {
             return null;
         }
 
-        return $this->disposal_amount - $this->current_book_value;
+        return round((float) $this->disposal_amount - ((float) $this->purchase_cost - (float) $this->accumulated_depreciation), 2);
     }
 }
