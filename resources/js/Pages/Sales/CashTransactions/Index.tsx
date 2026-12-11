@@ -89,6 +89,7 @@ interface IndexProps {
     products: Array<{ id: number; name: string; retail_price?: number; sst_applicable?: boolean }>
     expenseCategories: Array<{ id: number; name: string }>
     bankAccounts: Array<{ id: number; bank_name: string; name: string; account_number: string }>
+    sstRate: number
 }
 
 export default function Index({
@@ -100,6 +101,7 @@ export default function Index({
     products,
     expenseCategories,
     bankAccounts,
+    sstRate,
 }: IndexProps) {
     const { t } = useTranslation()
     const { can } = usePermissions()
@@ -133,7 +135,7 @@ export default function Index({
     const handleProductChange = (productId: string) => {
         const product = products.find((p) => p.id.toString() === productId)
         if (product) {
-            const taxRate = product.sst_applicable ? 8 : 0 // SST rate is 8%
+            const taxRate = product.sst_applicable ? Number(sstRate) || 0 : 0 // the company's SST rate (Settings)
             const qty = Number(data.quantity) || 1
             setData({
                 ...data,
@@ -141,7 +143,7 @@ export default function Index({
                 quantity: qty,
                 description: product.name,
                 amount: (product.retail_price || 0) * qty,
-                tax_amount: ((product.retail_price || 0) * qty * taxRate) / 100,
+                tax_amount: Math.round((product.retail_price || 0) * qty * taxRate) / 100,
             })
         } else {
             setData("product_id", productId)
@@ -355,13 +357,13 @@ export default function Index({
                                                         onChange={(e) => {
                                                             const qty = Number(e.target.value) || 0
                                                             const product = products.find((p) => p.id.toString() === data.product_id)
-                                                            const taxRate = product?.sst_applicable ? 8 : 0
+                                                            const taxRate = product?.sst_applicable ? Number(sstRate) || 0 : 0
                                                             setData({
                                                                 ...data,
                                                                 quantity: qty,
                                                                 ...(product ? {
                                                                     amount: (product.retail_price || 0) * qty,
-                                                                    tax_amount: ((product.retail_price || 0) * qty * taxRate) / 100,
+                                                                    tax_amount: Math.round((product.retail_price || 0) * qty * taxRate) / 100,
                                                                 } : {}),
                                                             })
                                                         }}

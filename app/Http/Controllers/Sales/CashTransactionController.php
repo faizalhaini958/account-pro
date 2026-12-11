@@ -12,6 +12,7 @@ use App\Models\Supplier;
 use App\Services\ExpenseCategoryDefaults;
 use App\Services\Posting\Rules\CashTransactionPostingRule;
 use App\Services\PostingService;
+use App\Services\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -65,6 +66,8 @@ class CashTransactionController extends Controller
             'products' => Product::where('is_active', true)->orderBy('name')->get(['id', 'name', 'retail_price', 'sst_applicable']),
             'expenseCategories' => ExpenseCategory::where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'bankAccounts' => BankAccount::where('is_active', true)->orderBy('bank_name')->get(['id', 'bank_name', 'name', 'account_number']),
+            // The company's SST rate (Settings), applied to products marked SST-applicable.
+            'sstRate' => (float) (TenantContext::getTenant()?->sst_rate ?? 0),
         ]);
     }
 
