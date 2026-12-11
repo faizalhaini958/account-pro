@@ -1103,13 +1103,13 @@ Run `php artisan test --coverage` (requires Xdebug/PCOV) and aim for ≥ 70 % on
 | ID | Question | Recommendation / **Decision** |
 |---|---|---|
 | D1 | Repair misposted AR/SST lines in place, or post adjusting entries? | **Decided 11 Dec 2026: in place**, with undo file + audit log (`accounting:repair-gl-mapping`, `--undo=<file>` to roll back) |
-| D2 | SST on purchases: add to cost, or track in a separate (non-claimable) account? | Add to cost (Malaysian SST is single-stage with no input-tax credit) |
+| D2 | SST on purchases: add to cost, or track in a separate (non-claimable) account? | **Applied in Phase 2 (recommendation, confirm): add to cost.** Purchase SST is in the line cost and stock unit cost; SST reports show purchase SST for information only and never deduct it |
 | D3 | Reset existing mock "validated" e-invoices to `prepared`? | **Decided 11 Dec 2026: yes**, and tell affected tenants (`einvoice:reset-mock-submissions` lists company name + email) |
 | D4 | Posted receipts: allow delete, or void only? | **Decided 11 Dec 2026: void only** (matches invoices; keeps audit trail). Delete route removed; `POST sales/receipts/{receipt}/void` with a required reason, permission `sales.approve` |
-| D5 | Credit notes debit Sales, or a separate "Sales Returns" account? | Separate `4900 Sales Returns & Allowances` (contra-revenue) |
-| D6 | From which quotation statuses can you convert? | `sent` and `accepted` |
-| D7 | Expenses: keep one-step create-and-post, or add a draft step? | Keep one-step; edits reverse and repost |
-| D8 | Allow negative stock? | No (current behaviour for sales); refuse purchase void if stock consumed |
+| D5 | Credit notes debit Sales, or a separate "Sales Returns" account? | **Applied in Phase 2 (recommendation, confirm):** `4900 Sales Returns & Allowances` added to every tenant and mapped as `gl.sales_returns_account` (falls back to the sales account if unmapped) |
+| D6 | From which quotation statuses can you convert? | **Applied in Phase 2 (recommendation, confirm):** `sent` and `accepted`, once |
+| D7 | Expenses: keep one-step create-and-post, or add a draft step? | **Applied in Phase 2 (recommendation, confirm):** one-step; edits reverse and repost; delete = void |
+| D8 | Allow negative stock? | **Applied in Phase 2 (recommendation, confirm):** no; purchase void refused once its stock was sold; stock adjustments cannot go below zero |
 | D9 | Who can post/void documents: `.edit` or `.approve`? | `.approve` (Accountant/Owner/Admin) |
 | D10 | Sales Clerk quick-create of products from an invoice? | Allow with `sales.create` (service products only), or grant `inventory.create` |
 | D11 | What happens when a subscription expires? | Read-only mode + downgrade to Free plan limits |
