@@ -52,16 +52,16 @@ class TenantController extends Controller
         }
 
         // Get Chart of Accounts for GL mapping
-        $coa_assets = \App\Models\ChartOfAccount::where('tenant_id', $company->id)
+        $coa_assets = \App\Models\ChartOfAccount::selectable()->where('tenant_id', $company->id)
             ->where('type', 'asset')
             ->get(['id', 'code', 'name']);
-        $coa_income = \App\Models\ChartOfAccount::where('tenant_id', $company->id)
+        $coa_income = \App\Models\ChartOfAccount::selectable()->where('tenant_id', $company->id)
             ->where('type', 'income')
             ->get(['id', 'code', 'name']);
-        $coa_liabilities = \App\Models\ChartOfAccount::where('tenant_id', $company->id)
+        $coa_liabilities = \App\Models\ChartOfAccount::selectable()->where('tenant_id', $company->id)
             ->where('type', 'liability')
             ->get(['id', 'code', 'name']);
-        $coa_cogs = \App\Models\ChartOfAccount::where('tenant_id', $company->id)
+        $coa_cogs = \App\Models\ChartOfAccount::selectable()->where('tenant_id', $company->id)
             ->whereIn('type', ['cogs', 'expense'])
             ->orderBy('code')
             ->get(['id', 'code', 'name']);

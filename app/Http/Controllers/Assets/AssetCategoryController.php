@@ -31,16 +31,16 @@ class AssetCategoryController extends Controller
     {
         $this->authorize('assets.create');
 
-        $assetAccounts = ChartOfAccount::where('type', 'asset')
+        $assetAccounts = ChartOfAccount::selectable()->where('type', 'asset')
             ->where('subtype', 'fixed_assets')
             ->orderBy('code')
             ->get(['id', 'code', 'name']);
 
-        $expenseAccounts = ChartOfAccount::where('type', 'expense')
+        $expenseAccounts = ChartOfAccount::selectable()->where('type', 'expense')
             ->orderBy('code')
             ->get(['id', 'code', 'name']);
 
-        $liabilityAccounts = ChartOfAccount::where('type', 'asset')
+        $liabilityAccounts = ChartOfAccount::selectable()->where('type', 'asset')
             ->where(function($q) {
                 $q->where('subtype', 'fixed_assets')
                     ->orWhere('name', 'like', '%accumulated%depreciation%');
@@ -87,16 +87,18 @@ class AssetCategoryController extends Controller
     {
         $this->authorize('assets.edit');
 
-        $assetAccounts = ChartOfAccount::where('type', 'asset')
+        $selectedAccountIds = [$category->asset_account_id, $category->depreciation_account_id, $category->accumulated_depreciation_account_id];
+
+        $assetAccounts = ChartOfAccount::selectable(...$selectedAccountIds)->where('type', 'asset')
             ->where('subtype', 'fixed_assets')
             ->orderBy('code')
             ->get(['id', 'code', 'name']);
 
-        $expenseAccounts = ChartOfAccount::where('type', 'expense')
+        $expenseAccounts = ChartOfAccount::selectable(...$selectedAccountIds)->where('type', 'expense')
             ->orderBy('code')
             ->get(['id', 'code', 'name']);
 
-        $liabilityAccounts = ChartOfAccount::where('type', 'asset')
+        $liabilityAccounts = ChartOfAccount::selectable(...$selectedAccountIds)->where('type', 'asset')
             ->where(function($q) {
                 $q->where('subtype', 'fixed_assets')
                     ->orWhere('name', 'like', '%accumulated%depreciation%');

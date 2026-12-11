@@ -20,10 +20,10 @@ class SettingsController extends Controller
 
         return Inertia::render('Master/Settings/Index', [
             'tenant' => $tenant,
-            'coa_assets' => \App\Models\ChartOfAccount::where('type', 'asset')->get(),
-            'coa_income' => \App\Models\ChartOfAccount::where('type', 'income')->get(),
-            'coa_liabilities' => \App\Models\ChartOfAccount::where('type', 'liability')->get(),
-            'coa_cogs' => \App\Models\ChartOfAccount::whereIn('type', ['cogs', 'expense'])->orderBy('code')->get(),
+            'coa_assets' => \App\Models\ChartOfAccount::selectable()->where('type', 'asset')->get(),
+            'coa_income' => \App\Models\ChartOfAccount::selectable()->where('type', 'income')->get(),
+            'coa_liabilities' => \App\Models\ChartOfAccount::selectable()->where('type', 'liability')->get(),
+            'coa_cogs' => \App\Models\ChartOfAccount::selectable()->whereIn('type', ['cogs', 'expense'])->orderBy('code')->get(),
             'gl_settings' => collect(\App\Services\Posting\GLAccountResolver::CONFIGURABLE_ROLES)
                 ->mapWithKeys(fn ($role) => [$role => (string) data_get($tenant->settings, "gl.{$role}", '')])
                 ->all(),

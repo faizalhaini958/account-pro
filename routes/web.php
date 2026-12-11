@@ -143,6 +143,8 @@ Route::middleware('auth')->group(function () {
     // Accounting Module
     Route::prefix('accounting')->name('accounting.')->middleware('permission:accounting.view')->group(function () {
         Route::post('coa/seed-defaults', [\App\Http\Controllers\Accounting\ChartOfAccountController::class, 'seedDefaults'])->name('coa.seed-defaults');
+        Route::post('coa/{chartOfAccount}/deactivate', [\App\Http\Controllers\Accounting\ChartOfAccountController::class, 'deactivate'])->name('coa.deactivate');
+        Route::post('coa/{chartOfAccount}/activate', [\App\Http\Controllers\Accounting\ChartOfAccountController::class, 'activate'])->name('coa.activate');
         Route::resource('coa', \App\Http\Controllers\Accounting\ChartOfAccountController::class)->parameters(['coa' => 'chartOfAccount']);
         Route::resource('journals', \App\Http\Controllers\Accounting\JournalEntryController::class);
         Route::get('general-ledger', [\App\Http\Controllers\Accounting\GeneralLedgerController::class, 'index'])->name('general-ledger');

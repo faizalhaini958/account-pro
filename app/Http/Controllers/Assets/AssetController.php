@@ -83,12 +83,12 @@ class AssetController extends Controller
         $users = User::orderBy('name')->get(['id', 'name']);
 
         // Get relevant GL accounts
-        $assetAccounts = ChartOfAccount::where('type', 'asset')
+        $assetAccounts = ChartOfAccount::selectable()->where('type', 'asset')
             ->where('subtype', 'fixed_assets')
             ->orderBy('code')
             ->get(['id', 'code', 'name']);
 
-        $expenseAccounts = ChartOfAccount::where('type', 'expense')
+        $expenseAccounts = ChartOfAccount::selectable()->where('type', 'expense')
             ->orderBy('code')
             ->get(['id', 'code', 'name']);
 
@@ -188,12 +188,14 @@ class AssetController extends Controller
         $suppliers = Supplier::orderBy('name')->get(['id', 'name']);
         $users = User::orderBy('name')->get(['id', 'name']);
 
-        $assetAccounts = ChartOfAccount::where('type', 'asset')
+        $selectedAccountIds = [$asset->asset_account_id, $asset->depreciation_account_id, $asset->accumulated_depreciation_account_id];
+
+        $assetAccounts = ChartOfAccount::selectable(...$selectedAccountIds)->where('type', 'asset')
             ->where('subtype', 'fixed_assets')
             ->orderBy('code')
             ->get(['id', 'code', 'name']);
 
-        $expenseAccounts = ChartOfAccount::where('type', 'expense')
+        $expenseAccounts = ChartOfAccount::selectable(...$selectedAccountIds)->where('type', 'expense')
             ->orderBy('code')
             ->get(['id', 'code', 'name']);
 
