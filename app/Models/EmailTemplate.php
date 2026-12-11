@@ -40,7 +40,7 @@ class EmailTemplate extends Model
         // Replace variables in content
         foreach ($data as $key => $value) {
             if (is_scalar($value)) {
-                $content = str_replace("{{" . $key . "}}", $value, $content);
+                $content = str_replace('{{'.$key.'}}', $value, $content);
             }
         }
 
@@ -56,7 +56,7 @@ class EmailTemplate extends Model
 
         foreach ($data as $key => $value) {
             if (is_scalar($value)) {
-                $subject = str_replace("{{" . $key . "}}", $value, $subject);
+                $subject = str_replace('{{'.$key.'}}', $value, $subject);
             }
         }
 

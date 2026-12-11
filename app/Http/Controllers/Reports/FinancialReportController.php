@@ -2,20 +2,16 @@
 
 namespace App\Http\Controllers\Reports;
 
-use App\Http\Controllers\Controller;
-
-use App\Services\ReportService;
-use App\Services\PDFService;
-use App\Services\ExportService;
-use App\Exports\TrialBalanceExport;
-use App\Exports\GeneralLedgerExport;
-use App\Exports\ARAgingExport;
 use App\Exports\APAgingExport;
-use App\Exports\SalesInvoiceExport;
-use App\Exports\PurchaseInvoiceExport;
+use App\Exports\ARAgingExport;
+use App\Exports\TrialBalanceExport;
+use App\Http\Controllers\Controller;
+use App\Services\ExportService;
+use App\Services\PDFService;
+use App\Services\ReportService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
-use Carbon\Carbon;
 use Maatwebsite\Excel\Facades\Excel;
 
 /**
@@ -25,7 +21,9 @@ use Maatwebsite\Excel\Facades\Excel;
 class FinancialReportController extends Controller
 {
     protected ReportService $reportService;
+
     protected PDFService $pdfService;
+
     protected ExportService $exportService;
 
     public function __construct(
@@ -58,6 +56,7 @@ class FinancialReportController extends Controller
         // Handle export formats
         if ($request->input('format') === 'pdf') {
             $pdf = $this->pdfService->generateProfitAndLoss($report);
+
             return $pdf->download('profit-and-loss.pdf');
         }
 
@@ -90,6 +89,7 @@ class FinancialReportController extends Controller
         // Handle export formats
         if ($request->input('format') === 'pdf') {
             $pdf = $this->pdfService->generateBalanceSheet($report);
+
             return $pdf->download('balance-sheet.pdf');
         }
 
@@ -121,6 +121,7 @@ class FinancialReportController extends Controller
         // Handle export formats
         if ($request->input('format') === 'pdf') {
             $pdf = $this->pdfService->generateTrialBalance($report);
+
             return $pdf->download('trial-balance.pdf');
         }
 
@@ -131,9 +132,10 @@ class FinancialReportController extends Controller
         if ($request->input('format') === 'excel') {
             $this->authorize('reports.export');
             $tenantName = auth()->user()->currentTenant?->name;
+
             return Excel::download(
                 new TrialBalanceExport([], $tenantName, $asOfDate->format('Y-m-d')),
-                'trial-balance-' . now()->format('Y-m-d') . '.xlsx'
+                'trial-balance-'.now()->format('Y-m-d').'.xlsx'
             );
         }
 
@@ -157,6 +159,7 @@ class FinancialReportController extends Controller
         // Handle export formats
         if ($request->input('format') === 'pdf') {
             $pdf = $this->pdfService->generateARAging($report);
+
             return $pdf->download('ar-aging.pdf');
         }
 
@@ -180,16 +183,17 @@ class FinancialReportController extends Controller
             return $this->exportService->toCSV(
                 $rows,
                 ['Invoice #', 'Customer', 'Date', 'Due Date', 'Amount', 'Days Overdue', 'Category'],
-                'ar-aging-' . now()->format('Y-m-d') . '.csv'
+                'ar-aging-'.now()->format('Y-m-d').'.csv'
             );
         }
 
         if ($request->input('format') === 'excel') {
             $this->authorize('reports.export');
             $tenantName = auth()->user()->currentTenant?->name;
+
             return Excel::download(
                 new ARAgingExport([], $tenantName),
-                'ar-aging-' . now()->format('Y-m-d') . '.xlsx'
+                'ar-aging-'.now()->format('Y-m-d').'.xlsx'
             );
         }
 
@@ -211,6 +215,7 @@ class FinancialReportController extends Controller
         if ($request->input('format') === 'pdf') {
             // Similar to AR Aging PDF
             $pdf = $this->pdfService->generateCustomReport('pdf.ap-aging', ['report' => $report]);
+
             return $pdf->download('ap-aging.pdf');
         }
 
@@ -233,16 +238,17 @@ class FinancialReportController extends Controller
             return $this->exportService->toCSV(
                 $rows,
                 ['Invoice #', 'Supplier', 'Date', 'Due Date', 'Amount', 'Days Overdue', 'Category'],
-                'ap-aging-' . now()->format('Y-m-d') . '.csv'
+                'ap-aging-'.now()->format('Y-m-d').'.csv'
             );
         }
 
         if ($request->input('format') === 'excel') {
             $this->authorize('reports.export');
             $tenantName = auth()->user()->currentTenant?->name;
+
             return Excel::download(
                 new APAgingExport([], $tenantName),
-                'ap-aging-' . now()->format('Y-m-d') . '.xlsx'
+                'ap-aging-'.now()->format('Y-m-d').'.xlsx'
             );
         }
 
@@ -265,7 +271,7 @@ class FinancialReportController extends Controller
             return $this->exportService->toCSV(
                 $report['products'],
                 ['Product ID', 'Product Name', 'SKU', 'Quantity', 'Average Cost', 'Total Value'],
-                'inventory-valuation-' . now()->format('Y-m-d') . '.csv'
+                'inventory-valuation-'.now()->format('Y-m-d').'.csv'
             );
         }
 
@@ -296,7 +302,7 @@ class FinancialReportController extends Controller
         if ($request->input('format') === 'csv') {
             $rows = [
                 ['SST SUMMARY REPORT'],
-                ['Period', $report['period']['start'] . ' to ' . $report['period']['end']],
+                ['Period', $report['period']['start'].' to '.$report['period']['end']],
                 [''],
                 ['SALES (OUTPUT TAX)'],
                 ['Total Sales', $report['sales']['total_sales']],
@@ -319,7 +325,7 @@ class FinancialReportController extends Controller
             return $this->exportService->toCSV(
                 $rows,
                 ['Description', 'Amount'],
-                'sst-summary-' . now()->format('Y-m-d') . '.csv'
+                'sst-summary-'.now()->format('Y-m-d').'.csv'
             );
         }
 
@@ -357,7 +363,7 @@ class FinancialReportController extends Controller
             return $this->exportService->toCSV(
                 $report['activities'],
                 ['Type', 'Reference', 'Description', 'User', 'Date', 'Amount', 'Status'],
-                'audit-trail-' . now()->format('Y-m-d') . '.csv'
+                'audit-trail-'.now()->format('Y-m-d').'.csv'
             );
         }
 

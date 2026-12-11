@@ -20,8 +20,8 @@ use Tests\TestCase;
 /** P1-07 + decision D4: receipts are voided, never deleted. */
 class ReceiptVoidTest extends TestCase
 {
-    use \Tests\Concerns\AssertsBooksBalance;
     use RefreshDatabase;
+    use \Tests\Concerns\AssertsBooksBalance;
 
     private Tenant $tenant;
 

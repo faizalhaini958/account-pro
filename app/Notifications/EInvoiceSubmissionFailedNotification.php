@@ -16,9 +16,7 @@ class EInvoiceSubmissionFailedNotification extends Notification implements Shoul
 {
     use Queueable;
 
-    public function __construct(public EInvoiceDocument $document, public string $reason)
-    {
-    }
+    public function __construct(public EInvoiceDocument $document, public string $reason) {}
 
     public function via(object $notifiable): array
     {

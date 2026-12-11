@@ -14,7 +14,7 @@ class JournalEntryFactory extends Factory
     {
         return [
             'tenant_id' => Tenant::factory(),
-            'number' => 'JE-' . $this->faker->unique()->numberBetween(10000, 99999),
+            'number' => 'JE-'.$this->faker->unique()->numberBetween(10000, 99999),
             'date' => now(),
             'description' => $this->faker->sentence,
             'reference_type' => 'App\Models\Invoice', // Default mock

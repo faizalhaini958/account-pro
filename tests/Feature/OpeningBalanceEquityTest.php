@@ -5,9 +5,9 @@ namespace Tests\Feature;
 use App\Models\ChartOfAccount;
 use App\Models\Tenant;
 use Database\Seeders\ChartOfAccountSeeder;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Database\Schema\Blueprint;
 use Tests\TestCase;
 
 class OpeningBalanceEquityTest extends TestCase
@@ -107,7 +107,7 @@ class OpeningBalanceEquityTest extends TestCase
             'deleted_at' => now(),
         ]);
 
-        (new ChartOfAccountSeeder())->run();
+        (new ChartOfAccountSeeder)->run();
 
         $this->assertSame(1, DB::table('chart_of_accounts')->where('tenant_id', 1)->where('code', '3900')->count());
         $this->assertSame('Archived Custom Equity', DB::table('chart_of_accounts')->where('tenant_id', 1)->where('code', '3900')->value('name'));

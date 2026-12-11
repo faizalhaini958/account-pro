@@ -50,9 +50,9 @@ class RestoreVoidedReversalEntries extends Command
 
         $this->table(
             ['entry id', 'tenant', 'number', 'date', 'reference', 'reversal'],
-            $candidates->map(fn ($c) => [$c->id, $c->tenant_id, $c->number, $c->date, class_basename($c->reference_type) . ' #' . $c->reference_id, $c->reversal_number])
+            $candidates->map(fn ($c) => [$c->id, $c->tenant_id, $c->number, $c->date, class_basename($c->reference_type).' #'.$c->reference_id, $c->reversal_number])
         );
-        $this->info($candidates->count() . ' entr' . ($candidates->count() === 1 ? 'y' : 'ies') . ' would be set from void to posted.');
+        $this->info($candidates->count().' entr'.($candidates->count() === 1 ? 'y' : 'ies').' would be set from void to posted.');
 
         if (! $this->option('apply')) {
             $this->warn('Dry run only. Back up the database, then re-run with --apply.');
@@ -62,14 +62,14 @@ class RestoreVoidedReversalEntries extends Command
 
         // Record the ids so the change can be undone: UPDATE journal_entries SET status='void' WHERE id IN (...)
         $ids = $candidates->pluck('id')->all();
-        $file = 'backups/restore-voided-reversals-' . now()->format('Ymd-His') . '.json';
+        $file = 'backups/restore-voided-reversals-'.now()->format('Ymd-His').'.json';
         Storage::disk('local')->put($file, json_encode(['restored_entry_ids' => $ids], JSON_PRETTY_PRINT));
 
         DB::transaction(function () use ($ids) {
             DB::table('journal_entries')->whereIn('id', $ids)->where('status', 'void')->update(['status' => 'posted']);
         });
 
-        $this->info('Done. Undo list saved to storage/app/private/' . $file . ' (or storage/app/' . $file . ').');
+        $this->info('Done. Undo list saved to storage/app/private/'.$file.' (or storage/app/'.$file.').');
 
         return self::SUCCESS;
     }

@@ -2,22 +2,23 @@
 
 namespace App\Http\Controllers\Purchase;
 
+use App\Exceptions\DocumentStateException;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\PurchaseInvoice;
 use App\Models\Supplier;
-use Illuminate\Http\Request;
-use Inertia\Inertia;
-use Illuminate\Support\Facades\DB;
 use App\Services\InventoryService;
-use App\Exceptions\DocumentStateException;
 use App\Services\Posting\GLAccountResolver;
 use App\Services\Posting\Rules\PurchaseInvoicePostingRule;
 use App\Services\PostingService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 
 class PurchaseInvoiceController extends Controller
 {
     protected InventoryService $inventoryService;
+
     protected \App\Services\NumberingService $numberingService;
 
     public function __construct(InventoryService $inventoryService, \App\Services\NumberingService $numberingService)
@@ -25,6 +26,7 @@ class PurchaseInvoiceController extends Controller
         $this->inventoryService = $inventoryService;
         $this->numberingService = $numberingService;
     }
+
     public function index()
     {
         $this->authorize('purchases.view');
@@ -42,7 +44,6 @@ class PurchaseInvoiceController extends Controller
             'products' => $products,
         ]);
     }
-
 
     public function store(Request $request)
     {
@@ -74,7 +75,7 @@ class PurchaseInvoiceController extends Controller
             foreach ($validated['items'] as $item) {
                 $lineTotal = round($item['quantity'] * $item['unit_price'], 2);
                 $lineTax = 0;
-                if (!empty($item['tax_percent'])) {
+                if (! empty($item['tax_percent'])) {
                     $lineTax = round($lineTotal * ($item['tax_percent'] / 100), 2);
                 }
                 $lineGrandTotal = $lineTotal + $lineTax;
@@ -197,7 +198,7 @@ class PurchaseInvoiceController extends Controller
             foreach ($validated['items'] as $item) {
                 $lineTotal = round($item['quantity'] * $item['unit_price'], 2);
                 $lineTax = 0;
-                if (!empty($item['tax_percent'])) {
+                if (! empty($item['tax_percent'])) {
                     $lineTax = round($lineTotal * ($item['tax_percent'] / 100), 2);
                 }
                 $lineGrandTotal = $lineTotal + $lineTax;
@@ -268,7 +269,7 @@ class PurchaseInvoiceController extends Controller
                         $product,
                         (float) $item->quantity,
                         (float) $item->total / (float) $item->quantity,
-                        'Purchase Invoice #' . $invoice->number,
+                        'Purchase Invoice #'.$invoice->number,
                         'purchase',
                         $invoice,
                     );
@@ -297,8 +298,8 @@ class PurchaseInvoiceController extends Controller
             }
 
             // Stock first: refuses (D8) if the units were already sold.
-            foreach ($this->inventoryService->movementsFor($invoice, ['Purchase Invoice #' . $invoice->number]) as $movement) {
-                $this->inventoryService->reverseMovement($movement, 'Void Purchase Invoice #' . $invoice->number);
+            foreach ($this->inventoryService->movementsFor($invoice, ['Purchase Invoice #'.$invoice->number]) as $movement) {
+                $this->inventoryService->reverseMovement($movement, 'Void Purchase Invoice #'.$invoice->number);
             }
 
             $entry = \App\Models\JournalEntry::where('reference_type', PurchaseInvoice::class)
@@ -307,7 +308,7 @@ class PurchaseInvoiceController extends Controller
                 ->where('reference_number', 'not like', 'REV-%')
                 ->first();
             if ($entry) {
-                $postingService->reverse($entry, 'Void Purchase Invoice #' . $invoice->number, false);
+                $postingService->reverse($entry, 'Void Purchase Invoice #'.$invoice->number, false);
             }
 
             $invoice->update(['status' => 'void']);

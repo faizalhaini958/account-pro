@@ -31,7 +31,7 @@ return new class extends Migration
                 // Expense subtypes
                 'operating_expense', 'other_expense',
                 'payroll', 'operating', 'professional', 'marketing', 'maintenance',
-                'travel', 'bank_charges', 'bad_debt', 'compliance'
+                'travel', 'bank_charges', 'bad_debt', 'compliance',
             ])->nullable();
             $table->foreignId('parent_id')->nullable()->constrained('chart_of_accounts')->nullOnDelete();
             $table->text('description')->nullable();

@@ -44,7 +44,7 @@ class TenantContext
 
     public static function check(): bool
     {
-        return !is_null(self::$tenant);
+        return ! is_null(self::$tenant);
     }
 
     /**
@@ -60,6 +60,7 @@ class TenantContext
      * Use in commands and jobs, which have no request to set the company.
      *
      * @template T
+     *
      * @param  callable(Tenant): T  $callback
      * @return T
      */
@@ -80,6 +81,7 @@ class TenantContext
      * Outside this, a query on a tenant-scoped model with no company returns nothing (P3-14).
      *
      * @template T
+     *
      * @param  callable(): T  $callback
      * @return T
      */

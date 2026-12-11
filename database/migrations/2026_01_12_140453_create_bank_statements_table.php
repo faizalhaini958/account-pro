@@ -19,7 +19,7 @@ return new class extends Migration
             $table->string('file_path')->nullable();
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
-            
+
             $table->index(['tenant_id', 'bank_account_id', 'statement_date']);
         });
     }

@@ -2,11 +2,11 @@
 
 namespace Tests\Unit\Services;
 
-use Tests\TestCase;
+use App\Models\Tenant;
 use App\Services\SSTService;
 use App\Services\TenantContext;
-use App\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
 
 class SSTServiceTest extends TestCase
 {
@@ -17,7 +17,7 @@ class SSTServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->sstService = new SSTService();
+        $this->sstService = new SSTService;
     }
 
     public function test_calculate_sst_standard_rate_registered_tenant()

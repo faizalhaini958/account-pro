@@ -11,13 +11,14 @@ use Illuminate\Support\Facades\Http;
 class VerifyChipPayment extends Command
 {
     protected $signature = 'chip:verify {transaction_id?}';
+
     protected $description = 'Verify and process a CHIP payment';
 
     public function handle()
     {
         $transactionId = $this->argument('transaction_id');
 
-        if (!$transactionId) {
+        if (! $transactionId) {
             // Get all pending chip transactions
             $transactions = Transaction::where('gateway', 'chip')
                 ->where('status', 'pending')
@@ -25,6 +26,7 @@ class VerifyChipPayment extends Command
 
             if ($transactions->isEmpty()) {
                 $this->info('No pending CHIP transactions found.');
+
                 return 0;
             }
 
@@ -38,8 +40,9 @@ class VerifyChipPayment extends Command
 
         $transaction = Transaction::find($transactionId);
 
-        if (!$transaction) {
+        if (! $transaction) {
             $this->error('Transaction not found!');
+
             return 1;
         }
 
@@ -53,9 +56,10 @@ class VerifyChipPayment extends Command
             $response = Http::withToken($apiKey)
                 ->get("https://gate.chip-in.asia/api/v1/purchases/{$transaction->transaction_id}/");
 
-            if (!$response->successful()) {
+            if (! $response->successful()) {
                 $this->error('Failed to verify with CHIP API');
                 $this->error($response->body());
+
                 return 1;
             }
 
@@ -84,7 +88,8 @@ class VerifyChipPayment extends Command
             return 0;
 
         } catch (\Exception $e) {
-            $this->error('Error: ' . $e->getMessage());
+            $this->error('Error: '.$e->getMessage());
+
             return 1;
         }
     }

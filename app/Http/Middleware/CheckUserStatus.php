@@ -17,7 +17,7 @@ class CheckUserStatus
     {
         $user = $request->user();
 
-        if (!$user) {
+        if (! $user) {
             return $next($request);
         }
 
@@ -28,7 +28,7 @@ class CheckUserStatus
             $request->session()->regenerateToken();
 
             return redirect()->route('login')
-                ->with('error', 'Your account has been banned. Reason: ' . ($user->ban_reason ?? 'No reason provided.'));
+                ->with('error', 'Your account has been banned. Reason: '.($user->ban_reason ?? 'No reason provided.'));
         }
 
         // Check if user is inactive

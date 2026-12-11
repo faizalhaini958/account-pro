@@ -37,7 +37,7 @@ class TenantUserController extends Controller
         $query = $tenant->users()->withPivot('role_id', 'is_active');
 
         // Hide Super Admins if current user is not Super Admin
-        if (!$actor->isSuperAdmin()) {
+        if (! $actor->isSuperAdmin()) {
             $query->where('is_super_admin', false);
         }
 
@@ -62,7 +62,6 @@ class TenantUserController extends Controller
         ]);
     }
 
-
     public function store(Request $request)
     {
         $this->authorize('users.create');
@@ -79,12 +78,12 @@ class TenantUserController extends Controller
         $this->authorize('tenant-users.assign-role', [$tenant, $role]);
 
         // Check subscription limits
-        $limitService = new SubscriptionLimitService();
+        $limitService = new SubscriptionLimitService;
         $owner = $limitService->getTenantOwner($tenant);
 
         if ($owner) {
             $limitCheck = $limitService->canAddUser($tenant, $owner);
-            if (!$limitCheck['allowed']) {
+            if (! $limitCheck['allowed']) {
                 return back()->withErrors(['error' => $limitCheck['message']]);
             }
         }
@@ -99,7 +98,7 @@ class TenantUserController extends Controller
             }
 
             // P3-10: never attach an account whose owner has not proved the email address.
-            if (!$user->hasVerifiedEmail()) {
+            if (! $user->hasVerifiedEmail()) {
                 return back()->withErrors(['email' => __('Akaun dengan e-mel ini belum disahkan. Minta pemiliknya mengesahkan e-mel dahulu.')]);
             }
         } else {
@@ -121,7 +120,7 @@ class TenantUserController extends Controller
             'is_active' => true,
         ]);
 
-        if (!$user->current_tenant_id) {
+        if (! $user->current_tenant_id) {
             $user->forceFill(['current_tenant_id' => $tenant->id])->save();
         }
 
@@ -177,7 +176,7 @@ class TenantUserController extends Controller
 
             $losesOwner = $this->isOwnerRole($targetUser->pivot->role_id)
                 && (bool) $targetUser->pivot->is_active
-                && ($role->slug !== 'owner' || !$isActive);
+                && ($role->slug !== 'owner' || ! $isActive);
 
             if ($losesOwner) {
                 $this->ensureAnotherActiveOwner($tenant, $targetUser);
@@ -228,7 +227,7 @@ class TenantUserController extends Controller
     {
         User::forgetPermissionCacheFor($user->id, $tenant->id);
 
-        if (!$stillMember && (int) $user->current_tenant_id === (int) $tenant->id) {
+        if (! $stillMember && (int) $user->current_tenant_id === (int) $tenant->id) {
             $user->forceFill(['current_tenant_id' => null])->save();
         }
     }
@@ -254,7 +253,7 @@ class TenantUserController extends Controller
             ->whereIn('role_id', $ownerRoleIds)
             ->exists();
 
-        if (!$others) {
+        if (! $others) {
             throw ValidationException::withMessages([
                 'role_id' => __('Syarikat mesti sentiasa mempunyai sekurang-kurangnya seorang Pemilik yang aktif.'),
             ]);

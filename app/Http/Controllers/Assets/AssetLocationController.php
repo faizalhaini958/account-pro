@@ -90,7 +90,7 @@ class AssetLocationController extends Controller
             AssetLocation::whereIn('id', $ids)->delete();
 
             return redirect()->route('assets.locations.index')
-                ->with('success', count($ids) . ' locations deleted successfully.');
+                ->with('success', count($ids).' locations deleted successfully.');
         }
 
         $location->delete();

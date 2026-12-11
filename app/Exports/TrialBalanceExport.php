@@ -15,7 +15,9 @@ use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 class TrialBalanceExport extends BaseExport implements WithColumnFormatting
 {
     protected string $title = 'Trial Balance';
+
     protected ?string $asOfDate = null;
+
     protected ?array $report = null;
 
     /**

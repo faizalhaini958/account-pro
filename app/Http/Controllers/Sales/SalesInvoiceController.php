@@ -2,27 +2,29 @@
 
 namespace App\Http\Controllers\Sales;
 
-use App\Http\Controllers\Controller;
-use App\Models\Invoice; // Using the generic Invoice model for Sales
+use App\Exceptions\DocumentStateException;
+use App\Http\Controllers\Controller; // Using the generic Invoice model for Sales
 use App\Models\Customer;
-use App\Models\Product;
-use Illuminate\Http\Request;
-use Inertia\Inertia;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
+use App\Models\Invoice;
 use App\Models\InvoiceItem;
-use App\Services\PostingService;
-use App\Services\Posting\Rules\SalesInvoicePostingRule;
-use App\Services\Posting\GLAccountResolver;
+use App\Models\Product;
 use App\Services\InventoryService;
+use App\Services\Posting\GLAccountResolver;
+use App\Services\Posting\Rules\SalesInvoicePostingRule;
+use App\Services\PostingService;
 use App\Services\SubscriptionLimitService;
 use App\Services\TenantContext;
-use App\Exceptions\DocumentStateException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Inertia;
 
 class SalesInvoiceController extends Controller
 {
     protected PostingService $postingService;
+
     protected GLAccountResolver $glResolver;
+
     protected InventoryService $inventoryService;
 
     public function __construct(
@@ -61,19 +63,18 @@ class SalesInvoiceController extends Controller
         ]);
     }
 
-
     public function store(Request $request)
     {
         $this->authorize('sales.create');
 
         // Check subscription limits
         $tenant = TenantContext::getTenant();
-        $limitService = new SubscriptionLimitService();
+        $limitService = new SubscriptionLimitService;
         $owner = $limitService->getTenantOwner($tenant);
 
         if ($owner) {
             $limitCheck = $limitService->canCreateInvoice($tenant, $owner);
-            if (!$limitCheck['allowed']) {
+            if (! $limitCheck['allowed']) {
                 return back()->withErrors(['error' => $limitCheck['message']]);
             }
         }
@@ -148,7 +149,7 @@ class SalesInvoiceController extends Controller
             if ($request->boolean('include_signature')) {
                 $tenant = auth()->user()->currentTenant;
                 if ($tenant->signature_path) {
-                    $signatureUrl = asset('storage/' . $tenant->signature_path);
+                    $signatureUrl = asset('storage/'.$tenant->signature_path);
                     $invoice->update([
                         'signature_type' => 'computer_generated',
                         'signature_data' => $signatureUrl,
@@ -215,7 +216,7 @@ class SalesInvoiceController extends Controller
                 $subtotal += $lineTotal;
                 $taxAmount += $lineTax;
 
-                 InvoiceItem::create([
+                InvoiceItem::create([
                     'invoice_id' => $invoice->id,
                     'product_id' => $item['product_id'] ?? null,
                     'description' => $item['description'],
@@ -298,7 +299,7 @@ class SalesInvoiceController extends Controller
                     $out = $this->inventoryService->stockOut(
                         $product,
                         $item->quantity,
-                        'Sales Invoice #' . $invoice->number,
+                        'Sales Invoice #'.$invoice->number,
                         'sale',
                         $invoice,
                     );
@@ -327,7 +328,7 @@ class SalesInvoiceController extends Controller
             if ($invoice->status !== 'posted') {
                 throw new DocumentStateException(
                     'Hanya invois yang dipos tanpa bayaran boleh dibatalkan; batalkan resit atau nota kredit dahulu. '
-                    . '(Only posted invoices without payments can be voided; void receipts or credit notes first.)'
+                    .'(Only posted invoices without payments can be voided; void receipts or credit notes first.)'
                 );
             }
 
@@ -345,13 +346,13 @@ class SalesInvoiceController extends Controller
             if ($journalEntry) {
                 // Keep the original entry posted: the reversal cancels it out. Voiding the original too
                 // would leave the reversal alone and show up as income in reports.
-                $this->postingService->reverse($journalEntry, 'Void Invoice #' . $invoice->number, false);
+                $this->postingService->reverse($journalEntry, 'Void Invoice #'.$invoice->number, false);
             }
 
             // Put the stock back at the cost it was sold at, not the selling price (P2-12).
-            $legacy = ['Sales Invoice #' . $invoice->number, 'Sales Invoice #' . $invoice->reference_number];
+            $legacy = ['Sales Invoice #'.$invoice->number, 'Sales Invoice #'.$invoice->reference_number];
             foreach ($this->inventoryService->movementsFor($invoice, $legacy) as $movement) {
-                $this->inventoryService->reverseMovement($movement, 'Void Invoice #' . $invoice->number);
+                $this->inventoryService->reverseMovement($movement, 'Void Invoice #'.$invoice->number);
             }
         });
 
@@ -377,6 +378,7 @@ class SalesInvoiceController extends Controller
     public function getItems(Invoice $invoice)
     {
         $this->authorize('sales.view');
+
         return response()->json($invoice->load('items'));
     }
 
@@ -402,14 +404,15 @@ class SalesInvoiceController extends Controller
             'eInvoiceDocument' => $eInvoiceDocument,
         ]);
 
-        return $pdf->download('invoice-' . $invoice->number . '.pdf');
+        return $pdf->download('invoice-'.$invoice->number.'.pdf');
     }
+
     public function payment(Invoice $invoice)
     {
         $this->authorize('sales.create'); // Assuming payment recording requires create permission
 
-        if (!in_array($invoice->status, ['posted', 'partial', 'overdue'])) {
-             return redirect()->route('sales.invoices.index')
+        if (! in_array($invoice->status, ['posted', 'partial', 'overdue'])) {
+            return redirect()->route('sales.invoices.index')
                 ->with('error', 'Payment can only be recorded for posted, partial, or overdue invoices.');
         }
 
@@ -429,12 +432,12 @@ class SalesInvoiceController extends Controller
         $tenant = $invoice->tenant;
 
         // Check if company has a signature
-        if (!$tenant->signature_path) {
+        if (! $tenant->signature_path) {
             return back()->with('error', 'No company signature found. Please upload a signature in Company Settings.');
         }
 
         // Use company signature
-        $signatureUrl = asset('storage/' . $tenant->signature_path);
+        $signatureUrl = asset('storage/'.$tenant->signature_path);
 
         $invoice->update([
             'signature_type' => 'computer_generated',

@@ -2,9 +2,9 @@
 
 namespace App\Services;
 
-use SimpleSoftwareIO\QrCode\Facades\QrCode;
-use App\Models\Invoice;
 use App\Models\EInvoiceDocument;
+use App\Models\Invoice;
+use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class QRCodeService
 {
@@ -67,7 +67,7 @@ class QRCodeService
         // LHDN MyInvois validation URL format
         $baseUrl = config('services.einvoice.validation_url', 'https://myinvois.hasil.gov.my/');
 
-        return $baseUrl . ($document->uuid ?? $document->id);
+        return $baseUrl.($document->uuid ?? $document->id);
     }
 
     /**
@@ -81,7 +81,7 @@ class QRCodeService
             ->errorCorrection('M')
             ->generate($data);
 
-        return 'data:image/png;base64,' . base64_encode($qrCode);
+        return 'data:image/png;base64,'.base64_encode($qrCode);
     }
 
     /**

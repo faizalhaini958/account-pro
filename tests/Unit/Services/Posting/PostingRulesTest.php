@@ -2,20 +2,18 @@
 
 namespace Tests\Unit\Services\Posting;
 
-use Tests\TestCase;
-use App\Models\Invoice;
-use App\Models\PurchaseInvoice;
-use App\Models\Receipt;
-use App\Models\SupplierPayment;
-use App\Models\Customer;
-use App\Models\Supplier;
 use App\Models\BankAccount;
+use App\Models\Customer;
+use App\Models\Invoice;
+use App\Models\Receipt;
+use App\Models\Supplier;
+use App\Models\SupplierPayment;
 use App\Services\Posting\GLAccountResolver;
-use App\Services\Posting\Rules\SalesInvoicePostingRule;
-use App\Services\Posting\Rules\PurchaseInvoicePostingRule;
-use App\Services\Posting\Rules\ReceiptPostingRule;
 use App\Services\Posting\Rules\PaymentPostingRule;
+use App\Services\Posting\Rules\ReceiptPostingRule;
+use App\Services\Posting\Rules\SalesInvoicePostingRule;
 use Mockery;
+use Tests\TestCase;
 
 class PostingRulesTest extends TestCase
 {
@@ -38,7 +36,7 @@ class PostingRulesTest extends TestCase
         $invoice = Mockery::mock(Invoice::class);
         $customer = Mockery::mock(Customer::class);
         $customer->shouldReceive('getAttribute')->with('name')->andReturn('Test Customer');
-        
+
         $invoice->shouldReceive('getAttribute')->with('invoice_number')->andReturn('INV-001');
         $invoice->shouldReceive('getAttribute')->with('total')->andReturn(106.00);
         $invoice->shouldReceive('getAttribute')->with('subtotal')->andReturn(100.00);
@@ -78,7 +76,7 @@ class PostingRulesTest extends TestCase
         $receipt = Mockery::mock(Receipt::class);
         $customer = Mockery::mock(Customer::class);
         $customer->shouldReceive('getAttribute')->with('name')->andReturn('Test Customer');
-        
+
         $bankAccount = Mockery::mock(BankAccount::class);
         $bankAccount->shouldReceive('getAttribute')->with('account_id')->andReturn(99);
         // $bankAccount->chart_of_account_id = 99; // Removed
@@ -100,7 +98,7 @@ class PostingRulesTest extends TestCase
         // Check Debit Bank
         $bankLine = collect($lines)->firstWhere('account_id', 99);
         $this->assertEquals(500.00, $bankLine['debit']);
-        
+
         // Check Credit AR
         $arLine = collect($lines)->firstWhere('account_id', 1);
         $this->assertEquals(500.00, $arLine['credit']);
@@ -111,7 +109,7 @@ class PostingRulesTest extends TestCase
         $payment = Mockery::mock(SupplierPayment::class);
         $supplier = Mockery::mock(Supplier::class);
         $supplier->shouldReceive('getAttribute')->with('name')->andReturn('Test Supplier');
-        
+
         $bankAccount = Mockery::mock(BankAccount::class);
         $bankAccount->shouldReceive('getAttribute')->with('account_id')->andReturn(99);
 
@@ -132,7 +130,7 @@ class PostingRulesTest extends TestCase
         // Check Debit AP
         $apLine = collect($lines)->firstWhere('account_id', 12);
         $this->assertEquals(300.00, $apLine['debit']);
-        
+
         // Check Credit Bank
         $bankLine = collect($lines)->firstWhere('account_id', 99);
         $this->assertEquals(300.00, $bankLine['credit']);

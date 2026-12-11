@@ -16,8 +16,8 @@ use Tests\TestCase;
 /** P2-13 */
 class ChartOfAccountProtectionTest extends TestCase
 {
-    use \Tests\Concerns\AssertsBooksBalance;
     use RefreshDatabase;
+    use \Tests\Concerns\AssertsBooksBalance;
 
     private Tenant $tenant;
 

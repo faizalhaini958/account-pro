@@ -27,7 +27,6 @@ class DeliveryOrderController extends Controller
         ]);
     }
 
-
     public function store(Request $request)
     {
         $this->authorize('sales.create');
@@ -128,6 +127,7 @@ class DeliveryOrderController extends Controller
         return redirect()->route('sales.delivery-orders.index')
             ->with('success', 'Delivery Order deleted successfully.');
     }
+
     public function pdf(DeliveryOrder $deliveryOrder)
     {
         $this->authorize('sales.view');
@@ -139,6 +139,6 @@ class DeliveryOrderController extends Controller
             'tenant' => $deliveryOrder->tenant,
         ]);
 
-        return $pdf->download('delivery-order-' . $deliveryOrder->number . '.pdf');
+        return $pdf->download('delivery-order-'.$deliveryOrder->number.'.pdf');
     }
 }

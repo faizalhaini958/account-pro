@@ -22,7 +22,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('receipts', function (Blueprint $table) {
-             // We can't revert easily without potential data loss if new values are added.
+            // We can't revert easily without potential data loss if new values are added.
         });
     }
 };

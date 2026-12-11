@@ -4,12 +4,13 @@ namespace App\Exports;
 
 use App\Models\ChartOfAccount;
 use App\Services\TenantContext;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class GeneralLedgerExport extends BaseExport
 {
     protected string $title = 'General Ledger';
+
     protected ?int $accountId = null;
 
     public function __construct(
@@ -127,6 +128,6 @@ class GeneralLedgerExport extends BaseExport
 
     private function drCr(float $balance): string
     {
-        return $this->formatCurrency(abs($balance)) . ($balance < 0 ? ' CR' : ' DR');
+        return $this->formatCurrency(abs($balance)).($balance < 0 ? ' CR' : ' DR');
     }
 }

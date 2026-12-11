@@ -17,8 +17,8 @@ use Tests\TestCase;
 /** P2-15 */
 class TrialBalanceExportTest extends TestCase
 {
-    use \Tests\Concerns\AssertsBooksBalance;
     use RefreshDatabase;
+    use \Tests\Concerns\AssertsBooksBalance;
 
     private Tenant $tenant;
 

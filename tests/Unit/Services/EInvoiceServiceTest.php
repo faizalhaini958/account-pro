@@ -2,12 +2,12 @@
 
 namespace Tests\Unit\Services;
 
-use Tests\TestCase;
-use App\Services\EInvoiceService;
-use App\Models\Tenant;
 use App\Models\Customer;
+use App\Models\Tenant;
+use App\Services\EInvoiceService;
 use App\Services\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
 
 class EInvoiceServiceTest extends TestCase
 {
@@ -18,7 +18,7 @@ class EInvoiceServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->eInvoiceService = new EInvoiceService();
+        $this->eInvoiceService = new EInvoiceService;
     }
 
     public function test_prepare_einvoice_success()
@@ -27,7 +27,7 @@ class EInvoiceServiceTest extends TestCase
             'sst_enabled' => true,
             'einvoice_config' => ['tin' => 'T1234567890', 'brn' => '123456-X'],
         ]);
-        
+
         // Populate tenant data for valid e-Invoice
         $tenant->update([
             'city' => 'Kuala Lumpur',
@@ -39,10 +39,10 @@ class EInvoiceServiceTest extends TestCase
         // Mock accessors if needed, but model fields are direct in Service
         // Need to ensure Tenant model accessors for 'tin', 'brn' work or are fields
         // Checking Service: $tenant->tin. If it's in settings array, service might fail if no accessor.
-        // I will check the Service logic again. 
+        // I will check the Service logic again.
         // Logic: $tenant->tin. Database doesn't have 'tin' column. It has 'einvoice_config'.
         // So Tenant model MUST have an accessor for 'tin'.
-        
+
         TenantContext::setTenant($tenant);
 
         $customer = Customer::factory()->create([
@@ -72,16 +72,16 @@ class EInvoiceServiceTest extends TestCase
 
         // I suspect Tenant and Customer models miss accessors for TIN/BRN.
         // If so, the test will fail, and I will fix the models.
-        
+
         $document = $this->eInvoiceService->prepareEInvoice($invoice);
 
         $this->assertEquals('invoice', $document->document_type);
         $this->assertEquals('prepared', $document->status);
-        
+
         // Assert creation
         $this->assertDatabaseHas('einvoice_documents', [
             'invoice_id' => $invoice->id,
-            'status' => 'prepared'
+            'status' => 'prepared',
         ]);
 
         // Assert QR Code generated

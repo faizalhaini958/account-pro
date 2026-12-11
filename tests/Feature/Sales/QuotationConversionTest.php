@@ -14,8 +14,8 @@ use Tests\TestCase;
 /** P2-08 */
 class QuotationConversionTest extends TestCase
 {
-    use \Tests\Concerns\AssertsBooksBalance;
     use RefreshDatabase;
+    use \Tests\Concerns\AssertsBooksBalance;
 
     private Tenant $tenant;
 

@@ -2,12 +2,12 @@
 
 namespace Database\Seeders;
 
+use App\Models\Role;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Models\Role;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 class DefaultCompanySeeder extends Seeder
 {
@@ -40,8 +40,8 @@ class DefaultCompanySeeder extends Seeder
                 'email_verified_at' => now(),
                 'current_tenant_id' => $tenant->id,
             ]);
-            
-            if (!$tenant->users()->where('user_id', $owner->id)->exists()) {
+
+            if (! $tenant->users()->where('user_id', $owner->id)->exists()) {
                 $tenant->users()->attach($owner->id, ['role_id' => $ownerRole?->id, 'is_active' => true]);
             }
 
@@ -54,7 +54,7 @@ class DefaultCompanySeeder extends Seeder
                 'is_super_admin' => true,
             ]);
 
-            if (!$tenant->users()->where('user_id', $admin->id)->exists()) {
+            if (! $tenant->users()->where('user_id', $admin->id)->exists()) {
                 $tenant->users()->attach($admin->id, ['role_id' => $adminRole?->id, 'is_active' => true]);
             }
 
@@ -66,7 +66,7 @@ class DefaultCompanySeeder extends Seeder
                 'current_tenant_id' => $tenant->id,
             ]);
 
-            if (!$tenant->users()->where('user_id', $user->id)->exists()) {
+            if (! $tenant->users()->where('user_id', $user->id)->exists()) {
                 $tenant->users()->attach($user->id, ['role_id' => $accountantRole?->id, 'is_active' => true]);
             }
 
@@ -75,7 +75,7 @@ class DefaultCompanySeeder extends Seeder
             // Here we want to ensure the logic runs for this specific tenant we just created
             // Since the COA seeder picks the "first" tenant, and we just created one (assuming it's the first), it should work.
             // Better to explicitly call seed logic here if needed, but for now calling the class is fine if it handles the tenant.
-            
+
             $this->call(ChartOfAccountSeeder::class);
         });
     }

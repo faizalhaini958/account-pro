@@ -96,7 +96,7 @@ class AssetController extends Controller
         // Generate next asset code
         $lastAsset = Asset::orderByDesc('id')->first();
         $nextNumber = $lastAsset ? (int) preg_replace('/[^0-9]/', '', $lastAsset->asset_code) + 1 : 1;
-        $suggestedCode = 'AST-' . str_pad($nextNumber, 5, '0', STR_PAD_LEFT);
+        $suggestedCode = 'AST-'.str_pad($nextNumber, 5, '0', STR_PAD_LEFT);
 
         return Inertia::render('Assets/Create', [
             'categories' => $categories,
@@ -171,8 +171,8 @@ class AssetController extends Controller
             'location',
             'supplier',
             'assignedUser',
-            'depreciations' => fn($q) => $q->orderByDesc('depreciation_date')->limit(12),
-            'maintenances' => fn($q) => $q->orderByDesc('maintenance_date')->limit(10),
+            'depreciations' => fn ($q) => $q->orderByDesc('depreciation_date')->limit(12),
+            'maintenances' => fn ($q) => $q->orderByDesc('maintenance_date')->limit(10),
         ]);
 
         return Inertia::render('Assets/Show', [
@@ -270,7 +270,7 @@ class AssetController extends Controller
             Asset::whereIn('id', $ids)->delete();
 
             return redirect()->route('assets.index')
-                ->with('success', count($ids) . ' assets deleted successfully.');
+                ->with('success', count($ids).' assets deleted successfully.');
         }
 
         $asset->delete();

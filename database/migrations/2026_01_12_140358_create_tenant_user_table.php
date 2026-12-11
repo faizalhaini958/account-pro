@@ -18,7 +18,7 @@ return new class extends Migration
             $table->foreignId('role_id')->nullable()->constrained()->nullOnDelete();
             $table->boolean('is_active')->default(true);
             $table->timestamps();
-            
+
             $table->unique(['tenant_id', 'user_id']);
         });
     }

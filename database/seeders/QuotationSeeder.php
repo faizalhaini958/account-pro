@@ -18,7 +18,7 @@ class QuotationSeeder extends Seeder
     {
         // Disable foreign key checks
         \DB::statement('SET FOREIGN_KEY_CHECKS=0;');
-        
+
         QuotationItem::truncate();
         Quotation::truncate();
         Product::truncate();
@@ -46,7 +46,7 @@ class QuotationSeeder extends Seeder
                     ->make([
                         'quotation_id' => $quotation->id,
                     ]);
-                
+
                 $quotation->items()->saveMany($items);
 
                 // Update Quotation Totals

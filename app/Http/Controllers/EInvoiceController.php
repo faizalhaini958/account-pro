@@ -2,18 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Contracts\MyInvoisGateway;
+use App\Jobs\SubmitEInvoiceJob;
 use App\Models\EInvoiceDocument;
 use App\Models\Invoice;
 use App\Services\EInvoiceService;
-use App\Contracts\MyInvoisGateway;
-use App\Jobs\SubmitEInvoiceJob;
+use App\Services\TenantContext;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
-use App\Services\TenantContext;
 
 class EInvoiceController extends Controller
 {
     protected EInvoiceService $einvoiceService;
+
     protected MyInvoisGateway $gateway;
 
     public function __construct(EInvoiceService $einvoiceService, MyInvoisGateway $gateway)
@@ -114,7 +115,7 @@ class EInvoiceController extends Controller
             SubmitEInvoiceJob::dispatch($document);
         }
 
-        return redirect()->back()->with('success', count($documents) . ' documents queued for submission');
+        return redirect()->back()->with('success', count($documents).' documents queued for submission');
     }
 
     /**
@@ -124,13 +125,13 @@ class EInvoiceController extends Controller
     {
         $this->ensureSubmissionEnabled();
 
-        if (!$document->uuid) {
+        if (! $document->uuid) {
             return redirect()->back()->with('error', 'Document has not been submitted yet');
         }
 
         $result = $this->gateway->checkStatus($document->uuid);
 
-        return redirect()->back()->with('success', 'Status: ' . ($result['status'] ?? 'unknown'));
+        return redirect()->back()->with('success', 'Status: '.($result['status'] ?? 'unknown'));
     }
 
     /**
@@ -144,7 +145,7 @@ class EInvoiceController extends Controller
             'reason' => 'required|string|max:500',
         ]);
 
-        if (!$document->uuid) {
+        if (! $document->uuid) {
             return redirect()->back()->with('error', 'Document has not been submitted yet');
         }
 

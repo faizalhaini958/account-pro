@@ -15,7 +15,7 @@ class ChartOfAccountFactory extends Factory
         return [
             'tenant_id' => Tenant::factory(),
             'code' => $this->faker->unique()->numerify('####'),
-            'name' => $this->faker->word . ' Account',
+            'name' => $this->faker->word.' Account',
             'type' => $this->faker->randomElement(['asset', 'liability', 'equity', 'revenue', 'expense']),
             'is_system' => false,
             'is_active' => true,

@@ -5,9 +5,9 @@ namespace App\Http\Controllers\Accounting;
 use App\Http\Controllers\Controller;
 use App\Models\ChartOfAccount;
 use App\Models\JournalLine;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
-use Carbon\Carbon;
 
 class GeneralLedgerController extends Controller
 {
@@ -41,17 +41,17 @@ class GeneralLedgerController extends Controller
             // Normalized: Balance = Sum(Debit) - Sum(Credit) (Treating as normal Asset math)
 
             $openingDebit = JournalLine::where('account_id', $accountId)
-                ->whereHas('journalEntry', function($q) use ($startDate) {
+                ->whereHas('journalEntry', function ($q) use ($startDate) {
                     $q->where('date', '<', $startDate)
-                      ->where('status', '!=', 'void');
+                        ->where('status', '!=', 'void');
                 })
                 ->where('type', 'debit')
                 ->sum('amount');
 
             $openingCredit = JournalLine::where('account_id', $accountId)
-                ->whereHas('journalEntry', function($q) use ($startDate) {
+                ->whereHas('journalEntry', function ($q) use ($startDate) {
                     $q->where('date', '<', $startDate)
-                      ->where('status', '!=', 'void');
+                        ->where('status', '!=', 'void');
                 })
                 ->where('type', 'credit')
                 ->sum('amount');
@@ -61,9 +61,9 @@ class GeneralLedgerController extends Controller
             // Fetch Transactions
             $lines = JournalLine::with('journalEntry')
                 ->where('account_id', $accountId)
-                ->whereHas('journalEntry', function($q) use ($startDate, $endDate) {
+                ->whereHas('journalEntry', function ($q) use ($startDate, $endDate) {
                     $q->whereBetween('date', [$startDate, $endDate])
-                      ->where('status', '!=', 'void');
+                        ->where('status', '!=', 'void');
                 })
                 // Order by Journal Date, then Created At
                 ->join('journal_entries', 'journal_lines.journal_entry_id', '=', 'journal_entries.id')

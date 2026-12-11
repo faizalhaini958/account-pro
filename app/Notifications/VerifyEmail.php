@@ -33,7 +33,7 @@ class VerifyEmail extends BaseVerifyEmail
         return (new MailMessage)
             ->subject('Verify Your Email Address - Buku Kira')
             ->view('emails.auth.verify-email', [
-                'user' => (object)['name' => $data['user_name']],
+                'user' => (object) ['name' => $data['user_name']],
                 'verificationUrl' => $data['verification_url'],
             ]);
     }

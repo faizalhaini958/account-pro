@@ -3,10 +3,9 @@
 namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
-use App\Models\Tenant;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Inertia;
 
 class SettingsController extends Controller
 {
@@ -14,7 +13,7 @@ class SettingsController extends Controller
     {
         $tenant = \App\Services\TenantContext::getTenant();
 
-        if (!$tenant) {
+        if (! $tenant) {
             abort(403, 'No active tenant selected.');
         }
 
@@ -35,7 +34,7 @@ class SettingsController extends Controller
     {
         $tenant = \App\Services\TenantContext::getTenant();
 
-        if (!$tenant) {
+        if (! $tenant) {
             abort(403, 'No active tenant selected.');
         }
 
@@ -104,7 +103,7 @@ class SettingsController extends Controller
             $tenant->signature_path = $path;
             $tenant->signature_name = $validated['signature_name'] ?? null;
             $tenant->save();
-        } elseif ($request->input('signature_name') && !$request->input('remove_signature')) {
+        } elseif ($request->input('signature_name') && ! $request->input('remove_signature')) {
             // Update signature name only
             $tenant->signature_name = $validated['signature_name'];
             $tenant->save();

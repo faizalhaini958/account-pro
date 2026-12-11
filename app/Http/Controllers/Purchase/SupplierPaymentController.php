@@ -2,19 +2,19 @@
 
 namespace App\Http\Controllers\Purchase;
 
+use App\Exceptions\DocumentStateException;
 use App\Http\Controllers\Controller;
 use App\Models\BankAccount;
 use App\Models\PurchaseInvoice;
 use App\Models\Supplier;
 use App\Models\SupplierPayment;
-use Illuminate\Http\Request;
-use Inertia\Inertia;
 use App\Services\NumberingService;
-use App\Exceptions\DocumentStateException;
 use App\Services\Posting\GLAccountResolver;
 use App\Services\Posting\Rules\PaymentPostingRule;
 use App\Services\PostingService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 
 class SupplierPaymentController extends Controller
 {
@@ -24,6 +24,7 @@ class SupplierPaymentController extends Controller
     {
         $this->numberingService = $numberingService;
     }
+
     public function index()
     {
         $this->authorize('purchases.view');
@@ -41,7 +42,6 @@ class SupplierPaymentController extends Controller
             'bankAccounts' => $bankAccounts,
         ]);
     }
-
 
     public function store(Request $request, PostingService $postingService, GLAccountResolver $glResolver)
     {
@@ -114,11 +114,11 @@ class SupplierPaymentController extends Controller
     {
         $this->authorize('purchases.view');
 
-         $supplierPayment->load(['allocations.purchaseInvoice', 'supplier', 'bankAccount']);
+        $supplierPayment->load(['allocations.purchaseInvoice', 'supplier', 'bankAccount']);
 
-         return Inertia::render('Purchase/Payments/Show', [
-             'payment' => $supplierPayment
-         ]);
+        return Inertia::render('Purchase/Payments/Show', [
+            'payment' => $supplierPayment,
+        ]);
     }
 
     public function destroy(SupplierPayment $supplierPayment, PostingService $postingService)
@@ -134,7 +134,7 @@ class SupplierPaymentController extends Controller
                 ->where('reference_number', 'not like', 'REV-%')
                 ->first();
             if ($entry) {
-                $postingService->reverse($entry, 'Delete Payment #' . $payment->number, false);
+                $postingService->reverse($entry, 'Delete Payment #'.$payment->number, false);
             }
 
             $invoiceIds = $payment->allocations()->pluck('purchase_invoice_id')->unique();
@@ -158,6 +158,6 @@ class SupplierPaymentController extends Controller
             'tenant' => $supplierPayment->tenant,
         ]);
 
-        return $pdf->download('payment-voucher-' . $supplierPayment->voucher_number . '.pdf');
+        return $pdf->download('payment-voucher-'.$supplierPayment->voucher_number.'.pdf');
     }
 }

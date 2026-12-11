@@ -53,7 +53,7 @@ class Role extends Model
         $addedNames = Permission::whereIn('id', $changes['attached'])->pluck('name')->toArray();
         $removedNames = Permission::whereIn('id', $changes['detached'])->pluck('name')->toArray();
 
-        if (!empty($addedNames) || !empty($removedNames)) {
+        if (! empty($addedNames) || ! empty($removedNames)) {
             RoleObserver::logPermissionSync($this, $addedNames, $removedNames);
 
             // Clear permission cache for all users with this role

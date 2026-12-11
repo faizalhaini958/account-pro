@@ -21,8 +21,8 @@ use Tests\TestCase;
 /** P2-14: opening balances are one posted journal entry per tenant, balanced against 3900. */
 class OpeningBalanceTest extends TestCase
 {
-    use \Tests\Concerns\AssertsBooksBalance;
     use RefreshDatabase;
+    use \Tests\Concerns\AssertsBooksBalance;
 
     private Tenant $tenant;
 

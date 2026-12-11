@@ -4,8 +4,6 @@ namespace App\Services;
 
 use App\Models\ChartOfAccount;
 use App\Models\JournalLine;
-use App\Services\TenantContext;
-use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
@@ -197,8 +195,6 @@ class ReportService
 
     /**
      * Get AR Aging Report
-     * 
-     * @return array
      */
     public function arAging(): array
     {
@@ -206,7 +202,7 @@ class ReportService
             ->where('outstanding_amount', '>', 0)
             ->with('customer')
             ->get();
-        
+
         $aging = [
             'current' => [],
             '1_30' => [],
@@ -214,7 +210,7 @@ class ReportService
             '61_90' => [],
             'over_90' => [],
         ];
-        
+
         $totals = [
             'current' => 0,
             '1_30' => 0,
@@ -222,12 +218,12 @@ class ReportService
             '61_90' => 0,
             'over_90' => 0,
         ];
-        
+
         foreach ($invoices as $invoice) {
             // Whole days (Carbon 3 returns fractions); negative = overdue.
             $daysOverdue = (int) round(now()->startOfDay()->diffInDays($invoice->due_date->copy()->startOfDay(), false));
             $category = $this->getAgingCategory($daysOverdue);
-            
+
             $aging[$category][] = [
                 'invoice_number' => $invoice->number, // assuming number column based on prev context
                 'customer' => $invoice->customer->name,
@@ -236,10 +232,10 @@ class ReportService
                 'amount' => $invoice->outstanding_amount,
                 'days_overdue' => max(0, -$daysOverdue),
             ];
-            
+
             $totals[$category] += $invoice->outstanding_amount;
         }
-        
+
         return [
             'aging' => $aging,
             'totals' => $totals,
@@ -249,9 +245,6 @@ class ReportService
 
     /**
      * Determine aging category
-     * 
-     * @param int $daysOverdue
-     * @return string
      */
     protected function getAgingCategory(int $daysOverdue): string
     {
@@ -270,8 +263,6 @@ class ReportService
 
     /**
      * Get AP Aging Report
-     * 
-     * @return array
      */
     public function apAging(): array
     {
@@ -279,7 +270,7 @@ class ReportService
             ->where('outstanding_amount', '>', 0)
             ->with('supplier')
             ->get();
-        
+
         $aging = [
             'current' => [],
             '1_30' => [],
@@ -287,7 +278,7 @@ class ReportService
             '61_90' => [],
             'over_90' => [],
         ];
-        
+
         $totals = [
             'current' => 0,
             '1_30' => 0,
@@ -295,12 +286,12 @@ class ReportService
             '61_90' => 0,
             'over_90' => 0,
         ];
-        
+
         foreach ($invoices as $invoice) {
             // Whole days (Carbon 3 returns fractions); negative = overdue.
             $daysOverdue = (int) round(now()->startOfDay()->diffInDays($invoice->due_date->copy()->startOfDay(), false));
             $category = $this->getAgingCategory($daysOverdue);
-            
+
             $aging[$category][] = [
                 'invoice_number' => $invoice->number,
                 'supplier' => $invoice->supplier->name,
@@ -309,10 +300,10 @@ class ReportService
                 'amount' => $invoice->outstanding_amount,
                 'days_overdue' => max(0, -$daysOverdue),
             ];
-            
+
             $totals[$category] += $invoice->outstanding_amount;
         }
-        
+
         return [
             'aging' => $aging,
             'totals' => $totals,
@@ -322,14 +313,12 @@ class ReportService
 
     /**
      * Get Inventory Valuation Report
-     * 
-     * @return array
      */
     public function inventoryValuation(): array
     {
         $inventoryService = app(\App\Services\InventoryService::class);
         $valuation = $inventoryService->getTotalValuation();
-        
+
         return $valuation;
     }
 }

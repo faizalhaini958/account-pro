@@ -14,7 +14,7 @@ class InvoicePolicy extends BasePolicy
      */
     public function post(User $user, Invoice $invoice): bool
     {
-        if (!$user->hasPermission('sales.approve')) {
+        if (! $user->hasPermission('sales.approve')) {
             return false;
         }
 
@@ -27,7 +27,7 @@ class InvoicePolicy extends BasePolicy
      */
     public function void(User $user, Invoice $invoice): bool
     {
-        if (!$user->hasPermission('sales.approve')) {
+        if (! $user->hasPermission('sales.approve')) {
             return false;
         }
 
@@ -40,7 +40,7 @@ class InvoicePolicy extends BasePolicy
      */
     public function update(User $user, $model): bool
     {
-        if (!$user->hasPermission('sales.edit')) {
+        if (! $user->hasPermission('sales.edit')) {
             return false;
         }
 
@@ -53,7 +53,7 @@ class InvoicePolicy extends BasePolicy
      */
     public function delete(User $user, $model): bool
     {
-        if (!$user->hasPermission('sales.delete')) {
+        if (! $user->hasPermission('sales.delete')) {
             return false;
         }
 

@@ -2,8 +2,8 @@
 
 namespace Database\Factories;
 
-use App\Models\Invoice;
 use App\Models\Customer;
+use App\Models\Invoice;
 use App\Models\Tenant;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -16,7 +16,7 @@ class InvoiceFactory extends Factory
         return [
             'tenant_id' => Tenant::factory(),
             'customer_id' => Customer::factory(),
-            'number' => 'INV-' . $this->faker->unique()->numberBetween(1000, 9999),
+            'number' => 'INV-'.$this->faker->unique()->numberBetween(1000, 9999),
             'date' => now(),
             'due_date' => now()->addDays(30),
             'status' => 'draft',

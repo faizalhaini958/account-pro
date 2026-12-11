@@ -2,19 +2,19 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
-use App\Models\User;
-use App\Models\Tenant;
-use App\Models\Customer;
-use App\Models\Supplier;
-use App\Models\Product;
-use App\Models\Invoice;
-use App\Models\PurchaseInvoice;
 use App\Models\BankAccount;
+use App\Models\Customer;
+use App\Models\Invoice;
+use App\Models\Product;
+use App\Models\PurchaseInvoice;
 use App\Models\Receipt;
+use App\Models\Supplier;
 use App\Models\SupplierPayment;
+use App\Models\Tenant;
+use App\Models\User;
 use App\Services\NumberingService;
 use Carbon\Carbon;
+use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 class DemoFinancialSeeder extends Seeder
@@ -24,16 +24,18 @@ class DemoFinancialSeeder extends Seeder
         $email = 'contact.digit360@gmail.com';
         $user = User::where('email', $email)->first();
 
-        if (!$user) {
+        if (! $user) {
             $this->command->error("User not found: {$email}");
+
             return;
         }
 
         // Assuming user has a currentTenant or associated tenant
         $tenant = $user->tenants()->first(); // Adjust if necessary based on relationship
 
-        if (!$tenant) {
+        if (! $tenant) {
             $this->command->error("No tenant found for user: {$email}");
+
             return;
         }
 
@@ -42,7 +44,7 @@ class DemoFinancialSeeder extends Seeder
         // Set Tenant Context explicitly if strictly scoped, or just use relationships
         // For simplicity in seeder, we'll manually set tenant_id if models aren't auto-scoped in CLI
         // But usually, we might need to be careful. Let's assume we can just create related models.
-        
+
         // Ensure NumberingService is available
         $numberingService = app(NumberingService::class);
 
@@ -71,15 +73,15 @@ class DemoFinancialSeeder extends Seeder
 
             // 1. Bank Account
             // Use specific account number or random if just seeding generic
-            $accountNumber = '1' . str_pad((string)rand(0, 999999999), 9, '0', STR_PAD_LEFT);
-            
+            $accountNumber = '1'.str_pad((string) rand(0, 999999999), 9, '0', STR_PAD_LEFT);
+
             // Allow existing bank account if matches some criteria, or create new
             $bank = BankAccount::where('tenant_id', $tenant->id)->first();
-            
-            if (!$bank) {
+
+            if (! $bank) {
                 $bank = BankAccount::create([
                     'tenant_id' => $tenant->id,
-                    'name' => $tenant->name . ' Main Account', // Changed from account_name to name
+                    'name' => $tenant->name.' Main Account', // Changed from account_name to name
                     'bank_name' => 'Maybank',
                     'account_number' => $accountNumber,
                     'account_type' => 'Current',
@@ -109,9 +111,9 @@ class DemoFinancialSeeder extends Seeder
                     } else {
                         $date = Carbon::now()->subDays(rand(1, 60));
                     }
-                    
+
                     $dueDate = $date->copy()->addDays(30);
-                    
+
                     $invoice = Invoice::create([
                         'tenant_id' => $tenant->id,
                         'customer_id' => $customer->id,
@@ -134,7 +136,7 @@ class DemoFinancialSeeder extends Seeder
                         $qty = rand(1, 10);
                         $price = $product->retail_price;
                         $lineTotal = $qty * $price;
-                        
+
                         $invoice->items()->create([
                             'product_id' => $product->id,
                             'description' => $product->name,
@@ -163,7 +165,7 @@ class DemoFinancialSeeder extends Seeder
                             'date' => $date->copy()->addDays(rand(0, 5))->min(Carbon::now()),
                             'amount' => $invoice->total,
                             'payment_method' => 'bank_transfer',
-                            'reference_number' => 'REF-' . rand(10000, 99999),
+                            'reference_number' => 'REF-'.rand(10000, 99999),
                         ]);
 
                         // Allocation
@@ -189,44 +191,44 @@ class DemoFinancialSeeder extends Seeder
                     $purchase = PurchaseInvoice::create([
                         'tenant_id' => $tenant->id,
                         'supplier_id' => $supplier->id,
-                         // Internal System Number
+                        // Internal System Number
                         'number' => $numberingService->generate('purchase_invoice', 'BILL-'),
                         // External Supplier Reference
-                        'supplier_invoice_number' => 'SUP-' . Carbon::now()->timestamp . '-' . rand(1000, 9999),
+                        'supplier_invoice_number' => 'SUP-'.Carbon::now()->timestamp.'-'.rand(1000, 9999),
                         'date' => $date,
                         'due_date' => $dueDate,
                         'status' => 'posted',
                         'subtotal' => 0,
                         'total' => 0,
                         'outstanding_amount' => 0,
-                        'paid_amount' => 0, 
+                        'paid_amount' => 0,
                     ]);
 
-                     // Add Items
-                     $subtotal = 0;
-                     $itemCount = rand(2, 5);
-                     for ($j = 0; $j < $itemCount; $j++) {
-                         $qty = rand(5, 50);
-                         $cost = rand(10, 200);
-                         $lineTotal = $qty * $cost;
-                         
-                         $purchase->items()->create([
-                             'description' => 'Material ' . rand(100, 999),
-                             'quantity' => $qty,
-                             'unit_price' => $cost,
-                             'total' => $lineTotal,
-                         ]);
- 
-                         $subtotal += $lineTotal;
-                     }
+                    // Add Items
+                    $subtotal = 0;
+                    $itemCount = rand(2, 5);
+                    for ($j = 0; $j < $itemCount; $j++) {
+                        $qty = rand(5, 50);
+                        $cost = rand(10, 200);
+                        $lineTotal = $qty * $cost;
 
-                     $purchase->subtotal = $subtotal;
-                     $purchase->total = $subtotal;
-                     $purchase->outstanding_amount = $subtotal;
-                     $purchase->save();
+                        $purchase->items()->create([
+                            'description' => 'Material '.rand(100, 999),
+                            'quantity' => $qty,
+                            'unit_price' => $cost,
+                            'total' => $lineTotal,
+                        ]);
 
-                     // Randomly Pay
-                     if (rand(0, 10) > 4) { // 60% chance to pay
+                        $subtotal += $lineTotal;
+                    }
+
+                    $purchase->subtotal = $subtotal;
+                    $purchase->total = $subtotal;
+                    $purchase->outstanding_amount = $subtotal;
+                    $purchase->save();
+
+                    // Randomly Pay
+                    if (rand(0, 10) > 4) { // 60% chance to pay
                         try {
                             $paymentNumber = $numberingService->generate('payment', 'PV-');
                             $payment = SupplierPayment::create([
@@ -237,7 +239,7 @@ class DemoFinancialSeeder extends Seeder
                                 'date' => $date->copy()->addDays(rand(0, 5))->min(Carbon::now()),
                                 'amount' => $purchase->total,
                                 'payment_method' => 'bank_transfer',
-                                'reference_number' => 'PAY-' . rand(10000, 99999),
+                                'reference_number' => 'PAY-'.rand(10000, 99999),
                             ]);
 
                             $payment->allocations()->create([
@@ -250,9 +252,9 @@ class DemoFinancialSeeder extends Seeder
                             $purchase->status = 'paid';
                             $purchase->save();
                         } catch (\Exception $e) {
-                            echo "Error creating payment: " . $e->getMessage() . "\n";
+                            echo 'Error creating payment: '.$e->getMessage()."\n";
                         }
-                     }
+                    }
                 }
             }
 

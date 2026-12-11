@@ -23,8 +23,7 @@ class InvoiceMail extends Mailable implements ShouldQueue
         public Invoice $invoice,
         public Customer $customer,
         public ?string $pdfPath = null
-    ) {
-    }
+    ) {}
 
     /**
      * Get the message envelope.
@@ -32,7 +31,7 @@ class InvoiceMail extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: "Invoice #{$this->invoice->invoice_number} from " . config('app.name'),
+            subject: "Invoice #{$this->invoice->invoice_number} from ".config('app.name'),
         );
     }
 

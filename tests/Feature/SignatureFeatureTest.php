@@ -54,7 +54,7 @@ class SignatureFeatureTest extends TestCase
      */
     public function test_invoice_model_has_signature_fields(): void
     {
-        $invoice = new \App\Models\Invoice();
+        $invoice = new \App\Models\Invoice;
 
         // Since model uses $guarded = ['id'], all other fields are fillable
         // Check that the guarded array only contains 'id'
@@ -71,7 +71,7 @@ class SignatureFeatureTest extends TestCase
      */
     public function test_quotation_model_has_signature_fields(): void
     {
-        $quotation = new \App\Models\Quotation();
+        $quotation = new \App\Models\Quotation;
 
         // Since model uses $guarded = ['id'], all other fields are fillable
         $guarded = $quotation->getGuarded();
@@ -87,7 +87,7 @@ class SignatureFeatureTest extends TestCase
      */
     public function test_tenant_model_has_signature_fields(): void
     {
-        $tenant = new \App\Models\Tenant();
+        $tenant = new \App\Models\Tenant;
 
         // Since model uses $guarded = ['id'], all other fields are fillable
         $guarded = $tenant->getGuarded();
@@ -103,7 +103,7 @@ class SignatureFeatureTest extends TestCase
      */
     public function test_tenant_model_has_signature_url_accessor(): void
     {
-        $tenant = new \App\Models\Tenant();
+        $tenant = new \App\Models\Tenant;
 
         $this->assertTrue(
             in_array('signature_url', $tenant->getAppends()),
@@ -116,7 +116,7 @@ class SignatureFeatureTest extends TestCase
      */
     public function test_invoice_signed_at_is_cast_as_datetime(): void
     {
-        $invoice = new \App\Models\Invoice();
+        $invoice = new \App\Models\Invoice;
         $casts = $invoice->getCasts();
 
         $this->assertArrayHasKey('signed_at', $casts);
@@ -128,7 +128,7 @@ class SignatureFeatureTest extends TestCase
      */
     public function test_quotation_signed_at_is_cast_as_datetime(): void
     {
-        $quotation = new \App\Models\Quotation();
+        $quotation = new \App\Models\Quotation;
         $casts = $quotation->getCasts();
 
         $this->assertArrayHasKey('signed_at', $casts);
@@ -182,7 +182,7 @@ class SignatureFeatureTest extends TestCase
      */
     public function test_settings_controller_has_update_method(): void
     {
-        $controller = new \App\Http\Controllers\Master\SettingsController();
+        $controller = new \App\Http\Controllers\Master\SettingsController;
 
         $this->assertTrue(
             method_exists($controller, 'update'),

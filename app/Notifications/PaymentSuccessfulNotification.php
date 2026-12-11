@@ -2,9 +2,9 @@
 
 namespace App\Notifications;
 
-use App\Models\UserSubscription;
 use App\Models\SubscriptionPlan;
 use App\Models\Transaction;
+use App\Models\UserSubscription;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -21,8 +21,7 @@ class PaymentSuccessfulNotification extends Notification implements ShouldQueue
         public UserSubscription $subscription,
         public SubscriptionPlan $plan,
         public Transaction $transaction
-    ) {
-    }
+    ) {}
 
     /**
      * Get the notification's delivery channels.

@@ -21,7 +21,7 @@ return new class extends Migration
             $table->timestamp('validated_at')->nullable();
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
-            
+
             $table->index(['tenant_id', 'status']);
         });
     }

@@ -27,7 +27,7 @@ trait Auditable
 
         static::updated(function ($model) {
             $changes = $model->getAuditableChanges();
-            if (!empty($changes['old']) || !empty($changes['new'])) {
+            if (! empty($changes['old']) || ! empty($changes['new'])) {
                 $model->logAuditEvent('updated', $changes['old'], $changes['new']);
             }
         });
@@ -52,7 +52,7 @@ trait Auditable
         // Get tenant ID from model or context
         $tenantId = $this->tenant_id ?? TenantContext::getId();
 
-        if (!$tenantId) {
+        if (! $tenantId) {
             // Skip audit logging if no tenant context
             return;
         }
@@ -85,7 +85,7 @@ trait Auditable
 
         // If includeOnly is set, only include those fields
         $includeOnly = $this->getAuditIncludeOnlyFields();
-        if (!empty($includeOnly)) {
+        if (! empty($includeOnly)) {
             $attributes = array_intersect_key($attributes, array_flip($includeOnly));
         }
 
@@ -113,7 +113,7 @@ trait Auditable
             }
 
             // If includeOnly is set, skip fields not in the list
-            if (!empty($includeOnly) && !in_array($key, $includeOnly)) {
+            if (! empty($includeOnly) && ! in_array($key, $includeOnly)) {
                 continue;
             }
 

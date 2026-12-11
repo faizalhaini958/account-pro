@@ -6,10 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\ChartOfAccount;
 use App\Models\JournalEntry;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
 
 class JournalEntryController extends Controller
 {
@@ -31,7 +31,6 @@ class JournalEntryController extends Controller
             'accounts' => $accounts,
         ]);
     }
-
 
     public function store(Request $request)
     {
@@ -88,6 +87,7 @@ class JournalEntryController extends Controller
         $this->authorize('accounting.view');
 
         $journal->load('lines.account');
+
         return Inertia::render('Accounting/Journals/Show', [
             'entry' => $journal,
         ]);

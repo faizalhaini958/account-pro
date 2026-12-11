@@ -3,13 +3,13 @@
 namespace App\Exports;
 
 use App\Models\Supplier;
-use App\Models\PurchaseInvoice;
-use Illuminate\Support\Collection;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 
 class APAgingExport extends BaseExport
 {
     protected string $title = 'AP Aging Report';
+
     protected ?string $asOfDate = null;
 
     public function __construct(
@@ -40,16 +40,16 @@ class APAgingExport extends BaseExport
 
         $suppliers = Supplier::with(['purchaseInvoices' => function ($query) use ($asOfDate) {
             $query->where('date', '<=', $asOfDate)
-                  ->where('status', 'posted')
-                  ->whereColumn('amount_paid', '<', 'total');
+                ->where('status', 'posted')
+                ->whereColumn('amount_paid', '<', 'total');
         }])
-        ->whereHas('purchaseInvoices', function ($query) use ($asOfDate) {
-            $query->where('date', '<=', $asOfDate)
-                  ->where('status', 'posted')
-                  ->whereColumn('amount_paid', '<', 'total');
-        })
-        ->orderBy('name')
-        ->get();
+            ->whereHas('purchaseInvoices', function ($query) use ($asOfDate) {
+                $query->where('date', '<=', $asOfDate)
+                    ->where('status', 'posted')
+                    ->whereColumn('amount_paid', '<', 'total');
+            })
+            ->orderBy('name')
+            ->get();
 
         $data = collect();
         $totals = [

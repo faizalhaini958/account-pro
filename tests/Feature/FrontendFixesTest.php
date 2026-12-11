@@ -23,8 +23,8 @@ use Tests\TestCase;
 class FrontendFixesTest extends TestCase
 {
     use CreatesTenantMembers;
-    use \Tests\Concerns\AssertsBooksBalance;
     use RefreshDatabase;
+    use \Tests\Concerns\AssertsBooksBalance;
 
     private Tenant $tenant;
 

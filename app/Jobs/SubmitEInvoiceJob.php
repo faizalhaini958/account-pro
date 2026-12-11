@@ -36,9 +36,7 @@ class SubmitEInvoiceJob implements ShouldBeUnique, ShouldQueue
 
     public int $uniqueFor = 7200;
 
-    public function __construct(public EInvoiceDocument $document)
-    {
-    }
+    public function __construct(public EInvoiceDocument $document) {}
 
     public function uniqueId(): string
     {
@@ -55,14 +53,14 @@ class SubmitEInvoiceJob implements ShouldBeUnique, ShouldQueue
         }
 
         $tenant = Tenant::find($this->document->tenant_id);
-        if (!$tenant) {
+        if (! $tenant) {
             return;
         }
 
         TenantContext::run($tenant, function () use ($gateway) {
             // Another worker or a user may have moved it on since this job was queued.
             $document = EInvoiceDocument::find($this->document->id);
-            if (!$document || $document->status !== 'prepared') {
+            if (! $document || $document->status !== 'prepared') {
                 return;
             }
 
@@ -75,7 +73,7 @@ class SubmitEInvoiceJob implements ShouldBeUnique, ShouldQueue
             }
             // Any other exception propagates: the queue retries.
 
-            if (!($result['success'] ?? false)) {
+            if (! ($result['success'] ?? false)) {
                 $this->reject($document, $result['message'] ?? 'Submission rejected');
 
                 return;

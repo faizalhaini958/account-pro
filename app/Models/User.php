@@ -142,14 +142,14 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function permissionsInTenant(?int $tenantId): array
     {
-        if (!$tenantId) {
+        if (! $tenantId) {
             return [];
         }
 
         return Cache::remember(static::permissionCacheKeyFor($this->id, $tenantId), now()->addMinutes(30), function () use ($tenantId) {
             $roleId = $this->activeRoleIdIn($tenantId);
 
-            if (!$roleId) {
+            if (! $roleId) {
                 return [];
             }
 
@@ -179,7 +179,7 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function roleInTenant(?int $tenantId): ?Role
     {
-        if (!$tenantId) {
+        if (! $tenantId) {
             return null;
         }
 
@@ -362,5 +362,4 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         $this->notify(new ResetPassword($token));
     }
-
 }

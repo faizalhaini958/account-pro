@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Product;
 use App\Models\Tenant;
-use App\Models\User;
-use App\Models\Product; // Using Product as a testable tenant-scoped model
+use App\Models\User; // Using Product as a testable tenant-scoped model
 use App\Services\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -35,7 +35,7 @@ class MultiTenancyTest extends TestCase
         // Create a product in Tenant A
         // We simulate the context or let the trait handle it via auth
         $this->actingAs($userA);
-        
+
         // Ensure context is set
         TenantContext::setTenant($tenantA);
 
@@ -95,40 +95,40 @@ class MultiTenancyTest extends TestCase
 
     public function test_user_creation_in_tenant_user_controller()
     {
-         $role = \App\Models\Role::first();
-         $tenant = Tenant::create(['name' => 'User Mgmt Tenant', 'slug' => 'um-tenant']);
-         $admin = User::factory()->create(['current_tenant_id' => $tenant->id, 'is_super_admin' => true]);
-         $tenant->users()->attach($admin, ['role_id' => $role->id]);
+        $role = \App\Models\Role::first();
+        $tenant = Tenant::create(['name' => 'User Mgmt Tenant', 'slug' => 'um-tenant']);
+        $admin = User::factory()->create(['current_tenant_id' => $tenant->id, 'is_super_admin' => true]);
+        $tenant->users()->attach($admin, ['role_id' => $role->id]);
 
-         $plan = \App\Models\SubscriptionPlan::create([
-             'code' => 'pro', 'name' => 'Pro', 'max_users_per_tenant' => 10,
-             'price_monthly' => 0, 'price_yearly' => 0,
-         ]);
-         \App\Models\UserSubscription::create([
-             'user_id' => $admin->id, 'plan_id' => $plan->id,
-             'status' => 'active', 'billing_cycle' => 'monthly', 'starts_at' => now(),
-         ]);
+        $plan = \App\Models\SubscriptionPlan::create([
+            'code' => 'pro', 'name' => 'Pro', 'max_users_per_tenant' => 10,
+            'price_monthly' => 0, 'price_yearly' => 0,
+        ]);
+        \App\Models\UserSubscription::create([
+            'user_id' => $admin->id, 'plan_id' => $plan->id,
+            'status' => 'active', 'billing_cycle' => 'monthly', 'starts_at' => now(),
+        ]);
 
-         $staffRole = \App\Models\Role::create(['name' => 'Staff', 'slug' => 'staff']);
+        $staffRole = \App\Models\Role::create(['name' => 'Staff', 'slug' => 'staff']);
 
-         $this->actingAs($admin);
-         TenantContext::setTenant($tenant);
+        $this->actingAs($admin);
+        TenantContext::setTenant($tenant);
 
-         // Add a new user via controller
-         $response = $this->post(route('master.users.store'), [
-             'name' => 'New Staff',
-             'email' => 'staff@example.com',
-             'role_id' => $staffRole->id,
-         ]);
+        // Add a new user via controller
+        $response = $this->post(route('master.users.store'), [
+            'name' => 'New Staff',
+            'email' => 'staff@example.com',
+            'role_id' => $staffRole->id,
+        ]);
 
-         $response->assertRedirect(route('master.users.index'));
-         
-         $newUser = User::where('email', 'staff@example.com')->first();
-         $this->assertNotNull($newUser);
-         $this->assertTrue($tenant->users()->where('user_id', $newUser->id)->exists());
-         
-         // Refresh to get the latest data from database
-         $newUser->refresh();
-         $this->assertEquals($tenant->id, $newUser->current_tenant_id);
+        $response->assertRedirect(route('master.users.index'));
+
+        $newUser = User::where('email', 'staff@example.com')->first();
+        $this->assertNotNull($newUser);
+        $this->assertTrue($tenant->users()->where('user_id', $newUser->id)->exists());
+
+        // Refresh to get the latest data from database
+        $newUser->refresh();
+        $this->assertEquals($tenant->id, $newUser->current_tenant_id);
     }
 }

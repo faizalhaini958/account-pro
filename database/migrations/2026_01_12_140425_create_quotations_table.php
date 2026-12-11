@@ -29,7 +29,7 @@ return new class extends Migration
             $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
             $table->softDeletes();
-            
+
             $table->index(['tenant_id', 'number']);
             $table->index(['tenant_id', 'status']);
             $table->index(['tenant_id', 'date']);

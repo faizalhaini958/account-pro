@@ -8,9 +8,9 @@ use App\Models\ChartOfAccount;
 use App\Services\OpeningBalanceService;
 use App\Services\TenantContext;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
 
 class ChartOfAccountController extends Controller
 {
@@ -43,7 +43,6 @@ class ChartOfAccountController extends Controller
         ]);
     }
 
-
     public function store(Request $request)
     {
         $this->authorize('accounting.create');
@@ -52,11 +51,11 @@ class ChartOfAccountController extends Controller
 
         $validated = $request->validate([
             'code' => [
-                'required', 
-                'string', 
-                'max:20', 
+                'required',
+                'string',
+                'max:20',
                 Rule::unique('chart_of_accounts')
-                    ->where(fn ($query) => $query->where('tenant_id', $tenantId))
+                    ->where(fn ($query) => $query->where('tenant_id', $tenantId)),
             ],
             'name' => 'required|string|max:255',
             'type' => ['required', 'string', Rule::in(ChartOfAccount::TYPES)],
@@ -105,12 +104,12 @@ class ChartOfAccountController extends Controller
 
         $validated = $request->validate([
             'code' => [
-                'required', 
-                'string', 
-                'max:20', 
+                'required',
+                'string',
+                'max:20',
                 Rule::unique('chart_of_accounts')
                     ->ignore($chartOfAccount->id)
-                    ->where(fn ($query) => $query->where('tenant_id', $tenantId))
+                    ->where(fn ($query) => $query->where('tenant_id', $tenantId)),
             ],
             'name' => 'required|string|max:255',
             'type' => ['required', 'string', Rule::in(ChartOfAccount::TYPES)],
@@ -422,12 +421,12 @@ class ChartOfAccountController extends Controller
             \DB::commit();
 
             return redirect()->route('accounting.coa.index')
-                ->with('success', 'Default Malaysian Chart of Accounts has been created successfully! ' . $createdCount . ' accounts loaded.');
+                ->with('success', 'Default Malaysian Chart of Accounts has been created successfully! '.$createdCount.' accounts loaded.');
         } catch (\Exception $e) {
             \DB::rollBack();
 
             return redirect()->route('accounting.coa.index')
-                ->with('error', 'Failed to load default accounts: ' . $e->getMessage());
+                ->with('error', 'Failed to load default accounts: '.$e->getMessage());
         }
     }
 

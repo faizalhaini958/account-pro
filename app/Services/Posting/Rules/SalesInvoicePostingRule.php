@@ -44,7 +44,7 @@ class SalesInvoicePostingRule implements PostingRuleInterface
             'account_id' => $arAccountId,
             'debit' => $transaction->total,
             'credit' => 0,
-            'description' => 'Accounts Receivable - ' . $transaction->customer->name,
+            'description' => 'Accounts Receivable - '.$transaction->customer->name,
         ];
 
         // Cr: Sales Revenue

@@ -4,9 +4,9 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\Role;
+use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Models\SubscriptionPlan;
 use App\Models\UserSubscription;
 use App\Services\TenantContext;
 use Illuminate\Auth\Events\Registered;
@@ -65,7 +65,7 @@ class RegisteredUserController extends Controller
 
             // P3-10: the address must be verified (the `verified` middleware guards the app);
             // the Registered event below sends the verification email.
-            if (!config('features.require_email_verification')) {
+            if (! config('features.require_email_verification')) {
                 $user->markEmailAsVerified();
             }
 
@@ -108,10 +108,10 @@ class RegisteredUserController extends Controller
             }
 
             // Create a tenant (company) for the new user
-            $companyName = $request->company_name ?: $request->name . "'s Company";
+            $companyName = $request->company_name ?: $request->name."'s Company";
             $tenant = Tenant::create([
                 'name' => $companyName,
-                'slug' => Str::slug($companyName) . '-' . Str::random(6),
+                'slug' => Str::slug($companyName).'-'.Str::random(6),
                 'email' => $request->email,
                 'is_active' => true,
                 'currency' => 'MYR',

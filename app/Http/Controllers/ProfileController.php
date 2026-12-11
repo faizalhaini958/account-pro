@@ -58,7 +58,7 @@ class ProfileController extends Controller
             'transaction' => $transaction,
         ]);
 
-        return $pdf->download('receipt-' . $transaction->transaction_id . '.pdf');
+        return $pdf->download('receipt-'.$transaction->transaction_id.'.pdf');
     }
 
     /**

@@ -8,7 +8,6 @@ use App\Models\Transaction;
 use App\Services\SubscriptionPaymentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use Inertia\Inertia;
 
 /**
  * Handles user-facing redirect URLs after payment completion

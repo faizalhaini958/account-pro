@@ -37,6 +37,7 @@ class DepreciationController extends Controller
                     ->forPeriod($year, $month)
                     ->exists();
                 $asset->monthly_depreciation = $asset->calculateMonthlyDepreciation();
+
                 return $asset;
             });
 
@@ -91,6 +92,7 @@ class DepreciationController extends Controller
 
                 if ($existing) {
                     $skipped++;
+
                     continue;
                 }
 
@@ -99,6 +101,7 @@ class DepreciationController extends Controller
 
                 if ($depreciationAmount <= 0) {
                     $skipped++;
+
                     continue;
                 }
 
@@ -108,6 +111,7 @@ class DepreciationController extends Controller
 
                 if ($depreciationAmount <= 0) {
                     $skipped++;
+
                     continue;
                 }
 

@@ -8,7 +8,9 @@ use Illuminate\Support\Collection;
 class PurchaseInvoiceExport extends BaseExport
 {
     protected string $title = 'Purchase Invoices';
+
     protected ?string $status = null;
+
     protected ?int $supplierId = null;
 
     public function __construct(
@@ -44,7 +46,7 @@ class PurchaseInvoiceExport extends BaseExport
         $query = PurchaseInvoice::with('supplier')
             ->orderBy('date', 'desc');
 
-        if (!empty($this->dateRange)) {
+        if (! empty($this->dateRange)) {
             if (isset($this->dateRange['from'])) {
                 $query->where('date', '>=', $this->dateRange['from']);
             }

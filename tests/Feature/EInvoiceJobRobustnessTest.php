@@ -56,9 +56,7 @@ class EInvoiceJobRobustnessTest extends TestCase
         {
             public ?int $tenantSeen = null;
 
-            public function __construct(private $submit, private $status)
-            {
-            }
+            public function __construct(private $submit, private $status) {}
 
             public function submitDocument(EInvoiceDocument $document): array
             {

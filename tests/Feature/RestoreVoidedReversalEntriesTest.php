@@ -10,8 +10,8 @@ use Tests\TestCase;
 
 class RestoreVoidedReversalEntriesTest extends TestCase
 {
-    use \Tests\Concerns\AssertsBooksBalance;
     use RefreshDatabase;
+    use \Tests\Concerns\AssertsBooksBalance;
 
     public function test_dry_run_changes_nothing_and_apply_restores_only_entries_with_a_reversal(): void
     {

@@ -15,7 +15,7 @@ class SuperAdminMiddleware
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (!$request->user() || !$request->user()->isSuperAdmin()) {
+        if (! $request->user() || ! $request->user()->isSuperAdmin()) {
             if ($request->expectsJson()) {
                 return response()->json(['message' => 'Unauthorized. Super admin access required.'], 403);
             }

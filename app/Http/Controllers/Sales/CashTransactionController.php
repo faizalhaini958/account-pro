@@ -3,13 +3,13 @@
 namespace App\Http\Controllers\Sales;
 
 use App\Http\Controllers\Controller;
+use App\Models\BankAccount;
 use App\Models\CashTransaction;
 use App\Models\Customer;
+use App\Models\ExpenseCategory;
 use App\Models\Product;
 use App\Models\Supplier;
-use App\Models\ExpenseCategory;
 use App\Services\ExpenseCategoryDefaults;
-use App\Models\BankAccount;
 use App\Services\Posting\Rules\CashTransactionPostingRule;
 use App\Services\PostingService;
 use Illuminate\Http\Request;
@@ -133,7 +133,7 @@ class CashTransactionController extends Controller
             if ($request->hasFile('receipt')) {
                 $file = $request->file('receipt');
                 $filename = $file->getClientOriginalName();
-                $path = $file->store('cash-transactions/' . $transaction->id, 'public');
+                $path = $file->store('cash-transactions/'.$transaction->id, 'public');
 
                 $transaction->update([
                     'receipt_path' => $path,
@@ -145,6 +145,7 @@ class CashTransactionController extends Controller
         });
 
         $typeLabel = $validated['type'] === 'cash_sale' ? 'Cash sale' : 'Cash expense';
+
         return redirect()->route('sales.cash-transactions.index')
             ->with('success', "{$typeLabel} saved for review. Confirm it to include it in the totals.");
     }
@@ -239,7 +240,7 @@ class CashTransactionController extends Controller
 
                 $file = $request->file('receipt');
                 $filename = $file->getClientOriginalName();
-                $path = $file->store('cash-transactions/' . $cashTransaction->id, 'public');
+                $path = $file->store('cash-transactions/'.$cashTransaction->id, 'public');
 
                 $cashTransaction->update([
                     'receipt_path' => $path,
@@ -291,7 +292,7 @@ class CashTransactionController extends Controller
 
         $file = $request->file('receipt');
         $filename = $file->getClientOriginalName();
-        $path = $file->store('cash-transactions/' . $cashTransaction->id, 'public');
+        $path = $file->store('cash-transactions/'.$cashTransaction->id, 'public');
 
         $cashTransaction->update([
             'receipt_path' => $path,
@@ -345,7 +346,7 @@ class CashTransactionController extends Controller
                     if ($qty > (float) $product->current_stock) {
                         throw new \App\Exceptions\DocumentStateException("Stok tidak mencukupi untuk {$product->name}: baki stok {$product->current_stock}, diperlukan {$qty}.");
                     }
-                    $out = app(\App\Services\InventoryService::class)->stockOut($product, $qty, 'Cash Sale #' . $transaction->number, 'sale', $transaction);
+                    $out = app(\App\Services\InventoryService::class)->stockOut($product, $qty, 'Cash Sale #'.$transaction->number, 'sale', $transaction);
                     $rule->withCostOfSales([[
                         'cogs_account_id' => $product->cogs_account_id,
                         'inventory_account_id' => $product->inventory_account_id,
@@ -383,7 +384,7 @@ class CashTransactionController extends Controller
                 if ($transaction->status === 'posted') {
                     $inventory = app(\App\Services\InventoryService::class);
                     foreach ($inventory->movementsFor($transaction) as $movement) {
-                        $inventory->reverseMovement($movement, 'Void Cash Sale #' . $transaction->number);
+                        $inventory->reverseMovement($movement, 'Void Cash Sale #'.$transaction->number);
                     }
                 }
                 $transaction->update(['status' => 'void']);

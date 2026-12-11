@@ -20,7 +20,7 @@ class JournalEntryPolicy extends BasePolicy
      */
     public function post(User $user, JournalEntry $journal): bool
     {
-        if (!$user->hasPermission('accounting.approve')) {
+        if (! $user->hasPermission('accounting.approve')) {
             return false;
         }
 
@@ -32,7 +32,7 @@ class JournalEntryPolicy extends BasePolicy
      */
     public function reverse(User $user, JournalEntry $journal): bool
     {
-        if (!$user->hasPermission('accounting.approve')) {
+        if (! $user->hasPermission('accounting.approve')) {
             return false;
         }
 
@@ -44,13 +44,13 @@ class JournalEntryPolicy extends BasePolicy
      */
     public function update(User $user, $journal): bool
     {
-        if (!$user->isSuperAdmin() && !$user->hasPermission('accounting.edit')) {
+        if (! $user->isSuperAdmin() && ! $user->hasPermission('accounting.edit')) {
             return false;
         }
 
-        return !$journal->is_system_generated
-            && !$journal->reference_type
-            && !$journal->reference_id
+        return ! $journal->is_system_generated
+            && ! $journal->reference_type
+            && ! $journal->reference_id
             && in_array($journal->status, ['draft', 'posted'], true);
     }
 
@@ -59,13 +59,13 @@ class JournalEntryPolicy extends BasePolicy
      */
     public function delete(User $user, $journal): bool
     {
-        if (!$user->isSuperAdmin() && !$user->hasPermission('accounting.delete')) {
+        if (! $user->isSuperAdmin() && ! $user->hasPermission('accounting.delete')) {
             return false;
         }
 
-        return !$journal->is_system_generated
-            && !$journal->reference_type
-            && !$journal->reference_id
+        return ! $journal->is_system_generated
+            && ! $journal->reference_type
+            && ! $journal->reference_id
             && in_array($journal->status, ['draft', 'posted'], true);
     }
 }

@@ -16,9 +16,9 @@ class ReceiptPostingRuleTest extends TestCase
         $resolver = $this->createMock(GLAccountResolver::class);
         $resolver->method('getAccountId')->with('ar_account')->willReturn(20);
 
-        $receipt = (new Receipt())->forceFill(['amount' => 500, 'number' => 'REC-1']);
-        $receipt->setRelation('bankAccount', (new BankAccount())->forceFill(['account_id' => 12]));
-        $receipt->setRelation('customer', (new Customer())->forceFill(['name' => 'Customer']));
+        $receipt = (new Receipt)->forceFill(['amount' => 500, 'number' => 'REC-1']);
+        $receipt->setRelation('bankAccount', (new BankAccount)->forceFill(['account_id' => 12]));
+        $receipt->setRelation('customer', (new Customer)->forceFill(['name' => 'Customer']));
 
         $lines = (new ReceiptPostingRule($resolver))->getJournalLines($receipt);
 

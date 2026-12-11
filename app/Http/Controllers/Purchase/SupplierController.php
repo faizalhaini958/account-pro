@@ -21,7 +21,6 @@ class SupplierController extends Controller
         ]);
     }
 
-
     public function store(Request $request)
     {
         $this->authorize('purchases.create');

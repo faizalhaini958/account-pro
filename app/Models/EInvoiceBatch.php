@@ -2,10 +2,9 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-
 use App\Traits\TenantScoped;
 use App\Traits\TracksUser;
+use Illuminate\Database\Eloquent\Model;
 
 class EInvoiceBatch extends Model
 {

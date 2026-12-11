@@ -20,7 +20,7 @@ return new class extends Migration
             $table->timestamp('submitted_at')->nullable();
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
-            
+
             $table->index(['tenant_id', 'batch_number']);
         });
     }

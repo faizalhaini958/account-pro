@@ -6,7 +6,6 @@ use App\Models\JournalEntry;
 use App\Models\JournalLine;
 use App\Services\Posting\Contracts\PostingRuleInterface;
 use App\Services\Posting\GLAccountResolver;
-use App\Services\TenantContext;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
@@ -21,10 +20,7 @@ class PostingService
 
     /**
      * Post a transaction to the general ledger
-     * 
-     * @param Model $transaction
-     * @param PostingRuleInterface $rule
-     * @return JournalEntry
+     *
      * @throws \Exception
      */
     public function post(Model $transaction, PostingRuleInterface $rule): JournalEntry
@@ -32,10 +28,10 @@ class PostingService
         return DB::transaction(function () use ($transaction, $rule) {
             // Get journal lines from the rule
             $lines = $rule->getJournalLines($transaction);
-            
+
             // Validate double-entry
             $this->validateDoubleEntry($lines);
-            
+
             // Create journal entry
             $entry = JournalEntry::create([
                 'number' => $this->generateEntryNumber(),
@@ -51,7 +47,7 @@ class PostingService
 
             // Create journal lines
             foreach ($lines as $line) {
-                if (!empty($line['debit']) && $line['debit'] > 0) {
+                if (! empty($line['debit']) && $line['debit'] > 0) {
                     JournalLine::create([
                         'journal_entry_id' => $entry->id,
                         'account_id' => $line['account_id'],
@@ -61,7 +57,7 @@ class PostingService
                     ]);
                 }
 
-                if (!empty($line['credit']) && $line['credit'] > 0) {
+                if (! empty($line['credit']) && $line['credit'] > 0) {
                     JournalLine::create([
                         'journal_entry_id' => $entry->id,
                         'account_id' => $line['account_id'],
@@ -78,11 +74,8 @@ class PostingService
 
     /**
      * Reverse a journal entry (for void operations)
-     * 
-     * @param JournalEntry $entry
-     * @param string $reason
-     * @param bool $voidOriginal Keep the original posted when a balancing reversal is required in reports.
-     * @return JournalEntry
+     *
+     * @param  bool  $voidOriginal  Keep the original posted when a balancing reversal is required in reports.
      */
     public function reverse(JournalEntry $entry, string $reason = 'Reversal', bool $voidOriginal = true): JournalEntry
     {
@@ -95,8 +88,8 @@ class PostingService
             $reversalEntry = JournalEntry::create([
                 'number' => $this->generateEntryNumber(),
                 'date' => now(),
-                'description' => $reason . ' - ' . $entry->description,
-                'reference_number' => 'REV-' . $entry->number,
+                'description' => $reason.' - '.$entry->description,
+                'reference_number' => 'REV-'.$entry->number,
                 'status' => 'posted',
                 'is_system_generated' => (bool) $entry->is_system_generated,
                 'posted_at' => now(),
@@ -108,7 +101,7 @@ class PostingService
             foreach ($entry->lines as $line) {
                 // If original was debit, new is credit
                 $newType = $line->type === 'debit' ? 'credit' : 'debit';
-                
+
                 JournalLine::create([
                     'journal_entry_id' => $reversalEntry->id,
                     'account_id' => $line->account_id,
@@ -124,8 +117,7 @@ class PostingService
 
     /**
      * Validate that debits equal credits
-     * 
-     * @param array $lines
+     *
      * @throws \Exception
      */
     protected function validateDoubleEntry(array $lines): void
@@ -152,8 +144,6 @@ class PostingService
 
     /**
      * Get GL Account Resolver
-     * 
-     * @return GLAccountResolver
      */
     public function getGLResolver(): GLAccountResolver
     {

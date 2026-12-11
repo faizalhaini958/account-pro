@@ -6,8 +6,8 @@ use App\Models\Tenant;
 use App\Services\ReportService;
 use App\Services\TenantContext;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class ReportServiceExpenseTest extends TestCase
@@ -35,12 +35,12 @@ class ReportServiceExpenseTest extends TestCase
                 ['tenant_id' => $tid, 'expense_category_id' => 9020, 'journal_entry_id' => null, 'date' => '2026-12-08', 'status' => 'draft', 'amount' => 70, 'number' => 'EXP-'.uniqid(), 'description' => 'x', 'payment_method' => 'cash'],
             ]);
 
-            $report = (new ReportService())->profitAndLoss(Carbon::parse('2026-12-01'), Carbon::parse('2026-12-31'));
+            $report = (new ReportService)->profitAndLoss(Carbon::parse('2026-12-01'), Carbon::parse('2026-12-31'));
 
             $this->assertEquals(300, $report['expenses']['total']);
             $this->assertEquals(-300, $report['net_profit']);
 
-            $balanceSheet = (new ReportService())->balanceSheet(Carbon::parse('2026-12-31'));
+            $balanceSheet = (new ReportService)->balanceSheet(Carbon::parse('2026-12-31'));
             $this->assertEquals(-300, $balanceSheet['retained_earnings'], 'P&L and retained earnings agree');
         } finally {
             TenantContext::clear();

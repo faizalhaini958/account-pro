@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\Master\ProductController;
 use App\Models\Product;
 use App\Models\Tenant;
-use App\Http\Controllers\Master\ProductController;
 use App\Services\InventoryService;
 use App\Services\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -13,8 +13,8 @@ use Tests\TestCase;
 
 class ServiceProductInventoryTest extends TestCase
 {
-    use \Tests\Concerns\AssertsBooksBalance;
     use RefreshDatabase;
+    use \Tests\Concerns\AssertsBooksBalance;
 
     protected function setUp(): void
     {
@@ -46,7 +46,7 @@ class ServiceProductInventoryTest extends TestCase
 
         $product->update(['type' => 'product', 'track_inventory' => true, 'current_stock' => 8]);
 
-        $response = (new ProductController())->update(Request::create('/', 'PUT', $fields), $product);
+        $response = (new ProductController)->update(Request::create('/', 'PUT', $fields), $product);
         $this->assertEquals(route('master.products.index'), $response->getTargetUrl());
 
         $product->refresh();
@@ -59,7 +59,7 @@ class ServiceProductInventoryTest extends TestCase
         Product::factory()->create(['type' => 'service', 'track_inventory' => true, 'current_stock' => 2]);
         $physicalProduct = Product::factory()->create(['type' => 'product', 'track_inventory' => true, 'current_stock' => 2]);
 
-        $products = (new InventoryService())->getLowStockProducts();
+        $products = (new InventoryService)->getLowStockProducts();
 
         $this->assertCount(1, $products);
         $this->assertEquals($physicalProduct->id, $products->first()->id);

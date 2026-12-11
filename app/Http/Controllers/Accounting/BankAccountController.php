@@ -7,10 +7,10 @@ use App\Models\BankAccount;
 use App\Models\ChartOfAccount;
 use App\Services\BankReconciliationService;
 use App\Services\OpeningBalanceService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
-use Carbon\Carbon;
 
 class BankAccountController extends Controller
 {
@@ -27,6 +27,7 @@ class BankAccountController extends Controller
 
         $bankAccounts = BankAccount::with('chartOfAccount')->get()->map(function ($account) {
             $balance = $this->reconciliationService->getBalance($account);
+
             return [
                 'id' => $account->id,
                 'name' => $account->name,
@@ -48,7 +49,6 @@ class BankAccountController extends Controller
             'chartOfAccounts' => $chartOfAccounts,
         ]);
     }
-
 
     public function store(Request $request)
     {

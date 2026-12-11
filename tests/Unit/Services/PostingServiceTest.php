@@ -2,29 +2,30 @@
 
 namespace Tests\Unit\Services;
 
-use Tests\TestCase;
-use App\Models\Tenant;
-use App\Models\JournalEntry;
 use App\Models\ChartOfAccount;
-use App\Services\PostingService;
-use App\Services\Posting\GLAccountResolver;
+use App\Models\JournalEntry;
+use App\Models\Tenant;
 use App\Services\Posting\Contracts\PostingRuleInterface;
+use App\Services\Posting\GLAccountResolver;
+use App\Services\PostingService;
 use App\Services\TenantContext;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Mockery;
+use Tests\TestCase;
 
 class PostingServiceTest extends TestCase
 {
     use RefreshDatabase;
 
     private PostingService $postingService;
+
     private Tenant $tenant;
 
     protected function setUp(): void
     {
         parent::setUp();
-        
+
         $this->tenant = Tenant::factory()->create();
         TenantContext::setTenant($this->tenant);
 
@@ -43,11 +44,21 @@ class PostingServiceTest extends TestCase
         $coa2 = ChartOfAccount::create(['tenant_id' => $this->tenant->id, 'code' => '2000', 'name' => 'Liability', 'type' => 'liability']);
 
         // Use an anonymous class extending Model
-        $transaction = new class extends Model {
+        $transaction = new class extends Model
+        {
             protected $guarded = [];
+
             public $exists = true;
-            public function getKey() { return 1; }
-            public function getMorphClass() { return 'App\Models\TestTransaction'; }
+
+            public function getKey()
+            {
+                return 1;
+            }
+
+            public function getMorphClass()
+            {
+                return 'App\Models\TestTransaction';
+            }
         };
         $transaction->id = 1;
         $transaction->date = now();
@@ -66,7 +77,7 @@ class PostingServiceTest extends TestCase
                 'description' => 'Credit Line',
                 'debit' => 0.00,
                 'credit' => 100.00,
-            ]
+            ],
         ]);
         $rule->shouldReceive('getDescription')->andReturn('Test Transaction');
         $rule->shouldReceive('getReference')->andReturn('REF-001');
@@ -90,10 +101,16 @@ class PostingServiceTest extends TestCase
         $this->expectException(\Exception::class);
         $this->expectExceptionMessage('Journal entry is not balanced');
 
-        $transaction = new class extends Model {
+        $transaction = new class extends Model
+        {
             protected $guarded = [];
+
             public $exists = true;
-            public function getKey() { return 1; }
+
+            public function getKey()
+            {
+                return 1;
+            }
         };
         $transaction->id = 1;
         $transaction->date = now();
@@ -109,7 +126,7 @@ class PostingServiceTest extends TestCase
                 'account_id' => 2,
                 'debit' => 0.00,
                 'credit' => 90.00, // Unbalanced
-            ]
+            ],
         ]);
 
         $this->postingService->post($transaction, $rule);
@@ -134,7 +151,7 @@ class PostingServiceTest extends TestCase
             'account_id' => $coa1->id,
             'type' => 'debit',
             'amount' => 100,
-            'description' => 'Line 1'
+            'description' => 'Line 1',
         ]);
 
         \App\Models\JournalLine::create([
@@ -142,7 +159,7 @@ class PostingServiceTest extends TestCase
             'account_id' => $coa2->id,
             'type' => 'credit',
             'amount' => 100,
-            'description' => 'Line 2'
+            'description' => 'Line 2',
         ]);
 
         $reversal = $this->postingService->reverse($entry, 'Voiding');

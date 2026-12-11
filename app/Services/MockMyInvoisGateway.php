@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Contracts\MyInvoisGateway;
 use App\Models\EInvoiceDocument;
 use Illuminate\Support\Str;
-use App\Services\TenantContext;
 
 /**
  * MOCK implementation of the MyInvois API: it fakes UUIDs and marks documents
@@ -31,7 +30,7 @@ class MockMyInvoisGateway implements MyInvoisGateway
             'sandbox' => $sandbox,
         ];
     }
-    
+
     /**
      * Submit e-Invoice to MyInvois
      * MOCK: Returns simulated success response
@@ -40,28 +39,27 @@ class MockMyInvoisGateway implements MyInvoisGateway
     {
         // In production, this would make actual API call
         // For now, simulate successful submission
-        
-        
+
         // Generate mock UUID
         $uuid = Str::uuid()->toString();
-        
+
         // Update document with UUID and status
         $document->update([
             'uuid' => $uuid,
             'status' => 'submitted',
             'submitted_at' => now(),
         ]);
-        
+
         return [
             'success' => true,
             'uuid' => $uuid,
             'status' => 'submitted',
             'message' => 'Document submitted successfully (MOCK)',
-            'submission_uid' => 'SUB-' . Str::random(10),
-            'long_id' => 'LONG-' . Str::random(20),
+            'submission_uid' => 'SUB-'.Str::random(10),
+            'long_id' => 'LONG-'.Str::random(20),
         ];
     }
-    
+
     /**
      * Check submission status
      * MOCK: Returns validated status after a delay
@@ -69,17 +67,17 @@ class MockMyInvoisGateway implements MyInvoisGateway
     public function checkStatus(string $uuid): array
     {
         $document = EInvoiceDocument::where('uuid', $uuid)->first();
-        
-        if (!$document) {
+
+        if (! $document) {
             return [
                 'success' => false,
                 'message' => 'Document not found',
             ];
         }
-        
+
         // Simulate validation after 5 minutes
         $minutesSinceSubmission = $document->submitted_at?->diffInMinutes(now()) ?? 0;
-        
+
         if ($minutesSinceSubmission >= 5) {
             $status = 'validated';
             $document->update([
@@ -89,7 +87,7 @@ class MockMyInvoisGateway implements MyInvoisGateway
         } else {
             $status = 'submitted';
         }
-        
+
         return [
             'success' => true,
             'uuid' => $uuid,
@@ -101,7 +99,7 @@ class MockMyInvoisGateway implements MyInvoisGateway
             ],
         ];
     }
-    
+
     /**
      * Cancel e-Invoice
      * MOCK: Simulates cancellation
@@ -109,26 +107,26 @@ class MockMyInvoisGateway implements MyInvoisGateway
     public function cancelDocument(string $uuid, string $reason): array
     {
         $document = EInvoiceDocument::where('uuid', $uuid)->first();
-        
-        if (!$document) {
+
+        if (! $document) {
             return [
                 'success' => false,
                 'message' => 'Document not found',
             ];
         }
-        
-        if (!in_array($document->status, ['submitted', 'validated'])) {
+
+        if (! in_array($document->status, ['submitted', 'validated'])) {
             return [
                 'success' => false,
                 'message' => 'Document cannot be cancelled in current status',
             ];
         }
-        
+
         $document->update([
             'status' => 'cancelled',
-            'validation_errors' => 'Cancelled: ' . $reason,
+            'validation_errors' => 'Cancelled: '.$reason,
         ]);
-        
+
         return [
             'success' => true,
             'uuid' => $uuid,
@@ -136,7 +134,7 @@ class MockMyInvoisGateway implements MyInvoisGateway
             'message' => 'Document cancelled successfully (MOCK)',
         ];
     }
-    
+
     /**
      * Get document details
      * MOCK: Returns document data
@@ -144,14 +142,14 @@ class MockMyInvoisGateway implements MyInvoisGateway
     public function getDocument(string $uuid): array
     {
         $document = EInvoiceDocument::where('uuid', $uuid)->first();
-        
-        if (!$document) {
+
+        if (! $document) {
             return [
                 'success' => false,
                 'message' => 'Document not found',
             ];
         }
-        
+
         return [
             'success' => true,
             'uuid' => $uuid,
@@ -161,7 +159,7 @@ class MockMyInvoisGateway implements MyInvoisGateway
             'validated_at' => $document->validated_at?->toIso8601String(),
         ];
     }
-    
+
     /**
      * Authenticate with MyInvois API
      * MOCK: Returns fake token
@@ -169,9 +167,9 @@ class MockMyInvoisGateway implements MyInvoisGateway
     protected function authenticate(): string
     {
         // In production, this would call the OAuth endpoint
-        return 'mock_bearer_token_' . Str::random(40);
+        return 'mock_bearer_token_'.Str::random(40);
     }
-    
+
     /**
      * Check if service is configured
      */

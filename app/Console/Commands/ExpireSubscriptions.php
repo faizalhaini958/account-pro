@@ -54,7 +54,7 @@ class ExpireSubscriptions extends Command
 
                     $hasOtherActive = $user && $user->subscriptions()->active()->whereKeyNot($subscription->id)->exists();
 
-                    if ($fits && !$hasOtherActive) {
+                    if ($fits && ! $hasOtherActive) {
                         UserSubscription::create([
                             'user_id' => $user->id,
                             'plan_id' => $free->id,

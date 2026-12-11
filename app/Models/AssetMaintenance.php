@@ -2,17 +2,17 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use App\Traits\Auditable;
 use App\Traits\TenantScoped;
 use App\Traits\TracksUser;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class AssetMaintenance extends Model
 {
-    use SoftDeletes, TenantScoped, TracksUser, Auditable, HasFactory;
+    use Auditable, HasFactory, SoftDeletes, TenantScoped, TracksUser;
 
     protected $table = 'asset_maintenances';
 
@@ -90,7 +90,7 @@ class AssetMaintenance extends Model
      */
     public function getMaintenanceTypeLabelAttribute(): string
     {
-        return match($this->maintenance_type) {
+        return match ($this->maintenance_type) {
             'preventive' => 'Preventive',
             'corrective' => 'Corrective',
             'emergency' => 'Emergency',
@@ -105,7 +105,7 @@ class AssetMaintenance extends Model
      */
     public function getStatusLabelAttribute(): string
     {
-        return match($this->status) {
+        return match ($this->status) {
             'scheduled' => 'Scheduled',
             'in_progress' => 'In Progress',
             'completed' => 'Completed',

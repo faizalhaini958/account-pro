@@ -36,6 +36,7 @@ class FixOrphanUsers extends Command
 
         if ($orphanUsers->isEmpty()) {
             $this->info('No orphan users found.');
+
             return Command::SUCCESS;
         }
 
@@ -43,8 +44,9 @@ class FixOrphanUsers extends Command
 
         // Get the Owner role
         $ownerRole = Role::where('slug', 'owner')->first();
-        if (!$ownerRole) {
+        if (! $ownerRole) {
             $this->error('Owner role not found. Please run the RoleSeeder first.');
+
             return Command::FAILURE;
         }
 
@@ -52,15 +54,16 @@ class FixOrphanUsers extends Command
             $this->line("Processing: {$user->name} ({$user->email})");
 
             if ($dryRun) {
-                $this->info("  [DRY RUN] Would create tenant and assign Owner role");
+                $this->info('  [DRY RUN] Would create tenant and assign Owner role');
+
                 continue;
             }
 
             // Create a tenant for this user
-            $companyName = $user->name . "'s Company";
+            $companyName = $user->name."'s Company";
             $tenant = Tenant::create([
                 'name' => $companyName,
-                'slug' => Str::slug($companyName) . '-' . Str::random(6),
+                'slug' => Str::slug($companyName).'-'.Str::random(6),
                 'email' => $user->email,
                 'is_active' => true,
                 'currency' => 'MYR',

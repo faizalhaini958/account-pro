@@ -27,6 +27,7 @@ class ExpenseController extends Controller
     {
         $this->numberingService = $numberingService;
     }
+
     public function index()
     {
         $this->authorize('purchases.view');
@@ -47,7 +48,6 @@ class ExpenseController extends Controller
             'bankAccounts' => $bankAccounts,
         ]);
     }
-
 
     public function store(Request $request)
     {
@@ -106,7 +106,7 @@ class ExpenseController extends Controller
         });
 
         if ($request->hasFile('attachment_file')) {
-            $expense->update(['attachment' => $request->file('attachment_file')->store('expenses/' . $expense->id, 'local')]);
+            $expense->update(['attachment' => $request->file('attachment_file')->store('expenses/'.$expense->id, 'local')]);
         }
 
         return redirect()->route('purchase.expenses.index')
@@ -209,7 +209,7 @@ class ExpenseController extends Controller
 
         if ($request->hasFile('attachment_file')) {
             $oldAttachment = $expense->attachment;
-            $expense->update(['attachment' => $request->file('attachment_file')->store('expenses/' . $expense->id, 'local')]);
+            $expense->update(['attachment' => $request->file('attachment_file')->store('expenses/'.$expense->id, 'local')]);
             if ($oldAttachment) {
                 \Illuminate\Support\Facades\Storage::disk('local')->delete($oldAttachment);
             }

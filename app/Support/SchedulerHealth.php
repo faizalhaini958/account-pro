@@ -38,7 +38,7 @@ class SchedulerHealth
 
         return [
             'last_run' => $lastRun?->toIso8601String(),
-            'stale' => !$lastRun || $lastRun->lt(now()->subMinutes(self::STALE_AFTER_MINUTES)),
+            'stale' => ! $lastRun || $lastRun->lt(now()->subMinutes(self::STALE_AFTER_MINUTES)),
             'failed_jobs' => Schema::hasTable('failed_jobs') ? DB::table('failed_jobs')->count() : 0,
             'pending_jobs' => Schema::hasTable('jobs') ? DB::table('jobs')->count() : 0,
         ];

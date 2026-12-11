@@ -17,7 +17,7 @@ return new class extends Migration
             $table->integer('padding')->default(4); // Number of digits (e.g., 0001)
             $table->string('format')->default('{prefix}-{year}-{number}'); // Template
             $table->timestamps();
-            
+
             $table->unique(['tenant_id', 'document_type']);
         });
     }

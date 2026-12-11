@@ -2,7 +2,6 @@
 
 namespace App\Policies;
 
-use App\Models\ChartOfAccount;
 use App\Models\User;
 
 class ChartOfAccountPolicy extends BasePolicy
@@ -14,7 +13,7 @@ class ChartOfAccountPolicy extends BasePolicy
      */
     public function delete(User $user, $account): bool
     {
-        if (!$user->hasPermission('accounting.delete')) {
+        if (! $user->hasPermission('accounting.delete')) {
             return false;
         }
 
@@ -36,7 +35,7 @@ class ChartOfAccountPolicy extends BasePolicy
      */
     public function update(User $user, $account): bool
     {
-        if (!$user->hasPermission('accounting.edit')) {
+        if (! $user->hasPermission('accounting.edit')) {
             return false;
         }
 

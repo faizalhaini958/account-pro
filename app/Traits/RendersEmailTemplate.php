@@ -14,7 +14,7 @@ trait RendersEmailTemplate
     {
         $template = EmailTemplate::getByKey($templateKey);
 
-        if (!$template) {
+        if (! $template) {
             // Fallback to default if template not found
             return $this->fallbackMessage($templateKey, $data);
         }

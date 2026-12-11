@@ -2,23 +2,24 @@
 
 namespace App\Http\Controllers\Sales;
 
+use App\Exceptions\DocumentStateException;
 use App\Http\Controllers\Controller;
-use App\Models\Receipt;
+use App\Models\BankAccount;
 use App\Models\Customer;
 use App\Models\Invoice;
+use App\Models\Receipt;
 use App\Models\ReceiptAllocation;
-use App\Models\BankAccount;
-use Illuminate\Http\Request;
-use Inertia\Inertia;
-use Illuminate\Support\Facades\DB;
-use App\Services\PostingService;
-use App\Services\Posting\Rules\ReceiptPostingRule;
 use App\Services\Posting\GLAccountResolver;
-use App\Exceptions\DocumentStateException;
+use App\Services\Posting\Rules\ReceiptPostingRule;
+use App\Services\PostingService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 
 class ReceiptController extends Controller
 {
     protected PostingService $postingService;
+
     protected GLAccountResolver $glResolver;
 
     public function __construct(PostingService $postingService, GLAccountResolver $glResolver)
@@ -26,6 +27,7 @@ class ReceiptController extends Controller
         $this->postingService = $postingService;
         $this->glResolver = $glResolver;
     }
+
     public function index()
     {
         $this->authorize('sales.view');
@@ -44,7 +46,6 @@ class ReceiptController extends Controller
             'bankAccounts' => $bankAccounts,
         ]);
     }
-
 
     public function store(Request $request)
     {
@@ -65,7 +66,7 @@ class ReceiptController extends Controller
         ]);
 
         $bankAccount = BankAccount::find($validated['bank_account_id']);
-        if (!$bankAccount || !$bankAccount->is_active || !$bankAccount->account_id) {
+        if (! $bankAccount || ! $bankAccount->is_active || ! $bankAccount->account_id) {
             return back()->withErrors([
                 'bank_account_id' => 'Select an active bank account linked to the chart of accounts.',
             ])->withInput();
@@ -121,7 +122,7 @@ class ReceiptController extends Controller
 
             // Store the evidence only once every check has passed.
             if ($request->hasFile('evidence')) {
-                $receipt->update(['evidence_path' => $request->file('evidence')->store('receipts/' . $receipt->id, 'local')]);
+                $receipt->update(['evidence_path' => $request->file('evidence')->store('receipts/'.$receipt->id, 'local')]);
             }
 
             // GL Posting using PostingService
@@ -161,7 +162,7 @@ class ReceiptController extends Controller
             'tenant' => $receipt->tenant,
         ]);
 
-        return $pdf->download('receipt-' . $receipt->number . '.pdf');
+        return $pdf->download('receipt-'.$receipt->number.'.pdf');
     }
 
     /**
@@ -195,7 +196,7 @@ class ReceiptController extends Controller
                 ->first();
 
             if ($journalEntry) {
-                $this->postingService->reverse($journalEntry, 'Void Receipt #' . $receipt->number, false);
+                $this->postingService->reverse($journalEntry, 'Void Receipt #'.$receipt->number, false);
             }
 
             $receipt->update([

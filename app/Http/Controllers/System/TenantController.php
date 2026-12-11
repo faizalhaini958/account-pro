@@ -235,10 +235,10 @@ class TenantController extends Controller
     public function store(Request $request)
     {
         // Check subscription limits
-        $limitService = new SubscriptionLimitService();
+        $limitService = new SubscriptionLimitService;
         $limitCheck = $limitService->canCreateCompany($request->user());
 
-        if (!$limitCheck['allowed']) {
+        if (! $limitCheck['allowed']) {
             return back()->withErrors(['error' => $limitCheck['message']]);
         }
 
@@ -254,7 +254,7 @@ class TenantController extends Controller
             $counter = 1;
 
             while (Tenant::withTrashed()->where('slug', $slug)->exists()) {
-                $slug = $baseSlug . '-' . $counter;
+                $slug = $baseSlug.'-'.$counter;
                 $counter++;
             }
 
@@ -271,7 +271,7 @@ class TenantController extends Controller
 
             $tenant->users()->attach($request->user()->id, [
                 'role_id' => $roleId,
-                'is_active' => true
+                'is_active' => true,
             ]);
 
             return $tenant;
@@ -289,6 +289,6 @@ class TenantController extends Controller
         // Update to new tenant
         $user->update(['current_tenant_id' => $tenant->id]);
 
-        return redirect()->route('dashboard')->with('success', 'Company created successfully. You are now working with ' . $tenant->name . '.');
+        return redirect()->route('dashboard')->with('success', 'Company created successfully. You are now working with '.$tenant->name.'.');
     }
 }

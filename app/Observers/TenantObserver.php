@@ -2,9 +2,8 @@
 
 namespace App\Observers;
 
-use App\Models\Tenant;
 use App\Models\ChartOfAccount;
-use App\Services\TenantContext;
+use App\Models\Tenant;
 
 class TenantObserver
 {

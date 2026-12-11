@@ -5,10 +5,9 @@ namespace App\Http\Controllers\Reports;
 use App\Http\Controllers\Controller;
 use App\Models\Invoice;
 use App\Models\Product;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
-use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
 
 /**
  * Operational reports (/reporting/*): sales listing and stock on hand. Financial statements are
@@ -56,7 +55,7 @@ class OperationalReportController extends Controller
             'filters' => [
                 'start_date' => $startDate,
                 'end_date' => $endDate,
-            ]
+            ],
         ]);
     }
 

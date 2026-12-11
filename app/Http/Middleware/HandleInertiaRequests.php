@@ -45,7 +45,7 @@ class HandleInertiaRequests extends Middleware
                 'subscription' => $user?->subscription?->only([
                     'id', 'plan_id', 'status', 'billing_cycle', 'starts_at', 'ends_at', 'trial_ends_at', 'cancelled_at',
                 ]),
-                'read_only' => $user && !$user->isSuperAdmin() && \App\Services\TenantContext::getTenant()
+                'read_only' => $user && ! $user->isSuperAdmin() && \App\Services\TenantContext::getTenant()
                     ? app(\App\Services\SubscriptionLimitService::class)->isReadOnly(\App\Services\TenantContext::getTenant())
                     : false,
             ],

@@ -2,18 +2,18 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use App\Traits\Auditable;
 use App\Traits\TenantScoped;
 use App\Traits\TracksUser;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class AssetCategory extends Model
 {
-    use SoftDeletes, TenantScoped, TracksUser, Auditable, HasFactory;
+    use Auditable, HasFactory, SoftDeletes, TenantScoped, TracksUser;
 
     protected $guarded = ['id'];
 
@@ -72,6 +72,7 @@ class AssetCategory extends Model
         if ($this->useful_life_years && $this->useful_life_years > 0) {
             return (100 - ($this->salvage_value_percent ?? 0)) / ($this->useful_life_years * 12);
         }
+
         return null;
     }
 }

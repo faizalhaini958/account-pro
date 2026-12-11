@@ -5,8 +5,6 @@ namespace App\Http\Controllers\Assets;
 use App\Http\Controllers\Controller;
 use App\Models\Asset;
 use App\Models\AssetMaintenance;
-use App\Models\Supplier;
-use App\Models\User;
 use App\Services\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -131,7 +129,7 @@ class AssetMaintenanceController extends Controller
             AssetMaintenance::whereIn('id', $ids)->delete();
 
             return redirect()->route('assets.maintenance.index')
-                ->with('success', count($ids) . ' maintenance records deleted successfully.');
+                ->with('success', count($ids).' maintenance records deleted successfully.');
         }
 
         $maintenance->delete();

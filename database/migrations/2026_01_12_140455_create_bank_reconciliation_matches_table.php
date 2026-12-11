@@ -16,7 +16,7 @@ return new class extends Migration
             $table->decimal('amount', 15, 2);
             $table->foreignId('matched_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
-            
+
             $table->index(['transaction_type', 'transaction_id'], 'brm_trans_type_id_index');
         });
     }

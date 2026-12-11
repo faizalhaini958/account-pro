@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
-use App\Models\Invoice;
 use App\Models\EInvoiceDocument;
+use App\Models\Invoice;
 use App\Models\Tenant;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
@@ -15,13 +15,13 @@ class EInvoiceService
     public function prepareEInvoice(Invoice $invoice): EInvoiceDocument
     {
         $tenant = Tenant::find($invoice->tenant_id);
-        
+
         // Generate e-Invoice JSON payload (LHDN format)
         $einvoiceData = $this->generateEInvoiceJSON($invoice, $tenant);
-        
+
         // Validate the data
         $validationErrors = $this->validate($einvoiceData);
-        
+
         // Create or update e-Invoice document
         $document = EInvoiceDocument::updateOrCreate(
             ['invoice_id' => $invoice->id],
@@ -33,16 +33,16 @@ class EInvoiceService
                 'validation_errors' => empty($validationErrors) ? null : implode(', ', $validationErrors),
             ]
         );
-        
+
         // Generate QR code if prepared successfully
         if ($document->status === 'prepared') {
             $qrCode = $this->generateQRCode($document);
             $invoice->update(['einvoice_qr_code' => $qrCode]);
         }
-        
+
         return $document;
     }
-    
+
     /**
      * Generate e-Invoice JSON in LHDN format
      */
@@ -52,14 +52,14 @@ class EInvoiceService
             '_D' => 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2',
             '_A' => 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
             '_B' => 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2',
-            
+
             'Invoice' => [
                 'ID' => [$invoice->reference_number],
                 'IssueDate' => [$invoice->date->format('Y-m-d')],
-                'IssueTime' => [$invoice->created_at->format('H:i:s') . 'Z'],
+                'IssueTime' => [$invoice->created_at->format('H:i:s').'Z'],
                 'InvoiceTypeCode' => ['01'], // 01 = Invoice, 02 = Credit Note, 03 = Debit Note
                 'DocumentCurrencyCode' => ['MYR'],
-                
+
                 // Supplier (Tenant)
                 'AccountingSupplierParty' => [
                     'Party' => [
@@ -84,7 +84,7 @@ class EInvoiceService
                         ],
                     ],
                 ],
-                
+
                 // Customer
                 'AccountingCustomerParty' => [
                     'Party' => [
@@ -112,7 +112,7 @@ class EInvoiceService
                         ],
                     ],
                 ],
-                
+
                 // Line Items
                 'InvoiceLine' => $invoice->items->map(function ($item, $index) {
                     return [
@@ -130,7 +130,7 @@ class EInvoiceService
                         ],
                     ];
                 })->toArray(),
-                
+
                 // Totals
                 'LegalMonetaryTotal' => [
                     'LineExtensionAmount' => [$invoice->subtotal],
@@ -138,7 +138,7 @@ class EInvoiceService
                     'TaxInclusiveAmount' => [$invoice->total],
                     'PayableAmount' => [$invoice->total],
                 ],
-                
+
                 // Tax Total
                 'TaxTotal' => [
                     'TaxAmount' => [$invoice->tax_amount],
@@ -158,34 +158,34 @@ class EInvoiceService
             ],
         ];
     }
-    
+
     /**
      * Validate e-Invoice data
      */
     protected function validate(array $data): array
     {
         $errors = [];
-        
+
         // Basic validation
         if (empty($data['Invoice']['ID'])) {
             $errors[] = 'Invoice ID is required';
         }
-        
+
         // Supplier validation
         $supplier = $data['Invoice']['AccountingSupplierParty']['Party'] ?? [];
         if (empty($supplier['PartyIdentification'])) {
             $errors[] = 'Supplier TIN is required';
         }
-        
+
         // Customer validation
         $customer = $data['Invoice']['AccountingCustomerParty']['Party'] ?? [];
         if (empty($customer['PartyIdentification'])) {
             $errors[] = 'Customer identification is required';
         }
-        
+
         return $errors;
     }
-    
+
     /**
      * Generate QR code for e-Invoice
      */
@@ -197,18 +197,18 @@ class EInvoiceService
             'date' => $document->invoice->date->format('Y-m-d'),
             'amount' => $document->invoice->total,
         ];
-        
+
         return QrCode::size(200)->generate(json_encode($qrData));
         // return 'mock_qr_code_data';
     }
-    
+
     /**
      * Check if tenant is configured for e-Invoice
      */
     public function isConfigured(Tenant $tenant): bool
     {
-        return $tenant->einvoice_enabled 
-            && !empty($tenant->tin)
-            && !empty($tenant->brn);
+        return $tenant->einvoice_enabled
+            && ! empty($tenant->tin)
+            && ! empty($tenant->brn);
     }
 }

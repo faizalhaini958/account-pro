@@ -3,7 +3,6 @@
 namespace App\Observers;
 
 use App\Models\UserSubscription;
-use App\Notifications\PaymentSuccessfulNotification;
 use App\Notifications\SubscriptionExpiredNotification;
 
 class SubscriptionObserver

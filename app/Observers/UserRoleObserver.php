@@ -2,8 +2,8 @@
 
 namespace App\Observers;
 
-use App\Models\User;
 use App\Models\AuditLog;
+use App\Models\User;
 use App\Services\TenantContext;
 
 class UserRoleObserver
@@ -25,7 +25,7 @@ class UserRoleObserver
             'user_id' => auth()->id(),
             'model_type' => User::class,
             'model_id' => $user->id,
-            'action' =>'role_changed',
+            'action' => 'role_changed',
             'old_values' => [
                 'role_id' => $oldRoleId,
                 'role_name' => $oldRole,
@@ -55,7 +55,7 @@ class UserRoleObserver
             'user_id' => auth()->id(),
             'model_type' => User::class,
             'model_id' => $user->id,
-            'action' =>'added_to_tenant',
+            'action' => 'added_to_tenant',
             'old_values' => null,
             'new_values' => [
                 'role_id' => $roleId,
@@ -76,7 +76,7 @@ class UserRoleObserver
             'user_id' => auth()->id(),
             'model_type' => User::class,
             'model_id' => $user->id,
-            'action' =>'removed_from_tenant',
+            'action' => 'removed_from_tenant',
             'old_values' => ['user_email' => $user->email],
             'new_values' => null,
             'ip_address' => request()->ip(),
@@ -98,7 +98,7 @@ class UserRoleObserver
             'user_id' => auth()->id(),
             'model_type' => User::class,
             'model_id' => $user->id,
-            'action' =>'permissions_modified',
+            'action' => 'permissions_modified',
             'old_values' => ['removed' => $removedPermissions],
             'new_values' => ['added' => $addedPermissions],
             'ip_address' => request()->ip(),

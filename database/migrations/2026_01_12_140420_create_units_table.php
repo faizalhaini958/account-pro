@@ -14,7 +14,7 @@ return new class extends Migration
             $table->string('name'); // e.g., Piece, Box, Kg, Liter
             $table->string('abbreviation'); // e.g., pcs, box, kg, L
             $table->timestamps();
-            
+
             $table->index('tenant_id');
         });
     }

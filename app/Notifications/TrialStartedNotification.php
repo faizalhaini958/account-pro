@@ -2,9 +2,8 @@
 
 namespace App\Notifications;
 
-use App\Models\UserSubscription;
 use App\Models\SubscriptionPlan;
-use App\Models\User;
+use App\Models\UserSubscription;
 use App\Traits\RendersEmailTemplate;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -21,8 +20,7 @@ class TrialStartedNotification extends Notification implements ShouldQueue
     public function __construct(
         public UserSubscription $subscription,
         public SubscriptionPlan $plan
-    ) {
-    }
+    ) {}
 
     /**
      * Get the notification's delivery channels.
@@ -41,7 +39,7 @@ class TrialStartedNotification extends Notification implements ShouldQueue
             'user_name' => $notifiable->name,
             'plan_name' => $this->plan->name,
             'trial_end_date' => $this->subscription->trial_ends_at->format('F j, Y'),
-            'price' => 'RM ' . number_format($this->subscription->price, 2),
+            'price' => 'RM '.number_format($this->subscription->price, 2),
             'billing_cycle' => $this->subscription->billing_cycle,
             'app_name' => config('app.name'),
             'app_url' => config('app.url'),
@@ -56,7 +54,7 @@ class TrialStartedNotification extends Notification implements ShouldQueue
         return (new MailMessage)
             ->subject('Welcome to Buku Kira - Your Trial Has Started!')
             ->view('emails.subscription.trial-started', [
-                'user' => (object)['name' => $data['user_name']],
+                'user' => (object) ['name' => $data['user_name']],
                 'subscription' => $this->subscription,
                 'plan' => $this->plan,
             ]);

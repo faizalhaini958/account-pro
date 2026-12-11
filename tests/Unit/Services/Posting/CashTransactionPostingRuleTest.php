@@ -15,13 +15,13 @@ class CashTransactionPostingRuleTest extends TestCase
     public function test_cash_sale_posts_receipt_to_sales_and_tax_without_receivables(): void
     {
         $accounts = $this->createMock(GLAccountResolver::class);
-        $accounts->method('getAccount')->with('1101')->willReturn((new ChartOfAccount())->forceFill(['id' => 10]));
+        $accounts->method('getAccount')->with('1101')->willReturn((new ChartOfAccount)->forceFill(['id' => 10]));
         $accounts->method('getAccountId')->willReturnMap([
             ['sales_account', 40],
             ['tax_payable', 21],
         ]);
 
-        $sale = (new CashTransaction())->forceFill([
+        $sale = (new CashTransaction)->forceFill([
             'type' => 'cash_sale', 'payment_method' => 'cash',
             'amount' => 100, 'tax_amount' => 6, 'total' => 106,
             'number' => 'CS-1', 'description' => 'Counter sale',
@@ -41,11 +41,11 @@ class CashTransactionPostingRuleTest extends TestCase
         $accounts = $this->createMock(GLAccountResolver::class);
         $accounts->method('getAccountId')->with('sales_account')->willReturn(40);
 
-        $sale = (new CashTransaction())->forceFill([
+        $sale = (new CashTransaction)->forceFill([
             'type' => 'cash_sale', 'payment_method' => 'bank_transfer',
             'amount' => 50, 'tax_amount' => 0, 'total' => 50,
         ]);
-        $sale->setRelation('bankAccount', (new BankAccount())->forceFill(['account_id' => 12]));
+        $sale->setRelation('bankAccount', (new BankAccount)->forceFill(['account_id' => 12]));
 
         $lines = (new CashTransactionPostingRule($accounts))->getJournalLines($sale);
         $this->assertSame(12, $lines[0]['account_id']);
@@ -55,13 +55,13 @@ class CashTransactionPostingRuleTest extends TestCase
     public function test_cash_expense_uses_category_account_and_gross_amount(): void
     {
         $accounts = $this->createMock(GLAccountResolver::class);
-        $accounts->method('getAccount')->with('1101')->willReturn((new ChartOfAccount())->forceFill(['id' => 10]));
+        $accounts->method('getAccount')->with('1101')->willReturn((new ChartOfAccount)->forceFill(['id' => 10]));
 
-        $expense = (new CashTransaction())->forceFill([
+        $expense = (new CashTransaction)->forceFill([
             'type' => 'cash_expense', 'payment_method' => 'cash',
             'amount' => 100, 'tax_amount' => 6, 'total' => 106,
         ]);
-        $expense->setRelation('expenseCategory', (new ExpenseCategory())->forceFill(['account_id' => 60]));
+        $expense->setRelation('expenseCategory', (new ExpenseCategory)->forceFill(['account_id' => 60]));
 
         $this->assertSame([
             ['account_id' => 60, 'debit' => '106.00', 'credit' => 0],

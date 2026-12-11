@@ -4,12 +4,13 @@ namespace App\Exports;
 
 use App\Models\Invoice;
 use Illuminate\Support\Collection;
-use App\Services\TenantContext;
 
 class SalesInvoiceExport extends BaseExport
 {
     protected string $title = 'Sales Invoices';
+
     protected ?string $status = null;
+
     protected ?int $customerId = null;
 
     public function __construct(
@@ -44,7 +45,7 @@ class SalesInvoiceExport extends BaseExport
         $query = Invoice::with('customer')
             ->orderBy('date', 'desc');
 
-        if (!empty($this->dateRange)) {
+        if (! empty($this->dateRange)) {
             if (isset($this->dateRange['from'])) {
                 $query->where('date', '>=', $this->dateRange['from']);
             }

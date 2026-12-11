@@ -19,8 +19,7 @@ class EInvoiceValidatedNotification extends Notification implements ShouldQueue
     public function __construct(
         public Invoice $invoice,
         public EInvoiceDocument $eInvoiceDocument
-    ) {
-    }
+    ) {}
 
     /**
      * Get the notification's delivery channels.

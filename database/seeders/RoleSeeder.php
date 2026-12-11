@@ -66,7 +66,7 @@ class RoleSeeder extends Seeder
         // Admin gets everything except some sensitive approvals
         $adminRole = Role::where('slug', 'admin')->first();
         if ($adminRole) {
-            $adminPermissions = $allPermissions->filter(function($permission) {
+            $adminPermissions = $allPermissions->filter(function ($permission) {
                 // Admin gets all permissions (similar to owner in most cases)
                 return true;
             });
@@ -76,9 +76,10 @@ class RoleSeeder extends Seeder
         // Accountant gets accounting, sales, purchases, inventory, reports but NOT settings/users
         $accountantRole = Role::where('slug', 'accountant')->first();
         if ($accountantRole) {
-            $accountantPermissions = $allPermissions->filter(function($permission) {
+            $accountantPermissions = $allPermissions->filter(function ($permission) {
                 $excludedModules = ['settings', 'users'];
-                return !in_array($permission->module, $excludedModules);
+
+                return ! in_array($permission->module, $excludedModules);
             });
             $accountantRole->permissions()->sync($accountantPermissions);
         }
@@ -86,7 +87,7 @@ class RoleSeeder extends Seeder
         // Sales Clerk - sales module view/create/edit, limited reports
         $salesClerkRole = Role::where('slug', 'sales_clerk')->first();
         if ($salesClerkRole) {
-            $salesPermissions = $allPermissions->filter(function($permission) {
+            $salesPermissions = $allPermissions->filter(function ($permission) {
                 // Sales module: view, create, edit (no delete, no approve)
                 if ($permission->module === 'sales') {
                     return in_array(explode('.', $permission->slug)[1], ['view', 'create', 'edit']);
@@ -99,6 +100,7 @@ class RoleSeeder extends Seeder
                 if ($permission->module === 'reports') {
                     return $permission->slug === 'reports.view';
                 }
+
                 return false;
             });
             $salesClerkRole->permissions()->sync($salesPermissions);
@@ -107,7 +109,7 @@ class RoleSeeder extends Seeder
         // Purchase Clerk - purchases module view/create/edit, limited reports
         $purchaseClerkRole = Role::where('slug', 'purchase_clerk')->first();
         if ($purchaseClerkRole) {
-            $purchasePermissions = $allPermissions->filter(function($permission) {
+            $purchasePermissions = $allPermissions->filter(function ($permission) {
                 // Purchases module: view, create, edit (no delete, no approve)
                 if ($permission->module === 'purchases') {
                     return in_array(explode('.', $permission->slug)[1], ['view', 'create', 'edit']);
@@ -120,6 +122,7 @@ class RoleSeeder extends Seeder
                 if ($permission->module === 'reports') {
                     return $permission->slug === 'reports.view';
                 }
+
                 return false;
             });
             $purchaseClerkRole->permissions()->sync($purchasePermissions);
@@ -128,8 +131,9 @@ class RoleSeeder extends Seeder
         // Viewer - read-only access to all non-sensitive modules
         $viewerRole = Role::where('slug', 'viewer')->first();
         if ($viewerRole) {
-            $viewerPermissions = $allPermissions->filter(function($permission) {
+            $viewerPermissions = $allPermissions->filter(function ($permission) {
                 $viewableModules = ['sales', 'purchases', 'accounting', 'inventory', 'reports'];
+
                 return in_array($permission->module, $viewableModules) &&
                        str_ends_with($permission->slug, '.view');
             });

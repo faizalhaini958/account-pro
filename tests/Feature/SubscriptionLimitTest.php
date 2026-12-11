@@ -2,24 +2,25 @@
 
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use App\Models\User;
-use App\Models\Tenant;
+use App\Models\Invoice;
 use App\Models\Role;
 use App\Models\SubscriptionPlan;
+use App\Models\Tenant;
+use App\Models\User;
 use App\Models\UserSubscription;
-use App\Models\Invoice;
 use App\Services\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Carbon\Carbon;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
 
 class SubscriptionLimitTest extends TestCase
 {
     use RefreshDatabase;
 
     private User $user;
+
     private Tenant $tenant;
+
     private Role $ownerRole;
 
     protected function setUp(): void
@@ -210,7 +211,7 @@ class SubscriptionLimitTest extends TestCase
             Invoice::create([
                 'tenant_id' => $this->tenant->id,
                 'customer_id' => $customer->id,
-                'number' => 'INV-' . str_pad($i, 4, '0', STR_PAD_LEFT),
+                'number' => 'INV-'.str_pad($i, 4, '0', STR_PAD_LEFT),
                 'date' => now(),
                 'due_date' => now()->addDays(30),
                 'subtotal' => 100,
@@ -269,7 +270,7 @@ class SubscriptionLimitTest extends TestCase
             Invoice::create([
                 'tenant_id' => $this->tenant->id,
                 'customer_id' => $customer->id,
-                'number' => 'INV-' . str_pad($i, 4, '0', STR_PAD_LEFT),
+                'number' => 'INV-'.str_pad($i, 4, '0', STR_PAD_LEFT),
                 'date' => now(),
                 'due_date' => now()->addDays(30),
                 'subtotal' => 100,
@@ -328,7 +329,7 @@ class SubscriptionLimitTest extends TestCase
             Invoice::create([
                 'tenant_id' => $this->tenant->id,
                 'customer_id' => $customer->id,
-                'number' => 'INV-' . str_pad($i, 4, '0', STR_PAD_LEFT),
+                'number' => 'INV-'.str_pad($i, 4, '0', STR_PAD_LEFT),
                 'date' => now(),
                 'due_date' => now()->addDays(30),
                 'subtotal' => 100,
@@ -380,7 +381,7 @@ class SubscriptionLimitTest extends TestCase
             Invoice::create([
                 'tenant_id' => $this->tenant->id,
                 'customer_id' => $customer->id,
-                'number' => 'INV-LAST-' . str_pad($i, 4, '0', STR_PAD_LEFT),
+                'number' => 'INV-LAST-'.str_pad($i, 4, '0', STR_PAD_LEFT),
                 'date' => now()->subMonth(),
                 'due_date' => now()->subMonth()->addDays(30),
                 'subtotal' => 100,

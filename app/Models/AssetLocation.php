@@ -2,17 +2,16 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use App\Traits\Auditable;
 use App\Traits\TenantScoped;
 use App\Traits\TracksUser;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class AssetLocation extends Model
 {
-    use SoftDeletes, TenantScoped, TracksUser, Auditable, HasFactory;
+    use Auditable, HasFactory, SoftDeletes, TenantScoped, TracksUser;
 
     protected $guarded = ['id'];
 

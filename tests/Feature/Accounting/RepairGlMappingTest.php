@@ -17,8 +17,8 @@ use Tests\TestCase;
 /** P1-02 */
 class RepairGlMappingTest extends TestCase
 {
-    use \Tests\Concerns\AssertsBooksBalance;
     use RefreshDatabase;
+    use \Tests\Concerns\AssertsBooksBalance;
 
     private Tenant $tenant;
 

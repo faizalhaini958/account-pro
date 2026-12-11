@@ -46,7 +46,7 @@ class EInvoiceDocumentObserver
             }
 
             // Notify when rejected/failed
-            if (in_array($newStatus, ['rejected', 'failed']) && !in_array($oldStatus, ['rejected', 'failed'])) {
+            if (in_array($newStatus, ['rejected', 'failed']) && ! in_array($oldStatus, ['rejected', 'failed'])) {
                 $eInvoiceDocument->invoice->tenant->users->each(function ($user) use ($eInvoiceDocument) {
                     $user->notify(new EInvoiceRejectedNotification(
                         $eInvoiceDocument->invoice,

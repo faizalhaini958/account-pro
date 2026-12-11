@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Models\Transaction;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 class TransactionController extends Controller
@@ -16,10 +16,10 @@ class TransactionController extends Controller
         if ($request->search) {
             $query->where(function ($q) use ($request) {
                 $q->where('transaction_id', 'like', "%{$request->search}%")
-                  ->orWhereHas('user', function ($uq) use ($request) {
-                      $uq->where('name', 'like', "%{$request->search}%")
-                         ->orWhere('email', 'like', "%{$request->search}%");
-                  });
+                    ->orWhereHas('user', function ($uq) use ($request) {
+                        $uq->where('name', 'like', "%{$request->search}%")
+                            ->orWhere('email', 'like', "%{$request->search}%");
+                    });
             });
         }
 

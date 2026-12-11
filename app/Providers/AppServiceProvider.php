@@ -2,25 +2,25 @@
 
 namespace App\Providers;
 
+use App\Models\AuditLog;
+use App\Models\ChartOfAccount;
+use App\Models\EInvoiceDocument;
+use App\Models\Invoice;
+use App\Models\JournalEntry;
+use App\Models\PurchaseInvoice;
+use App\Models\Quotation;
+use App\Models\UserSubscription;
+use App\Observers\EInvoiceDocumentObserver;
+use App\Observers\SubscriptionObserver;
+use App\Policies\AuditLogPolicy;
+use App\Policies\ChartOfAccountPolicy;
+use App\Policies\InvoicePolicy;
+use App\Policies\JournalEntryPolicy;
+use App\Policies\PurchaseInvoicePolicy;
+use App\Policies\QuotationPolicy;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Facades\Gate;
-use App\Models\Invoice;
-use App\Models\PurchaseInvoice;
-use App\Models\JournalEntry;
-use App\Models\Quotation;
-use App\Models\ChartOfAccount;
-use App\Models\AuditLog;
-use App\Models\UserSubscription;
-use App\Models\EInvoiceDocument;
-use App\Policies\InvoicePolicy;
-use App\Policies\PurchaseInvoicePolicy;
-use App\Policies\JournalEntryPolicy;
-use App\Policies\QuotationPolicy;
-use App\Policies\ChartOfAccountPolicy;
-use App\Policies\AuditLogPolicy;
-use App\Observers\SubscriptionObserver;
-use App\Observers\EInvoiceDocumentObserver;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -138,13 +138,13 @@ class AppServiceProvider extends ServiceProvider
     {
         try {
             // Check if database connection is available
-            if (!\Illuminate\Support\Facades\Schema::hasTable('system_settings')) {
+            if (! \Illuminate\Support\Facades\Schema::hasTable('system_settings')) {
                 return;
             }
 
             $settings = \App\Models\SystemSetting::getGroup('smtp');
 
-            if (!empty($settings)) {
+            if (! empty($settings)) {
                 config([
                     'mail.default' => $settings['mail_driver'] ?? config('mail.default'),
                     'mail.mailers.smtp.host' => $settings['mail_host'] ?? config('mail.mailers.smtp.host'),

@@ -10,9 +10,7 @@ use RuntimeException;
 
 class CashTransactionPostingRule implements PostingRuleInterface
 {
-    public function __construct(private GLAccountResolver $accounts)
-    {
-    }
+    public function __construct(private GLAccountResolver $accounts) {}
 
     /** @var list<array{cogs_account_id: int|null, inventory_account_id: int|null, amount: float}> */
     private array $costOfSales = [];
@@ -32,7 +30,7 @@ class CashTransactionPostingRule implements PostingRuleInterface
             ? $this->accounts->getAccount('1101')?->id
             : $transaction->bankAccount?->account_id;
 
-        if (!$paymentAccountId) {
+        if (! $paymentAccountId) {
             throw new RuntimeException('Select a bank account linked to the chart of accounts, or configure Cash in Hand (1101).');
         }
 
@@ -62,7 +60,7 @@ class CashTransactionPostingRule implements PostingRuleInterface
         }
 
         $expenseAccountId = $transaction->expenseCategory?->account_id;
-        if (!$expenseAccountId) {
+        if (! $expenseAccountId) {
             throw new RuntimeException('Select an expense category linked to a GL account before posting.');
         }
 
@@ -75,7 +73,7 @@ class CashTransactionPostingRule implements PostingRuleInterface
 
     public function getDescription(Model $transaction): string
     {
-        return ($transaction->isCashSale() ? 'Cash sale ' : 'Cash expense ') . $transaction->number . ' - ' . $transaction->description;
+        return ($transaction->isCashSale() ? 'Cash sale ' : 'Cash expense ').$transaction->number.' - '.$transaction->description;
     }
 
     public function getReference(Model $transaction): string

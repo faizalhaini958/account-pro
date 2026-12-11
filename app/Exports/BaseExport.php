@@ -2,20 +2,20 @@
 
 namespace App\Exports;
 
-use Maatwebsite\Excel\Concerns\FromCollection;
-use Maatwebsite\Excel\Concerns\WithHeadings;
-use Maatwebsite\Excel\Concerns\WithTitle;
-use Maatwebsite\Excel\Concerns\WithStyles;
-use Maatwebsite\Excel\Concerns\ShouldAutoSize;
-use Maatwebsite\Excel\Concerns\WithColumnFormatting;
-use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
-use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 use Illuminate\Support\Collection;
+use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use Maatwebsite\Excel\Concerns\WithHeadings;
+use Maatwebsite\Excel\Concerns\WithStyles;
+use Maatwebsite\Excel\Concerns\WithTitle;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-abstract class BaseExport implements FromCollection, WithHeadings, WithTitle, WithStyles, ShouldAutoSize
+abstract class BaseExport implements FromCollection, ShouldAutoSize, WithHeadings, WithStyles, WithTitle
 {
     protected string $title = 'Report';
+
     protected array $dateRange = [];
+
     protected ?string $tenantName = null;
 
     public function __construct(array $dateRange = [], ?string $tenantName = null)
@@ -87,7 +87,10 @@ abstract class BaseExport implements FromCollection, WithHeadings, WithTitle, Wi
      */
     protected function formatDate($date): string
     {
-        if (!$date) return '-';
+        if (! $date) {
+            return '-';
+        }
+
         return \Carbon\Carbon::parse($date)->format('d/m/Y');
     }
 }

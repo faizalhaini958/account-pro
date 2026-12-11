@@ -49,7 +49,7 @@ class ExpenseCategoryDefaultsTest extends TestCase
     public function test_empty_categories_are_created_from_active_expense_accounts_once_per_tenant(): void
     {
         $defaults = app(ExpenseCategoryDefaults::class);
-        TenantContext::setTenant((new Tenant())->forceFill(['id' => 1]));
+        TenantContext::setTenant((new Tenant)->forceFill(['id' => 1]));
 
         $header = ChartOfAccount::create(['tenant_id' => 1, 'code' => '6000', 'name' => 'EXPENSES', 'type' => 'expense']);
         $account = ChartOfAccount::create(['tenant_id' => 1, 'code' => '6230', 'name' => 'Office Supplies', 'type' => 'expense', 'subtype' => 'operating', 'parent_id' => $header->id]);
@@ -67,7 +67,7 @@ class ExpenseCategoryDefaultsTest extends TestCase
         $this->assertSame('Stationery', $category->fresh()->name);
         $this->assertFalse($category->fresh()->is_active);
 
-        TenantContext::setTenant((new Tenant())->forceFill(['id' => 2]));
+        TenantContext::setTenant((new Tenant)->forceFill(['id' => 2]));
         $this->assertSame(0, ExpenseCategory::count());
         ChartOfAccount::create(['tenant_id' => 2, 'code' => '6230', 'name' => 'Other Tenant Supplies', 'type' => 'expense', 'subtype' => 'operating']);
         $defaults->ensureForCurrentTenant();

@@ -88,9 +88,9 @@ class PermissionMatrixTest extends TestCase
             }
 
             $hasPermission = collect($route->gatherMiddleware())->contains(fn ($m) => is_string($m) && Str::startsWith($m, 'permission:')
-                && !Str::endsWith($m, '.view'));
+                && ! Str::endsWith($m, '.view'));
 
-            if (!$hasPermission) {
+            if (! $hasPermission) {
                 $missing[] = "{$method} {$name}";
             }
         }
@@ -154,7 +154,7 @@ class PermissionMatrixTest extends TestCase
     {
         foreach (Route::getRoutes() as $route) {
             // Route::redirect() routes answer every verb with a redirect and touch nothing.
-            if (!in_array('auth', $route->gatherMiddleware(), true)
+            if (! in_array('auth', $route->gatherMiddleware(), true)
                 || $route->getActionName() === '\\Illuminate\\Routing\\RedirectController') {
                 continue;
             }

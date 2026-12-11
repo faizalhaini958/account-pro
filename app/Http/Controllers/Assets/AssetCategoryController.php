@@ -4,10 +4,8 @@ namespace App\Http\Controllers\Assets;
 
 use App\Http\Controllers\Controller;
 use App\Models\AssetCategory;
-use App\Models\ChartOfAccount;
 use App\Services\TenantContext;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
@@ -26,7 +24,6 @@ class AssetCategoryController extends Controller
             'categories' => $categories,
         ]);
     }
-
 
     public function store(Request $request)
     {
@@ -55,7 +52,6 @@ class AssetCategoryController extends Controller
         return redirect()->route('assets.categories.index')
             ->with('success', 'Asset category created successfully.');
     }
-
 
     public function update(Request $request, AssetCategory $category)
     {
@@ -106,7 +102,7 @@ class AssetCategoryController extends Controller
             AssetCategory::whereIn('id', $ids)->delete();
 
             return redirect()->route('assets.categories.index')
-                ->with('success', count($ids) . ' categories deleted successfully.');
+                ->with('success', count($ids).' categories deleted successfully.');
         }
 
         $category->delete();

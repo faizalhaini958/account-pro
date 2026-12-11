@@ -3,8 +3,8 @@
 namespace Tests\Concerns;
 
 use App\Models\Role;
-use App\Models\Tenant;
 use App\Models\SubscriptionPlan;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Models\UserSubscription;
 use Database\Seeders\RoleSeeder;
@@ -36,7 +36,7 @@ trait CreatesTenantMembers
      */
     protected function subscribe(User $user, string $planCode = 'enterprise', array $attributes = []): UserSubscription
     {
-        if (!SubscriptionPlan::where('code', $planCode)->exists()) {
+        if (! SubscriptionPlan::where('code', $planCode)->exists()) {
             $this->seed(SubscriptionPlanSeeder::class);
         }
 

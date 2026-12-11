@@ -26,9 +26,7 @@ class CheckEInvoiceStatusJob implements ShouldQueue
     /** LHDN status names → ours. */
     private const STATUS_MAP = ['valid' => 'validated', 'validated' => 'validated', 'invalid' => 'rejected', 'rejected' => 'rejected', 'cancelled' => 'cancelled'];
 
-    public function __construct(public EInvoiceDocument $document)
-    {
-    }
+    public function __construct(public EInvoiceDocument $document) {}
 
     public function handle(MyInvoisGateway $gateway): void
     {
@@ -37,13 +35,13 @@ class CheckEInvoiceStatusJob implements ShouldQueue
         }
 
         $tenant = Tenant::find($this->document->tenant_id);
-        if (!$tenant) {
+        if (! $tenant) {
             return;
         }
 
         TenantContext::run($tenant, function () use ($gateway) {
             $document = EInvoiceDocument::find($this->document->id);
-            if (!$document || !$document->uuid || $document->status !== 'submitted') {
+            if (! $document || ! $document->uuid || $document->status !== 'submitted') {
                 return;
             }
 
@@ -58,7 +56,7 @@ class CheckEInvoiceStatusJob implements ShouldQueue
             }
 
             $document->refresh();
-            if (!in_array($document->status, self::FINAL_STATUSES, true)) {
+            if (! in_array($document->status, self::FINAL_STATUSES, true)) {
                 $document->update(array_filter([
                     'status' => $status,
                     'validated_at' => $status === 'validated' ? now() : null,

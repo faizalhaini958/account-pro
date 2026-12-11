@@ -78,17 +78,17 @@ class RealisticSaasDemoSeeder extends Seeder
 
             $profiles = $this->profiles();
             $existingDemoUsers = User::whereNotIn('email', [
-                    'admin@example.com',
-                    'faizal@example.com',
-                    'contact.digit360@gmail.com',
-                ])
+                'admin@example.com',
+                'faizal@example.com',
+                'contact.digit360@gmail.com',
+            ])
                 ->orderBy('id')
                 ->limit(147)
                 ->get();
 
             for ($i = 0; $i < 147; $i++) {
                 $profile = $profiles[$i];
-                $user = $existingDemoUsers[$i] ?? new User();
+                $user = $existingDemoUsers[$i] ?? new User;
                 $user->forceFill([
                     'name' => $profile['name'],
                     'email' => $profile['email'],
@@ -231,7 +231,7 @@ class RealisticSaasDemoSeeder extends Seeder
                 $paidAt = $paidAt->copy()->subMonths($i);
             }
 
-            $reference = 'BK-' . now()->format('Ym') . '-' . str_pad((string) $user->id, 5, '0', STR_PAD_LEFT) . '-' . $i;
+            $reference = 'BK-'.now()->format('Ym').'-'.str_pad((string) $user->id, 5, '0', STR_PAD_LEFT).'-'.$i;
 
             // Without events: demo data must not send payment emails (P3-09 observer).
             Transaction::withoutEvents(fn () => Transaction::create([
@@ -257,7 +257,7 @@ class RealisticSaasDemoSeeder extends Seeder
                 'plan_id' => $plan->id,
                 'subscription_id' => $subscription->id,
                 'gateway' => $gateway,
-                'transaction_id' => 'PENDING-' . $user->id,
+                'transaction_id' => 'PENDING-'.$user->id,
                 'amount' => $price,
                 'currency' => 'MYR',
                 'status' => 'pending',
@@ -301,26 +301,26 @@ class RealisticSaasDemoSeeder extends Seeder
         $profiles = [];
 
         for ($i = 0; $i < 147; $i++) {
-            $name = $firstNames[$i % count($firstNames)] . ' ' . $lastNames[($i * 3) % count($lastNames)];
+            $name = $firstNames[$i % count($firstNames)].' '.$lastNames[($i * 3) % count($lastNames)];
             $industry = $industries[$i % count($industries)];
-            $company = $businessWords[$i % count($businessWords)] . ' ' . $businessWords[($i + 7) % count($businessWords)] . ' ' . $industry[0] . ' Sdn Bhd';
+            $company = $businessWords[$i % count($businessWords)].' '.$businessWords[($i + 7) % count($businessWords)].' '.$industry[0].' Sdn Bhd';
             $cityState = $cities[$i % count($cities)];
             $plan = $plans[$i] ?? $industry[1];
             $cycle = $i % 6 === 0 && $plan !== 'free' ? 'yearly' : 'monthly';
             $price = $this->priceFor($plan, $cycle);
             $emailLocal = Str::slug($name, '.');
-            $domain = Str::slug(str_replace(' Sdn Bhd', '', $company), '') . '.my';
+            $domain = Str::slug(str_replace(' Sdn Bhd', '', $company), '').'.my';
 
             $profiles[] = [
                 'name' => $name,
                 'email' => "{$emailLocal}{$i}@{$domain}",
                 'company' => $company,
-                'company_email' => 'accounts@' . $domain,
-                'phone' => '01' . (($i % 8) + 1) . str_pad((string) (2200000 + ($i * 3179)), 7, '0', STR_PAD_LEFT),
+                'company_email' => 'accounts@'.$domain,
+                'phone' => '01'.(($i % 8) + 1).str_pad((string) (2200000 + ($i * 3179)), 7, '0', STR_PAD_LEFT),
                 'city' => $cityState[0],
                 'state' => $cityState[1],
-                'slug' => 'customer-' . str_pad((string) ($i + 1), 3, '0') . '-' . Str::slug($company),
-                'ssm' => '20' . (20 + ($i % 6)) . str_pad((string) (100000 + $i), 8, '0', STR_PAD_LEFT),
+                'slug' => 'customer-'.str_pad((string) ($i + 1), 3, '0').'-'.Str::slug($company),
+                'ssm' => '20'.(20 + ($i % 6)).str_pad((string) (100000 + $i), 8, '0', STR_PAD_LEFT),
                 'sst' => $i % 4 === 0,
                 'status' => $statuses[$i],
                 'verified' => $i % 11 !== 0,

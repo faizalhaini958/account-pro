@@ -6,9 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\BankAccount;
 use App\Models\ChartOfAccount;
 use App\Models\JournalLine;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
-use Carbon\Carbon;
 
 class CashbookController extends Controller
 {
@@ -39,7 +39,7 @@ class CashbookController extends Controller
             ->get(['id', 'code', 'name']);
 
         // Default to first account if none selected and list is not empty
-        if (!$accountId && count($accounts) > 0) {
+        if (! $accountId && count($accounts) > 0) {
             $accountId = $accounts[0]->id;
         }
 
@@ -52,17 +52,17 @@ class CashbookController extends Controller
             // Asset (Cash/Bank): Debit - Credit
 
             $openingDebit = JournalLine::where('account_id', $accountId)
-                ->whereHas('journalEntry', function($q) use ($startDate) {
+                ->whereHas('journalEntry', function ($q) use ($startDate) {
                     $q->where('date', '<', $startDate)
-                      ->where('status', '!=', 'void');
+                        ->where('status', '!=', 'void');
                 })
                 ->where('type', 'debit')
                 ->sum('amount');
 
             $openingCredit = JournalLine::where('account_id', $accountId)
-                ->whereHas('journalEntry', function($q) use ($startDate) {
+                ->whereHas('journalEntry', function ($q) use ($startDate) {
                     $q->where('date', '<', $startDate)
-                      ->where('status', '!=', 'void');
+                        ->where('status', '!=', 'void');
                 })
                 ->where('type', 'credit')
                 ->sum('amount');
@@ -72,9 +72,9 @@ class CashbookController extends Controller
             // Fetch Transactions
             $lines = JournalLine::with('journalEntry')
                 ->where('account_id', $accountId)
-                ->whereHas('journalEntry', function($q) use ($startDate, $endDate) {
+                ->whereHas('journalEntry', function ($q) use ($startDate, $endDate) {
                     $q->whereBetween('date', [$startDate, $endDate])
-                      ->where('status', '!=', 'void');
+                        ->where('status', '!=', 'void');
                 })
                 ->join('journal_entries', 'journal_lines.journal_entry_id', '=', 'journal_entries.id')
                 ->orderBy('journal_entries.date')

@@ -137,8 +137,8 @@ class RouteSmokeTest extends TestCase
         foreach (Route::getRoutes() as $route) {
             $name = (string) $route->getName();
 
-            if (!in_array('GET', $route->methods(), true)
-                || !in_array('auth', $route->gatherMiddleware(), true)
+            if (! in_array('GET', $route->methods(), true)
+                || ! in_array('auth', $route->gatherMiddleware(), true)
                 || Str::startsWith($name, 'admin.')
                 || array_key_exists($name, self::SKIP)
                 || $route->getActionName() === '\\Illuminate\\Routing\\RedirectController') {
@@ -164,7 +164,7 @@ class RouteSmokeTest extends TestCase
             }
 
             $component = $this->inertiaComponent($response);
-            if ($component !== null && !file_exists(resource_path("js/Pages/{$component}.tsx"))) {
+            if ($component !== null && ! file_exists(resource_path("js/Pages/{$component}.tsx"))) {
                 $failures[] = "{$name}: renders missing page {$component}";
             }
         }
@@ -180,7 +180,7 @@ class RouteSmokeTest extends TestCase
 
         foreach (Route::getRoutes() as $route) {
             $name = (string) $route->getName();
-            if (!Str::startsWith($name, 'admin.') || !in_array('GET', $route->methods(), true) || $route->parameterNames() !== []) {
+            if (! Str::startsWith($name, 'admin.') || ! in_array('GET', $route->methods(), true) || $route->parameterNames() !== []) {
                 continue;
             }
 
@@ -203,7 +203,7 @@ class RouteSmokeTest extends TestCase
             }
 
             $key = $m[1] === 'category' && Str::startsWith((string) $route->getName(), 'assets.') ? 'assets.category' : $m[1];
-            if (!array_key_exists($key, $this->params)) {
+            if (! array_key_exists($key, $this->params)) {
                 $missing = true;
 
                 return '0';

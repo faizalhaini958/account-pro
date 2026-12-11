@@ -15,8 +15,8 @@ use Tests\TestCase;
 
 class InvoiceVoidAndStockTest extends TestCase
 {
-    use \Tests\Concerns\AssertsBooksBalance;
     use RefreshDatabase;
+    use \Tests\Concerns\AssertsBooksBalance;
 
     private function draftInvoice(?Product $product = null, float $qty = 1): Invoice
     {
@@ -42,11 +42,11 @@ class InvoiceVoidAndStockTest extends TestCase
         $invoice = $this->draftInvoice();
 
         $this->post(route('sales.invoices.post', $invoice))->assertSessionHas('success');
-        $report = (new ReportService())->profitAndLoss(Carbon::now()->startOfYear(), Carbon::now()->endOfYear());
+        $report = (new ReportService)->profitAndLoss(Carbon::now()->startOfYear(), Carbon::now()->endOfYear());
         $this->assertEquals(1000, $report['income']['total']);
 
         $this->post(route('sales.invoices.void', $invoice))->assertSessionHas('success');
-        $report = (new ReportService())->profitAndLoss(Carbon::now()->startOfYear(), Carbon::now()->endOfYear());
+        $report = (new ReportService)->profitAndLoss(Carbon::now()->startOfYear(), Carbon::now()->endOfYear());
         $this->assertEquals(0, $report['income']['total']);
     }
 

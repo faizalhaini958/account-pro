@@ -19,7 +19,7 @@ class TenantPolicy
 
     public function update(User $user, Tenant $tenant): Response
     {
-        if (!$user->isActiveMemberOf($tenant->id)) {
+        if (! $user->isActiveMemberOf($tenant->id)) {
             return Response::deny(__('Anda tiada akses ke syarikat ini.'));
         }
 
@@ -30,7 +30,7 @@ class TenantPolicy
 
     public function delete(User $user, Tenant $tenant): Response
     {
-        if (!$user->isActiveMemberOf($tenant->id)) {
+        if (! $user->isActiveMemberOf($tenant->id)) {
             return Response::deny(__('Anda tiada akses ke syarikat ini.'));
         }
 

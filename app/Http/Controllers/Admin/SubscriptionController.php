@@ -16,7 +16,7 @@ class SubscriptionController extends Controller
         if ($request->search) {
             $query->whereHas('user', function ($q) use ($request) {
                 $q->where('name', 'like', "%{$request->search}%")
-                  ->orWhere('email', 'like', "%{$request->search}%");
+                    ->orWhere('email', 'like', "%{$request->search}%");
             });
         }
 
@@ -51,6 +51,7 @@ class SubscriptionController extends Controller
     public function destroy(UserSubscription $subscription)
     {
         $subscription->cancel();
+
         return back()->with('success', 'Subscription cancelled successfully.');
     }
 
@@ -61,12 +62,13 @@ class SubscriptionController extends Controller
         if ($subscription->status === 'cancelled') {
             $subscription->update([
                 'status' => 'active',
-                // strategies for dates: 
+                // strategies for dates:
                 // if it was cancelled but not ended, we just remove cancelled state.
                 // if it was expired, we might need to extend it?
                 // For now, simple status flip.
             ]);
         }
+
         return back()->with('success', 'Subscription resumed successfully.');
     }
 

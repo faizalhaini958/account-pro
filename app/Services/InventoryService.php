@@ -2,10 +2,9 @@
 
 namespace App\Services;
 
+use App\Exceptions\DocumentStateException;
 use App\Models\Product;
 use App\Models\StockMovement;
-use App\Services\TenantContext;
-use App\Exceptions\DocumentStateException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
@@ -89,7 +88,7 @@ class InventoryService
                 if (in_array($movement->type, StockMovement::LAYER_TYPES, true) && round((float) $movement->balance_quantity, 2) < round($qty, 2)) {
                     throw new DocumentStateException(
                         "Stok {$product->name} daripada dokumen ini telah dijual; tidak boleh dibatalkan. "
-                        . '(Units from this document were already sold; it cannot be voided.)'
+                        .'(Units from this document were already sold; it cannot be voided.)'
                     );
                 }
 
@@ -122,7 +121,7 @@ class InventoryService
                             'unit_cost' => $part['unit_cost'],
                             'total_cost' => 0,
                             'balance_quantity' => $part['quantity'],
-                            'reference' => $reference . ' (restored layer)',
+                            'reference' => $reference.' (restored layer)',
                             'source_type' => $movement->source_type,
                             'source_id' => $movement->source_id,
                             'date' => now(),
@@ -216,9 +215,6 @@ class InventoryService
 
     /**
      * Update product's average cost
-     * 
-     * @param Product $product
-     * @return void
      */
     protected function updateAverageCost(Product $product): void
     {
@@ -241,29 +237,25 @@ class InventoryService
 
     /**
      * Adjust stock (for corrections)
-     * 
-     * @param Product $product
-     * @param float $quantity Positive for increase, negative for decrease
-     * @param float $unitCost
-     * @param string $reason
-     * @return StockMovement
+     *
+     * @param  float  $quantity  Positive for increase, negative for decrease
      */
     public function adjustStock(Product $product, float $quantity, float $unitCost, string $reason): StockMovement
     {
         $type = $quantity > 0 ? 'adjustment_in' : 'adjustment_out';
-        
+
         if ($quantity > 0) {
             return $this->stockIn($product, $quantity, $unitCost, $reason, $type);
         } else {
             $result = $this->stockOut($product, abs($quantity), $reason, $type);
+
             return $result['movement'];
         }
     }
 
     /**
      * Get current inventory valuation for a product
-     * 
-     * @param Product $product
+     *
      * @return array ['quantity' => float, 'value' => float, 'average_cost' => float]
      */
     public function getValuation(Product $product): array
@@ -287,13 +279,13 @@ class InventoryService
 
     /**
      * Get total inventory valuation for all products
-     * 
+     *
      * @return array ['total_quantity' => int, 'total_value' => float, 'products' => array]
      */
     public function getTotalValuation(): array
     {
         $tenant = TenantContext::getTenant();
-        
+
         $products = Product::where('type', 'product')
             ->where('track_inventory', true)
             ->where('current_stock', '>', 0)
@@ -305,10 +297,10 @@ class InventoryService
 
         foreach ($products as $product) {
             $valuation = $this->getValuation($product);
-            
+
             $totalValue += $valuation['value'];
             $totalQuantity += $valuation['quantity'];
-            
+
             $productDetails[] = [
                 'product_id' => $product->id,
                 'product_name' => $product->name,
@@ -328,9 +320,7 @@ class InventoryService
 
     /**
      * Get stock movement history for a product
-     * 
-     * @param Product $product
-     * @param int $limit
+     *
      * @return \Illuminate\Database\Eloquent\Collection
      */
     public function getMovementHistory(Product $product, int $limit = 50)
@@ -344,10 +334,6 @@ class InventoryService
 
     /**
      * Check if product has sufficient stock
-     * 
-     * @param Product $product
-     * @param float $quantity
-     * @return bool
      */
     public function hasSufficientStock(Product $product, float $quantity): bool
     {
@@ -356,8 +342,7 @@ class InventoryService
 
     /**
      * Get low stock products
-     * 
-     * @param int $threshold
+     *
      * @return \Illuminate\Database\Eloquent\Collection
      */
     public function getLowStockProducts(int $threshold = 10)

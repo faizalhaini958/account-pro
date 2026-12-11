@@ -3,10 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
-use App\Models\Tenant;
-use App\Models\UserSubscription;
 use App\Models\SubscriptionPlan;
+use App\Models\User;
+use App\Models\UserSubscription;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
@@ -163,7 +162,7 @@ class UserManagementController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|email|max:255|unique:users,email,' . $user->id,
+            'email' => 'required|email|max:255|unique:users,email,'.$user->id,
             'password' => ['nullable', 'confirmed', Password::defaults()],
             'status' => 'required|in:active,inactive,banned,pending',
             'is_super_admin' => 'boolean',
@@ -276,7 +275,7 @@ class UserManagementController extends Controller
     {
         $subscription = $user->activeSubscription;
 
-        if (!$subscription) {
+        if (! $subscription) {
             return back()->with('error', 'User has no active subscription.');
         }
 
@@ -308,7 +307,7 @@ class UserManagementController extends Controller
     {
         $impersonatorId = session()->pull('impersonator_id');
 
-        if (!$impersonatorId) {
+        if (! $impersonatorId) {
             return redirect()->route('dashboard');
         }
 
@@ -316,6 +315,7 @@ class UserManagementController extends Controller
 
         if ($impersonator) {
             auth()->login($impersonator);
+
             return redirect()->route('admin.users.index')
                 ->with('success', 'Stopped impersonating user.');
         }

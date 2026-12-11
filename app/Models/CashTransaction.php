@@ -2,16 +2,16 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use App\Traits\Auditable;
 use App\Traits\TenantScoped;
 use App\Traits\TracksUser;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class CashTransaction extends Model
 {
-    use SoftDeletes, TenantScoped, TracksUser, Auditable;
+    use Auditable, SoftDeletes, TenantScoped, TracksUser;
 
     protected $guarded = ['id'];
 

@@ -2,15 +2,15 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use App\Traits\TenantScoped;
 use App\Traits\TracksUser;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AssetDepreciation extends Model
 {
-    use TenantScoped, TracksUser, HasFactory;
+    use HasFactory, TenantScoped, TracksUser;
 
     protected $guarded = ['id'];
 
@@ -86,7 +86,7 @@ class AssetDepreciation extends Model
      */
     public function getDepreciationMethodLabelAttribute(): string
     {
-        return match($this->depreciation_method) {
+        return match ($this->depreciation_method) {
             'straight_line' => 'Straight Line',
             'declining_balance' => 'Declining Balance',
             'sum_of_years' => 'Sum of Years Digits',

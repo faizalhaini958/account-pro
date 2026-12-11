@@ -35,7 +35,6 @@ class QuotationController extends Controller
         ]);
     }
 
-
     public function store(Request $request, \App\Services\NumberingService $numberingService)
     {
         $this->authorize('sales.create');
@@ -93,7 +92,7 @@ class QuotationController extends Controller
             if ($request->boolean('include_signature')) {
                 $tenant = auth()->user()->currentTenant;
                 if ($tenant->signature_path) {
-                    $signatureUrl = asset('storage/' . $tenant->signature_path);
+                    $signatureUrl = asset('storage/'.$tenant->signature_path);
                     $quotation->update([
                         'signature_type' => 'computer_generated',
                         'signature_data' => $signatureUrl,
@@ -137,7 +136,7 @@ class QuotationController extends Controller
             'tenant' => $quotation->tenant,
         ]);
 
-        return $pdf->download('quotation-' . $quotation->number . '.pdf');
+        return $pdf->download('quotation-'.$quotation->number.'.pdf');
     }
 
     public function edit(Quotation $quotation)
@@ -248,7 +247,7 @@ class QuotationController extends Controller
     {
         $this->authorize('sales.approve');
 
-        if (!in_array($quotation->status, ['sent', 'draft'])) {
+        if (! in_array($quotation->status, ['sent', 'draft'])) {
             return back()->with('error', 'Only sent or draft quotations can be marked as accepted.');
         }
 
@@ -261,7 +260,7 @@ class QuotationController extends Controller
     {
         $this->authorize('sales.approve');
 
-        if (!in_array($quotation->status, ['sent', 'accepted'])) {
+        if (! in_array($quotation->status, ['sent', 'accepted'])) {
             return back()->with('error', 'Only sent or accepted quotations can be marked as rejected.');
         }
 
@@ -282,7 +281,7 @@ class QuotationController extends Controller
             if (! in_array($quotation->status, ['sent', 'accepted'], true) || $quotation->converted_to_invoice_id) {
                 throw new \App\Exceptions\DocumentStateException(
                     'Hanya sebut harga yang dihantar atau diterima boleh ditukar, sekali sahaja. '
-                    . '(Only sent or accepted quotations can be converted, once.)'
+                    .'(Only sent or accepted quotations can be converted, once.)'
                 );
             }
 
@@ -326,7 +325,7 @@ class QuotationController extends Controller
         });
 
         return redirect()->route('sales.invoices.index')
-            ->with('success', 'Quotation converted to Invoice ' . $invoice->number);
+            ->with('success', 'Quotation converted to Invoice '.$invoice->number);
     }
 
     /**
@@ -339,12 +338,12 @@ class QuotationController extends Controller
         $tenant = $quotation->tenant;
 
         // Check if company has a signature
-        if (!$tenant->signature_path) {
+        if (! $tenant->signature_path) {
             return back()->with('error', 'No company signature found. Please upload a signature in Company Settings.');
         }
 
         // Use company signature
-        $signatureUrl = asset('storage/' . $tenant->signature_path);
+        $signatureUrl = asset('storage/'.$tenant->signature_path);
 
         $quotation->update([
             'signature_type' => 'computer_generated',

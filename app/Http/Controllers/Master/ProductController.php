@@ -4,12 +4,12 @@ namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
 use App\Models\Product;
-use App\Models\Unit;
 use App\Models\ProductCategory;
-use Illuminate\Http\Request;
-use Inertia\Inertia;
-use Illuminate\Validation\Rule;
+use App\Models\Unit;
 use App\Services\TenantContext;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
 
 class ProductController extends Controller
 {
@@ -27,7 +27,6 @@ class ProductController extends Controller
         ]);
     }
 
-
     public function store(Request $request)
     {
         // D10: inventory.create may create anything; a salesperson (sales.create) may quick-create
@@ -36,7 +35,7 @@ class ProductController extends Controller
         $fullAccess = $user->can('inventory.create');
         abort_unless($fullAccess || $user->can('sales.create'), 403, __('Anda tiada kebenaran untuk menambah produk.'));
 
-        if (!$fullAccess) {
+        if (! $fullAccess) {
             $request->merge(['track_inventory' => false, 'current_stock' => 0]);
         }
 
@@ -159,7 +158,7 @@ class ProductController extends Controller
             }
 
             $inventory = app(\App\Services\InventoryService::class);
-            $reference = 'Adjustment: ' . $validated['reason'];
+            $reference = 'Adjustment: '.$validated['reason'];
             $movement = $qty > 0
                 ? $inventory->stockIn($product, $qty, (float) ($validated['unit_cost'] ?? $product->purchase_cost), $reference, 'adjustment_in', $product)
                 : $inventory->stockOut($product, abs($qty), $reference, 'adjustment_out', $product)['movement'];
@@ -197,7 +196,7 @@ class ProductController extends Controller
             Product::whereIn('id', $ids)->delete();
 
             return redirect()->route('master.products.index')
-                ->with('success', count($ids) . ' product(s) deleted successfully.');
+                ->with('success', count($ids).' product(s) deleted successfully.');
         }
 
         // Single delete

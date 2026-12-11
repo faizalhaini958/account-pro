@@ -59,6 +59,7 @@ class SubscriptionPlan extends Model
     public function getYearlySavings(): float
     {
         $monthlyTotal = $this->price_monthly * 12;
+
         return $monthlyTotal - $this->price_yearly;
     }
 

@@ -19,8 +19,7 @@ class PaymentFailedNotification extends Notification implements ShouldQueue
         public UserSubscription $subscription,
         public float $amount,
         public ?string $reason = null
-    ) {
-    }
+    ) {}
 
     /**
      * Get the notification's delivery channels.

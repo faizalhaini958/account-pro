@@ -2,25 +2,26 @@
 
 namespace Tests\Unit\Services;
 
-use Tests\TestCase;
 use App\Models\Product;
 use App\Models\Tenant;
 use App\Services\InventoryService;
 use App\Services\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
 
 class InventoryServiceTest extends TestCase
 {
     use RefreshDatabase;
 
     private InventoryService $inventoryService;
+
     private Tenant $tenant;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->inventoryService = new InventoryService();
-        
+        $this->inventoryService = new InventoryService;
+
         $this->tenant = Tenant::factory()->create();
         TenantContext::setTenant($this->tenant);
     }
@@ -66,13 +67,13 @@ class InventoryServiceTest extends TestCase
         $result = $this->inventoryService->stockOut($product, 12, 'INV-001');
 
         $this->assertEquals(140.00, $result['cogs']);
-        
+
         $product->refresh();
         $this->assertEquals(3, $product->current_stock); // 15 - 12
-        
+
         // Remaining stock valuation: 3 units @ $20
         $valuation = $this->inventoryService->getValuation($product);
-        $this->assertEquals(60.00, $valuation['value']); 
+        $this->assertEquals(60.00, $valuation['value']);
     }
 
     public function test_get_valuation_calculates_correctly()

@@ -34,20 +34,18 @@ class EnsureSubscriptionActive
         'master.users.destroy',
     ];
 
-    public function __construct(protected SubscriptionLimitService $limits)
-    {
-    }
+    public function __construct(protected SubscriptionLimitService $limits) {}
 
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
         $tenant = TenantContext::getTenant();
 
-        if (!$user || !$tenant || $user->isSuperAdmin() || $request->isMethodSafe()) {
+        if (! $user || ! $tenant || $user->isSuperAdmin() || $request->isMethodSafe()) {
             return $next($request);
         }
 
-        if ($request->routeIs(...self::ALWAYS_ALLOWED) || !$this->limits->isReadOnly($tenant)) {
+        if ($request->routeIs(...self::ALWAYS_ALLOWED) || ! $this->limits->isReadOnly($tenant)) {
             return $next($request);
         }
 

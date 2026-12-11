@@ -28,7 +28,7 @@ class PaymentPostingRule implements PostingRuleInterface
             'account_id' => $apAccountId,
             'debit' => $transaction->amount,
             'credit' => 0,
-            'description' => 'Payment to ' . $transaction->supplier->name,
+            'description' => 'Payment to '.$transaction->supplier->name,
         ];
 
         // Cr: Bank/Cash Account
@@ -42,7 +42,7 @@ class PaymentPostingRule implements PostingRuleInterface
             'account_id' => $bankAccountId,
             'debit' => 0,
             'credit' => $transaction->amount,
-            'description' => 'Payment made to ' . $transaction->supplier->name,
+            'description' => 'Payment made to '.$transaction->supplier->name,
         ];
 
         return $lines;

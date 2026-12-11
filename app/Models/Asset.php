@@ -2,19 +2,19 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use App\Traits\Auditable;
 use App\Traits\TenantScoped;
 use App\Traits\TracksUser;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Carbon\Carbon;
 
 class Asset extends Model
 {
-    use SoftDeletes, TenantScoped, TracksUser, Auditable, HasFactory;
+    use Auditable, HasFactory, SoftDeletes, TenantScoped, TracksUser;
 
     protected $guarded = ['id'];
 
@@ -138,7 +138,7 @@ class Asset extends Model
      */
     public function getStatusLabelAttribute(): string
     {
-        return match($this->status) {
+        return match ($this->status) {
             'active' => 'Active',
             'inactive' => 'Inactive',
             'disposed' => 'Disposed',
@@ -154,7 +154,7 @@ class Asset extends Model
      */
     public function getDepreciationMethodLabelAttribute(): string
     {
-        return match($this->depreciation_method) {
+        return match ($this->depreciation_method) {
             'straight_line' => 'Straight Line',
             'declining_balance' => 'Declining Balance',
             'sum_of_years' => 'Sum of Years Digits',
@@ -174,7 +174,7 @@ class Asset extends Model
 
         $depreciableAmount = $this->purchase_cost - $this->salvage_value;
 
-        return match($this->depreciation_method) {
+        return match ($this->depreciation_method) {
             'straight_line' => $depreciableAmount / $this->useful_life_months,
             'declining_balance' => $this->current_book_value * (($this->depreciation_rate ?? 20) / 100 / 12),
             'sum_of_years' => $this->calculateSumOfYearsDepreciation(),
@@ -227,7 +227,7 @@ class Asset extends Model
      */
     public function getDisposalGainLossAttribute(): ?float
     {
-        if (!$this->disposal_amount) {
+        if (! $this->disposal_amount) {
             return null;
         }
 

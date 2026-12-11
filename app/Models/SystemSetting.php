@@ -3,8 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 
 class SystemSetting extends Model
 {
@@ -25,7 +25,7 @@ class SystemSetting extends Model
         return Cache::remember($cacheKey, now()->addHours(1), function () use ($group, $key, $default) {
             $setting = static::where('group', $group)->where('key', $key)->first();
 
-            if (!$setting) {
+            if (! $setting) {
                 return $default;
             }
 

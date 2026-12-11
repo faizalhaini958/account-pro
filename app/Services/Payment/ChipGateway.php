@@ -26,9 +26,13 @@ use Illuminate\Support\Facades\Log;
 class ChipGateway implements PaymentGatewayInterface
 {
     protected PaymentGateway $gatewayModel;
+
     protected string $brandId;
+
     protected string $apiKey;
+
     protected ?string $webhookSecret;
+
     protected string $baseUrl;
 
     public function __construct(PaymentGateway $gatewayModel)
@@ -45,7 +49,7 @@ class ChipGateway implements PaymentGatewayInterface
 
     public function createPayment(User $user, float $amount, string $currency, array $metadata = []): array
     {
-        $reference = 'ORD-' . time() . '-' . uniqid();
+        $reference = 'ORD-'.time().'-'.uniqid();
 
         // Convert to cents
         $amountCents = (int) round($amount * 100);
@@ -83,7 +87,7 @@ class ChipGateway implements PaymentGatewayInterface
                                 'name' => 'Subscription Plan',
                                 'price' => $amountCents,
                                 'quantity' => 1,
-                            ]
+                            ],
                         ],
                     ],
                     'reference' => $reference,
@@ -106,7 +110,7 @@ class ChipGateway implements PaymentGatewayInterface
                                 'name' => 'Subscription Plan',
                                 'price' => $amountCents,
                                 'quantity' => 1,
-                            ]
+                            ],
                         ],
                     ],
                     'reference' => $reference,
@@ -133,11 +137,10 @@ class ChipGateway implements PaymentGatewayInterface
                 ];
             }
 
-            Log::error('Chip Payment Error: ' . $response->body());
+            Log::error('Chip Payment Error: '.$response->body());
             throw new \Exception('Failed to initiate payment with Chip.');
-
         } catch (\Exception $e) {
-            Log::error('Chip Payment Exception: ' . $e->getMessage());
+            Log::error('Chip Payment Exception: '.$e->getMessage());
             throw $e;
         }
     }
@@ -151,7 +154,7 @@ class ChipGateway implements PaymentGatewayInterface
 
         $id = $request->input('id');
 
-        if (!$id) {
+        if (! $id) {
             throw new \Exception('Invalid callback data: Missing purchase ID');
         }
 
@@ -165,16 +168,16 @@ class ChipGateway implements PaymentGatewayInterface
         $response = Http::withToken($this->apiKey)
             ->get("{$this->baseUrl}/purchases/{$id}/");
 
-        if (!$response->successful()) {
-             Log::error('CHIP: Failed to verify transaction', [
+        if (! $response->successful()) {
+            Log::error('CHIP: Failed to verify transaction', [
                 'purchase_id' => $id,
-                'response' => $response->body()
-             ]);
-             throw new \Exception('Failed to verify transaction with CHIP');
+                'response' => $response->body(),
+            ]);
+            throw new \Exception('Failed to verify transaction with CHIP');
         }
 
         $data = $response->json();
-        if (($data['id'] ?? null) !== $id || !isset($data['payment']['amount'])) {
+        if (($data['id'] ?? null) !== $id || ! isset($data['payment']['amount'])) {
             throw new \Exception('Invalid CHIP purchase response');
         }
         $status = $this->mapStatus($data['status']);
@@ -201,7 +204,7 @@ class ChipGateway implements PaymentGatewayInterface
     {
         $signature = $request->header('X-Signature');
 
-        if (!$signature) {
+        if (! $signature) {
             Log::warning('CHIP: callback received without signature');
             throw new \Exception('Missing webhook signature');
         }
@@ -216,7 +219,7 @@ class ChipGateway implements PaymentGatewayInterface
         $valid = $rawSignature !== false
             && openssl_verify($request->getContent(), $rawSignature, $publicKey, OPENSSL_ALGO_SHA256) === 1;
 
-        if (!$valid) {
+        if (! $valid) {
             Log::warning('CHIP: callback signature verification failed', ['ip' => $request->ip()]);
             throw new \Exception('Invalid webhook signature');
         }

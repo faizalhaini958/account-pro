@@ -15,7 +15,7 @@ return new class extends Migration
             $table->text('value')->nullable();
             $table->string('type')->default('string'); // string, integer, boolean, json
             $table->timestamps();
-            
+
             $table->unique(['tenant_id', 'key']);
         });
     }

@@ -19,12 +19,12 @@ class TenantSwitchController extends Controller
         $user = $request->user();
 
         // Verify user belongs to this tenant
-        if (!$user->isSuperAdmin() && !$user->isActiveMemberOf((int) $validated['tenant_id'])) {
+        if (! $user->isSuperAdmin() && ! $user->isActiveMemberOf((int) $validated['tenant_id'])) {
             abort(403, 'You do not have access to this company.');
         }
 
         $user->update([
-            'current_tenant_id' => $validated['tenant_id']
+            'current_tenant_id' => $validated['tenant_id'],
         ]);
 
         return redirect()->route('dashboard')

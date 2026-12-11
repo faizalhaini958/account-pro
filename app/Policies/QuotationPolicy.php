@@ -14,7 +14,7 @@ class QuotationPolicy extends BasePolicy
      */
     public function markAsSent(User $user, Quotation $quotation): bool
     {
-        if (!$user->hasPermission('sales.edit')) {
+        if (! $user->hasPermission('sales.edit')) {
             return false;
         }
 
@@ -26,7 +26,7 @@ class QuotationPolicy extends BasePolicy
      */
     public function accept(User $user, Quotation $quotation): bool
     {
-        if (!$user->hasPermission('sales.approve')) {
+        if (! $user->hasPermission('sales.approve')) {
             return false;
         }
 
@@ -38,7 +38,7 @@ class QuotationPolicy extends BasePolicy
      */
     public function reject(User $user, Quotation $quotation): bool
     {
-        if (!$user->hasPermission('sales.approve')) {
+        if (! $user->hasPermission('sales.approve')) {
             return false;
         }
 
@@ -50,7 +50,7 @@ class QuotationPolicy extends BasePolicy
      */
     public function convert(User $user, Quotation $quotation): bool
     {
-        if (!$user->hasPermission('sales.create')) {
+        if (! $user->hasPermission('sales.create')) {
             return false;
         }
 
@@ -62,7 +62,7 @@ class QuotationPolicy extends BasePolicy
      */
     public function update(User $user, $quotation): bool
     {
-        if (!$user->hasPermission('sales.edit')) {
+        if (! $user->hasPermission('sales.edit')) {
             return false;
         }
 
@@ -75,7 +75,7 @@ class QuotationPolicy extends BasePolicy
      */
     public function delete(User $user, $quotation): bool
     {
-        if (!$user->hasPermission('sales.delete')) {
+        if (! $user->hasPermission('sales.delete')) {
             return false;
         }
 

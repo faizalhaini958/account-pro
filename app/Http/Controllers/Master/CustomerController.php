@@ -5,9 +5,8 @@ namespace App\Http\Controllers\Master;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
 use Illuminate\Validation\Rule;
-use App\Services\TenantContext;
+use Inertia\Inertia;
 
 class CustomerController extends Controller
 {
@@ -21,7 +20,6 @@ class CustomerController extends Controller
         ]);
     }
 
-
     public function store(Request $request)
     {
         $tenantId = auth()->user()->current_tenant_id;
@@ -29,11 +27,11 @@ class CustomerController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'code' => [
-                'nullable', 
-                'string', 
-                'max:50', 
+                'nullable',
+                'string',
+                'max:50',
                 Rule::unique('customers')
-                    ->where(fn ($query) => $query->where('tenant_id', $tenantId))
+                    ->where(fn ($query) => $query->where('tenant_id', $tenantId)),
             ],
             'email' => 'nullable|email|max:255',
             'phone' => 'nullable|string|max:20',
@@ -53,7 +51,7 @@ class CustomerController extends Controller
 
         $customer = Customer::create($validated);
 
-        if ($request->wantsJson() && !$request->header('X-Inertia')) {
+        if ($request->wantsJson() && ! $request->header('X-Inertia')) {
             return response()->json($customer);
         }
 
@@ -75,12 +73,12 @@ class CustomerController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'code' => [
-                'nullable', 
-                'string', 
-                'max:50', 
+                'nullable',
+                'string',
+                'max:50',
                 Rule::unique('customers')
                     ->ignore($customer->id)
-                    ->where(fn ($query) => $query->where('tenant_id', $tenantId))
+                    ->where(fn ($query) => $query->where('tenant_id', $tenantId)),
             ],
             'email' => 'nullable|email|max:255',
             'phone' => 'nullable|string|max:20',

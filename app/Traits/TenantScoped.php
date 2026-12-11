@@ -33,7 +33,7 @@ trait TenantScoped
         });
 
         static::creating(function (Model $model) {
-            if (!$model->tenant_id) {
+            if (! $model->tenant_id) {
                 if (TenantContext::check()) {
                     $model->tenant_id = TenantContext::getTenantId();
                 } elseif (auth()->check() && auth()->user()->current_tenant_id) {
@@ -41,7 +41,7 @@ trait TenantScoped
                 }
             }
 
-            if (!$model->tenant_id) {
+            if (! $model->tenant_id) {
                 throw new LogicException(sprintf('Cannot create %s without a company: set TenantContext or tenant_id.', $model::class));
             }
         });
@@ -58,6 +58,6 @@ trait TenantScoped
 
     protected static function getQualifiedTenantColumn(): string
     {
-        return (new static())->getTable() . '.tenant_id';
+        return (new static)->getTable().'.tenant_id';
     }
 }

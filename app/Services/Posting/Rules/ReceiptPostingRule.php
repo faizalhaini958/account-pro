@@ -23,7 +23,7 @@ class ReceiptPostingRule implements PostingRuleInterface
 
         // Dr: Bank/Cash Account
         $bankAccountId = $transaction->bankAccount?->account_id;
-        if (!$bankAccountId) {
+        if (! $bankAccountId) {
             throw new \Exception('Bank account not linked to chart of accounts');
         }
 
@@ -31,7 +31,7 @@ class ReceiptPostingRule implements PostingRuleInterface
             'account_id' => $bankAccountId,
             'debit' => $transaction->amount,
             'credit' => 0,
-            'description' => 'Receipt from ' . $transaction->customer->name,
+            'description' => 'Receipt from '.$transaction->customer->name,
         ];
 
         // Cr: Accounts Receivable
@@ -41,7 +41,7 @@ class ReceiptPostingRule implements PostingRuleInterface
             'account_id' => $arAccountId,
             'debit' => 0,
             'credit' => $transaction->amount,
-            'description' => 'Payment received from ' . $transaction->customer->name,
+            'description' => 'Payment received from '.$transaction->customer->name,
         ];
 
         return $lines;

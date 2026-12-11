@@ -8,16 +8,19 @@ use App\Models\Transaction;
 use App\Models\User;
 use App\Models\UserSubscription;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class FreePlanUpgradeTest extends TestCase
 {
     private User $user;
+
     private SubscriptionPlan $free;
+
     private SubscriptionPlan $basic;
+
     private PaymentGateway $gateway;
 
     protected function setUp(): void

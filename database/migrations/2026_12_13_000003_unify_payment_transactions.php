@@ -45,7 +45,7 @@ return new class extends Migration
     /** Copies `payment_transactions` rows not copied yet. Idempotent. */
     public function copyLegacyRows(): void
     {
-        if (!Schema::hasTable('payment_transactions')) {
+        if (! Schema::hasTable('payment_transactions')) {
             return;
         }
 
@@ -71,7 +71,7 @@ return new class extends Migration
                 ? DB::table('user_subscriptions')->where('id', $row->subscription_id)->value('plan_id')
                 : null;
 
-            if (!$planId) {
+            if (! $planId) {
                 Log::warning('P3-09: payment_transactions row not copied (no plan)', ['id' => $row->id]);
 
                 return;

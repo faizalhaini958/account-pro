@@ -24,8 +24,7 @@ class PaymentReminderMail extends Mailable implements ShouldQueue
         public Customer $customer,
         public int $daysOverdue,
         public ?string $pdfPath = null
-    ) {
-    }
+    ) {}
 
     /**
      * Get the message envelope.

@@ -20,8 +20,6 @@ class ExpenseCategoryController extends Controller
             ->orderBy('name')
             ->paginate(10);
 
-
-
         $accounts = ChartOfAccount::selectable()->where('type', 'expense')
             ->orderBy('code')
             ->get();
@@ -31,7 +29,6 @@ class ExpenseCategoryController extends Controller
             'accounts' => $accounts,
         ]);
     }
-
 
     public function store(Request $request)
     {
@@ -45,8 +42,6 @@ class ExpenseCategoryController extends Controller
         ]);
 
         $category = ExpenseCategory::create($validated);
-        
-
 
         return redirect()->route('purchase.expense-categories.index')
             ->with('success', 'Expense Category created successfully.');

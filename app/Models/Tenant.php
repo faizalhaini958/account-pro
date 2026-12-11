@@ -5,14 +5,13 @@ namespace App\Models;
 use App\Observers\TenantObserver;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Model;
-
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[ObservedBy([TenantObserver::class])]
 class Tenant extends Model
 {
-    use SoftDeletes, \Illuminate\Database\Eloquent\Factories\HasFactory;
+    use \Illuminate\Database\Eloquent\Factories\HasFactory, SoftDeletes;
 
     protected $guarded = ['id'];
 
@@ -39,19 +38,17 @@ class Tenant extends Model
         return $this->belongsToMany(User::class)->withPivot('role_id', 'is_active');
     }
 
-
-
     protected function logoUrl(): \Illuminate\Database\Eloquent\Casts\Attribute
     {
         return \Illuminate\Database\Eloquent\Casts\Attribute::make(
-            get: fn () => $this->logo_path ? asset('storage/' . $this->logo_path) : null,
+            get: fn () => $this->logo_path ? asset('storage/'.$this->logo_path) : null,
         );
     }
 
     protected function signatureUrl(): \Illuminate\Database\Eloquent\Casts\Attribute
     {
         return \Illuminate\Database\Eloquent\Casts\Attribute::make(
-            get: fn () => $this->signature_path ? asset('storage/' . $this->signature_path) : null,
+            get: fn () => $this->signature_path ? asset('storage/'.$this->signature_path) : null,
         );
     }
 

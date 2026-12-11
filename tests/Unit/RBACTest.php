@@ -2,32 +2,35 @@
 
 namespace Tests\Unit;
 
-use Tests\TestCase;
-use App\Models\User;
-use App\Models\Tenant;
-use App\Models\Role;
 use App\Models\Permission;
+use App\Models\Role;
+use App\Models\Tenant;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
 
 class RBACTest extends TestCase
 {
     use RefreshDatabase;
 
     private $user;
+
     private $tenant;
+
     private $role;
+
     private $permission;
 
     protected function setUp(): void
     {
         parent::setUp();
-        
+
         $this->tenant = Tenant::factory()->create();
         $this->user = User::factory()->create(['current_tenant_id' => $this->tenant->id]);
-        
+
         $this->role = Role::create(['name' => 'Test Role', 'slug' => 'test_role']);
         $this->permission = Permission::create(['name' => 'View Reports', 'slug' => 'reports.view']);
-        
+
         // Give permission to role
         $this->role->permissions()->attach($this->permission->id);
     }
@@ -70,11 +73,11 @@ class RBACTest extends TestCase
 
         // User not attached to Tenant B yet
         $this->assertFalse($this->user->hasPermission('reports.view'));
-        
+
         // Attach to Tenant B with different role (no permissions)
         $emptyRole = Role::create(['name' => 'Empty', 'slug' => 'empty']);
         $this->user->tenants()->attach($tenantB->id, ['role_id' => $emptyRole->id]);
-        
+
         $this->assertFalse($this->user->hasPermission('reports.view'));
     }
 }

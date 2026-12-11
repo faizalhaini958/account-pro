@@ -2,9 +2,9 @@
 
 namespace App\Services;
 
-use App\Models\User;
-use App\Models\Tenant;
 use App\Models\Invoice;
+use App\Models\Tenant;
+use App\Models\User;
 use Carbon\Carbon;
 
 class SubscriptionLimitService
@@ -12,14 +12,13 @@ class SubscriptionLimitService
     /**
      * Check if user can create a new company
      *
-     * @param User $user
      * @return array ['allowed' => bool, 'message' => string, 'current' => int, 'limit' => int]
      */
     public function canCreateCompany(User $user): array
     {
         $subscription = $user->activeSubscription;
 
-        if (!$subscription || !$subscription->plan) {
+        if (! $subscription || ! $subscription->plan) {
             return [
                 'allowed' => false,
                 'message' => 'No active subscription found. Please subscribe to a plan to create companies.',
@@ -52,15 +51,14 @@ class SubscriptionLimitService
     /**
      * Check if a tenant can add a new user
      *
-     * @param Tenant $tenant
-     * @param User $owner User who owns the tenant (to check their subscription)
+     * @param  User  $owner  User who owns the tenant (to check their subscription)
      * @return array ['allowed' => bool, 'message' => string, 'current' => int, 'limit' => int]
      */
     public function canAddUser(Tenant $tenant, User $owner): array
     {
         $subscription = $owner->activeSubscription;
 
-        if (!$subscription || !$subscription->plan) {
+        if (! $subscription || ! $subscription->plan) {
             return [
                 'allowed' => false,
                 'message' => 'No active subscription found. Please subscribe to a plan to add users.',
@@ -93,15 +91,14 @@ class SubscriptionLimitService
     /**
      * Check if a tenant can create a new invoice this month
      *
-     * @param Tenant $tenant
-     * @param User $owner User who owns the tenant (to check their subscription)
+     * @param  User  $owner  User who owns the tenant (to check their subscription)
      * @return array ['allowed' => bool, 'message' => string, 'current' => int, 'limit' => int|null]
      */
     public function canCreateInvoice(Tenant $tenant, User $owner): array
     {
         $subscription = $owner->activeSubscription;
 
-        if (!$subscription || !$subscription->plan) {
+        if (! $subscription || ! $subscription->plan) {
             return [
                 'allowed' => false,
                 'message' => 'No active subscription found. Please subscribe to a plan to create invoices.',
@@ -148,9 +145,6 @@ class SubscriptionLimitService
 
     /**
      * Get the owner of a tenant (first user with owner role or first user)
-     *
-     * @param Tenant $tenant
-     * @return User|null
      */
     public function getTenantOwner(Tenant $tenant): ?User
     {
@@ -180,11 +174,11 @@ class SubscriptionLimitService
     {
         $owner = $this->getTenantOwner($tenant);
 
-        if (!$owner || $owner->isSuperAdmin()) {
+        if (! $owner || $owner->isSuperAdmin()) {
             return false;
         }
 
-        return $owner->subscriptions()->exists() && !$owner->activeSubscription()->exists();
+        return $owner->subscriptions()->exists() && ! $owner->activeSubscription()->exists();
     }
 
     /**

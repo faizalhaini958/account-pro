@@ -36,14 +36,14 @@ class CheckTenant
         /** @var User|null $user */
         $user = $request->user();
 
-        if (!$user) {
+        if (! $user) {
             return $next($request);
         }
 
         $tenant = $this->resolveTenant($user);
         TenantContext::setTenant($tenant);
 
-        if (!$tenant && $this->routeNeedsTenant($request)) {
+        if (! $tenant && $this->routeNeedsTenant($request)) {
             $message = __('Anda tiada akses ke mana-mana syarikat.');
 
             if ($request->expectsJson()) {
@@ -90,10 +90,10 @@ class CheckTenant
     {
         $route = $request->route();
 
-        if (!$route || !in_array('auth', $route->gatherMiddleware(), true)) {
+        if (! $route || ! in_array('auth', $route->gatherMiddleware(), true)) {
             return false;
         }
 
-        return !$request->routeIs(...self::TENANT_FREE_ROUTES);
+        return ! $request->routeIs(...self::TENANT_FREE_ROUTES);
     }
 }

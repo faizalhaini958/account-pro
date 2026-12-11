@@ -2,8 +2,8 @@
 
 namespace App\Observers;
 
-use App\Models\Role;
 use App\Models\AuditLog;
+use App\Models\Role;
 use App\Services\TenantContext;
 
 class RoleObserver

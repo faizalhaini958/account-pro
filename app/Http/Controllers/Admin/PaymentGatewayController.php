@@ -107,10 +107,11 @@ class PaymentGatewayController extends Controller
     public function toggle(PaymentGateway $gateway)
     {
         $gateway->update([
-            'is_active' => !$gateway->is_active,
+            'is_active' => ! $gateway->is_active,
         ]);
 
         $status = $gateway->is_active ? 'activated' : 'deactivated';
+
         return back()->with('success', "Payment gateway {$status} successfully.");
     }
 
@@ -133,7 +134,7 @@ class PaymentGatewayController extends Controller
                 return back()->with('error', $result['message']);
             }
         } catch (\Exception $e) {
-            return back()->with('error', 'Gateway test failed: ' . $e->getMessage());
+            return back()->with('error', 'Gateway test failed: '.$e->getMessage());
         }
     }
 

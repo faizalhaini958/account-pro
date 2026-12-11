@@ -3,16 +3,15 @@
 namespace App\Http\Controllers\Sales;
 
 use App\Exceptions\DocumentStateException;
+use App\Http\Controllers\Controller;
 use App\Models\CreditNote;
 use App\Models\Invoice;
 use App\Models\JournalEntry;
 use App\Services\Posting\GLAccountResolver;
 use App\Services\Posting\Rules\CreditNotePostingRule;
 use App\Services\PostingService;
-use Illuminate\Support\Facades\DB;
-
-use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 
 class CreditNoteController extends Controller
@@ -27,7 +26,7 @@ class CreditNoteController extends Controller
 
         $customers = \App\Models\Customer::orderBy('name')->select('id', 'name', 'company_name')->get();
         $products = \App\Models\Product::where('is_active', true)->orderBy('name')->select('id', 'name', 'sku', 'retail_price', 'unit_id')->get();
-        
+
         $invoices = \App\Models\Invoice::whereIn('status', ['posted', 'partial', 'paid', 'overdue'])
             ->orderBy('number', 'desc')
             ->select('id', 'number', 'customer_id', 'date', 'total', 'outstanding_amount')
@@ -40,7 +39,6 @@ class CreditNoteController extends Controller
             'invoices' => $invoices,
         ]);
     }
-
 
     public function store(Request $request)
     {
@@ -127,7 +125,7 @@ class CreditNoteController extends Controller
 
         $customers = \App\Models\Customer::orderBy('name')->select('id', 'name', 'company_name')->get();
         $products = \App\Models\Product::where('is_active', true)->orderBy('name')->select('id', 'name', 'sku', 'retail_price')->get();
-        
+
         $invoices = \App\Models\Invoice::whereIn('status', ['posted', 'partial', 'paid', 'overdue'])
             ->orderBy('number', 'desc')
             ->select('id', 'number', 'date', 'total', 'outstanding_amount', 'customer_id')
@@ -288,7 +286,7 @@ class CreditNoteController extends Controller
                 ->where('reference_number', 'not like', 'REV-%')
                 ->first();
             if ($entry) {
-                $postingService->reverse($entry, 'Void Credit Note #' . $creditNote->number, false);
+                $postingService->reverse($entry, 'Void Credit Note #'.$creditNote->number, false);
             }
 
             $creditNote->update(['status' => 'void']);
@@ -309,6 +307,6 @@ class CreditNoteController extends Controller
             'tenant' => $creditNote->tenant,
         ]);
 
-        return $pdf->download('credit-note-' . $creditNote->number . '.pdf');
+        return $pdf->download('credit-note-'.$creditNote->number.'.pdf');
     }
 }

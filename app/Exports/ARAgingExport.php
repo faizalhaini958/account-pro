@@ -3,13 +3,13 @@
 namespace App\Exports;
 
 use App\Models\Customer;
-use App\Models\Invoice;
-use Illuminate\Support\Collection;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 
 class ARAgingExport extends BaseExport
 {
     protected string $title = 'AR Aging Report';
+
     protected ?string $asOfDate = null;
 
     public function __construct(
@@ -40,16 +40,16 @@ class ARAgingExport extends BaseExport
 
         $customers = Customer::with(['invoices' => function ($query) use ($asOfDate) {
             $query->where('date', '<=', $asOfDate)
-                  ->where('status', 'posted')
-                  ->whereColumn('amount_paid', '<', 'total');
+                ->where('status', 'posted')
+                ->whereColumn('amount_paid', '<', 'total');
         }])
-        ->whereHas('invoices', function ($query) use ($asOfDate) {
-            $query->where('date', '<=', $asOfDate)
-                  ->where('status', 'posted')
-                  ->whereColumn('amount_paid', '<', 'total');
-        })
-        ->orderBy('name')
-        ->get();
+            ->whereHas('invoices', function ($query) use ($asOfDate) {
+                $query->where('date', '<=', $asOfDate)
+                    ->where('status', 'posted')
+                    ->whereColumn('amount_paid', '<', 'total');
+            })
+            ->orderBy('name')
+            ->get();
 
         $data = collect();
         $totals = [

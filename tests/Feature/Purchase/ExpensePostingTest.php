@@ -23,8 +23,8 @@ use Tests\TestCase;
 /** P2-11 + decision D7: expenses post to the GL on save; edits reverse and repost; delete = void. */
 class ExpensePostingTest extends TestCase
 {
-    use \Tests\Concerns\AssertsBooksBalance;
     use RefreshDatabase;
+    use \Tests\Concerns\AssertsBooksBalance;
 
     private Tenant $tenant;
 

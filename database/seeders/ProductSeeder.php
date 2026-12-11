@@ -61,7 +61,7 @@ class ProductSeeder extends Seeder
             'is_active' => true,
         ]);
 
-         Product::create([
+        Product::create([
             'tenant_id' => 1,
             'name' => 'USB-C Cable (2m)',
             'sku' => 'PHY-CABLE-001',

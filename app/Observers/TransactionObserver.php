@@ -31,7 +31,7 @@ class TransactionObserver
     {
         $status = $transaction->status;
 
-        if ($status === $oldStatus || !in_array($status, ['success', 'failed'], true)) {
+        if ($status === $oldStatus || ! in_array($status, ['success', 'failed'], true)) {
             return;
         }
 
@@ -41,7 +41,7 @@ class TransactionObserver
                 ? UserSubscription::with('plan')->find($transaction->subscription_id)
                 : UserSubscription::with('plan')->where('user_id', $transaction->user_id)->latest('id')->first();
 
-            if (!$user || !$subscription) {
+            if (! $user || ! $subscription) {
                 return;
             }
 

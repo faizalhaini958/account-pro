@@ -20,7 +20,7 @@ class QuotationItemFactory extends Factory
     {
         $quantity = fake()->numberBetween(1, 10);
         $unitPrice = fake()->randomFloat(2, 10, 500);
-        
+
         return [
             'quotation_id' => Quotation::factory(),
             'product_id' => Product::factory(),

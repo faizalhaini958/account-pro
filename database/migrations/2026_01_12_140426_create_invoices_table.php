@@ -35,7 +35,7 @@ return new class extends Migration
             $table->timestamp('posted_at')->nullable();
             $table->timestamps();
             $table->softDeletes();
-            
+
             $table->index(['tenant_id', 'number']);
             $table->index(['tenant_id', 'status']);
             $table->index(['tenant_id', 'date']);

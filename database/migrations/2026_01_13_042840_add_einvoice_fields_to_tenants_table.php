@@ -16,13 +16,13 @@ return new class extends Migration
             $table->string('myinvois_client_id')->nullable();
             $table->string('myinvois_client_secret')->nullable();
             $table->boolean('myinvois_sandbox_mode')->default(true);
-            
+
             // Company Registration Details
             $table->string('tin')->nullable()->comment('Tax Identification Number');
             $table->string('brn')->nullable()->comment('Business Registration Number');
             $table->string('sst_registration_number')->nullable();
             $table->boolean('is_sst_registered')->default(false);
-            
+
             // e-Invoice Settings
             $table->boolean('einvoice_enabled')->default(false);
             $table->string('einvoice_classification')->nullable()->comment('Industry classification code');

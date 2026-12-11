@@ -71,7 +71,7 @@ class SendPaymentReminders extends Command
                 }
 
                 $email = $invoice->customer?->email;
-                if (!$email) {
+                if (! $email) {
                     return;
                 }
 

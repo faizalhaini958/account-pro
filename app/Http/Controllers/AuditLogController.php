@@ -42,8 +42,8 @@ class AuditLogController extends Controller
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
-                $q->whereRaw("CAST(old_values AS CHAR) LIKE ?", ["%{$search}%"])
-                  ->orWhereRaw("CAST(new_values AS CHAR) LIKE ?", ["%{$search}%"]);
+                $q->whereRaw('CAST(old_values AS CHAR) LIKE ?', ["%{$search}%"])
+                    ->orWhereRaw('CAST(new_values AS CHAR) LIKE ?', ["%{$search}%"]);
             });
         }
 
@@ -57,6 +57,7 @@ class AuditLogController extends Controller
             $log->event = $log->action;
             $log->auditable_type = $log->model_type;
             $log->auditable_id = $log->model_id;
+
             return $log;
         });
 
@@ -129,7 +130,7 @@ class AuditLogController extends Controller
 
         $logs = $query->limit(10000)->get();
 
-        $filename = 'audit-logs-' . now()->format('Y-m-d-His') . '.xlsx';
+        $filename = 'audit-logs-'.now()->format('Y-m-d-His').'.xlsx';
 
         return \Maatwebsite\Excel\Facades\Excel::download(
             new \App\Exports\AuditLogExport($logs),

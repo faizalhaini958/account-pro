@@ -16,7 +16,7 @@ class PurchaseInvoiceFactory extends Factory
         return [
             'tenant_id' => Tenant::factory(),
             'supplier_id' => Supplier::factory(),
-            'number' => 'PINV-' . $this->faker->unique()->numberBetween(1000, 9999),
+            'number' => 'PINV-'.$this->faker->unique()->numberBetween(1000, 9999),
             'date' => now(),
             'due_date' => now()->addDays(30),
             'status' => 'draft',

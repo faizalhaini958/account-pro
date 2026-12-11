@@ -16,7 +16,7 @@ return new class extends Migration
             $table->decimal('amount', 15, 2);
             $table->text('description')->nullable();
             $table->timestamps();
-            
+
             $table->index('journal_entry_id');
             $table->index('account_id');
         });

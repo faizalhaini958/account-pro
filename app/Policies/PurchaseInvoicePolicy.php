@@ -14,7 +14,7 @@ class PurchaseInvoicePolicy extends BasePolicy
      */
     public function post(User $user, PurchaseInvoice $invoice): bool
     {
-        if (!$user->hasPermission('purchases.approve')) {
+        if (! $user->hasPermission('purchases.approve')) {
             return false;
         }
 
@@ -26,7 +26,7 @@ class PurchaseInvoicePolicy extends BasePolicy
      */
     public function void(User $user, PurchaseInvoice $invoice): bool
     {
-        if (!$user->hasPermission('purchases.approve')) {
+        if (! $user->hasPermission('purchases.approve')) {
             return false;
         }
 
@@ -38,7 +38,7 @@ class PurchaseInvoicePolicy extends BasePolicy
      */
     public function update(User $user, $invoice): bool
     {
-        if (!$user->hasPermission('purchases.edit')) {
+        if (! $user->hasPermission('purchases.edit')) {
             return false;
         }
 
@@ -50,7 +50,7 @@ class PurchaseInvoicePolicy extends BasePolicy
      */
     public function delete(User $user, $invoice): bool
     {
-        if (!$user->hasPermission('purchases.delete')) {
+        if (! $user->hasPermission('purchases.delete')) {
             return false;
         }
 

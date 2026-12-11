@@ -107,7 +107,7 @@ class SmtpSettingsController extends Controller
 
             return back()->with('success', 'Test email sent successfully! Please check your inbox.');
         } catch (\Exception $e) {
-            return back()->with('error', 'Failed to send test email: ' . $e->getMessage());
+            return back()->with('error', 'Failed to send test email: '.$e->getMessage());
         }
     }
 }

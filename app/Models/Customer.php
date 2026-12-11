@@ -2,11 +2,10 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use App\Traits\TenantScoped;
 use App\Traits\TracksUser;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Customer extends Model
@@ -21,6 +20,7 @@ class Customer extends Model
         'credit_limit' => 'integer',
         'credit_days' => 'integer',
     ];
+
     protected function tin(): \Illuminate\Database\Eloquent\Casts\Attribute
     {
         return \Illuminate\Database\Eloquent\Casts\Attribute::make(
@@ -54,6 +54,7 @@ class Customer extends Model
         return \Illuminate\Database\Eloquent\Casts\Attribute::make(
             get: function () {
                 $lines = explode("\n", $this->address ?? '');
+
                 return $lines[0] ?? '';
             },
         );
@@ -64,6 +65,7 @@ class Customer extends Model
         return \Illuminate\Database\Eloquent\Casts\Attribute::make(
             get: function () {
                 $lines = explode("\n", $this->address ?? '');
+
                 return $lines[1] ?? '';
             },
         );
@@ -74,6 +76,7 @@ class Customer extends Model
         return \Illuminate\Database\Eloquent\Casts\Attribute::make(
             get: function () {
                 $lines = explode("\n", $this->address ?? '');
+
                 return $lines[2] ?? '';
             },
         );

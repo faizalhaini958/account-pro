@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Master;
 use App\Http\Controllers\Controller;
 use App\Models\ProductCategory;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
 use Illuminate\Validation\Rule;
+use Inertia\Inertia;
 
 class ProductCategoryController extends Controller
 {
@@ -15,7 +15,7 @@ class ProductCategoryController extends Controller
         $categories = ProductCategory::with('parent')
             ->orderBy('name')
             ->get();
-        
+
         $parents = ProductCategory::whereNull('parent_id')
             ->where('is_active', true)
             ->orderBy('name')
@@ -27,19 +27,18 @@ class ProductCategoryController extends Controller
         ]);
     }
 
-
     public function store(Request $request)
     {
         $tenantId = auth()->user()->current_tenant_id;
 
         $validated = $request->validate([
             'name' => [
-                'required', 
-                'string', 
-                'max:255', 
+                'required',
+                'string',
+                'max:255',
                 Rule::unique('product_categories')
                     ->where(fn ($query) => $query->where('tenant_id', $tenantId))
-                    ->withoutTrashed()
+                    ->withoutTrashed(),
             ],
             'description' => 'nullable|string',
             'parent_id' => 'nullable|tenant_exists:product_categories,id',
@@ -74,13 +73,13 @@ class ProductCategoryController extends Controller
 
         $validated = $request->validate([
             'name' => [
-                'required', 
-                'string', 
-                'max:255', 
+                'required',
+                'string',
+                'max:255',
                 Rule::unique('product_categories')
                     ->ignore($category->id)
                     ->where(fn ($query) => $query->where('tenant_id', $tenantId))
-                    ->withoutTrashed()
+                    ->withoutTrashed(),
             ],
             'description' => 'nullable|string',
             'parent_id' => 'nullable|tenant_exists:product_categories,id',
@@ -98,22 +97,22 @@ class ProductCategoryController extends Controller
         // Check if bulk delete
         if ($request->has('ids')) {
             $ids = $request->input('ids');
-            
+
             // Check if any category has children
             $hasChildren = ProductCategory::whereIn('id', $ids)
                 ->whereHas('children')
                 ->exists();
-                
+
             if ($hasChildren) {
                 return back()->with('error', 'Cannot delete categories with sub-categories.');
             }
-            
+
             ProductCategory::whereIn('id', $ids)->delete();
-            
+
             return redirect()->route('master.categories.index')
-                ->with('success', count($ids) . ' categor' . (count($ids) > 1 ? 'ies' : 'y') . ' deleted successfully.');
+                ->with('success', count($ids).' categor'.(count($ids) > 1 ? 'ies' : 'y').' deleted successfully.');
         }
-        
+
         // Single delete
         if ($category->children()->exists()) {
             return back()->with('error', 'Cannot delete category with sub-categories. Delete them first or reassign them.');

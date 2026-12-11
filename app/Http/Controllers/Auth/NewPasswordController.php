@@ -53,7 +53,7 @@ class NewPasswordController extends Controller
 
                 // The reset link was delivered to this address, which proves the user owns it
                 // (accounts created by a company invitation are verified this way).
-                if (!$user->hasVerifiedEmail()) {
+                if (! $user->hasVerifiedEmail()) {
                     $user->markEmailAsVerified();
                 }
 

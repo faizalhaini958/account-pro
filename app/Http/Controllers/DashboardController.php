@@ -5,10 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Invoice;
 use App\Models\Product;
 use App\Models\PurchaseInvoice;
-use Illuminate\Http\Request;
-use Inertia\Inertia;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 
 class DashboardController extends Controller
 {

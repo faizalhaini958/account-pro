@@ -21,8 +21,7 @@ class AddedToCompanyNotification extends Notification implements ShouldQueue
         public string $roleName,
         public string $addedByName,
         public ?string $setPasswordUrl = null,
-    ) {
-    }
+    ) {}
 
     public function via(object $notifiable): array
     {

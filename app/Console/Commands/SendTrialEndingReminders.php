@@ -35,7 +35,7 @@ class SendTrialEndingReminders extends Command
                 $milestone = min(array_filter(self::MILESTONES, fn (int $m) => $daysLeft <= $m));
                 $alreadySent = $subscription->trial_reminder_days_sent;
 
-                if (!$subscription->user || ($alreadySent !== null && $alreadySent <= $milestone)) {
+                if (! $subscription->user || ($alreadySent !== null && $alreadySent <= $milestone)) {
                     return;
                 }
 

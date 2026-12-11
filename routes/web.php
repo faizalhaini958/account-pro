@@ -2,7 +2,6 @@
 
 use App\Http\Controllers\ProfileController;
 use App\Models\SubscriptionPlan;
-use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -14,6 +13,7 @@ Route::get('/', function () {
     // Mark the most popular plan (usually the middle-tier one)
     $plans = $plans->map(function ($plan, $index) use ($plans) {
         $plan->is_popular = $index === 1 && $plans->count() >= 3; // Second plan if 3+ plans
+
         return $plan;
     });
 
@@ -208,10 +208,12 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
 
     // Inventory Module
     Route::prefix('inventory')->name('inventory.')->middleware('permission:inventory.view')->group(function () {
-         // D10: store is decided in the controller (inventory.create, or sales.create for non-stock items).
-         Route::resource('products', \App\Http\Controllers\Master\ProductController::class)->except(['create', 'show'])->permissions('inventory', ['store' => null]);
-         Route::resource('categories', \App\Http\Controllers\Master\ProductCategoryController::class)->parameters(['categories' => 'category'])->except(['create', 'show'])->permissions('inventory');
-         Route::get('movements', function () { return Inertia::render('Inventory/Movements/Index'); })->name('movements.index');
+        // D10: store is decided in the controller (inventory.create, or sales.create for non-stock items).
+        Route::resource('products', \App\Http\Controllers\Master\ProductController::class)->except(['create', 'show'])->permissions('inventory', ['store' => null]);
+        Route::resource('categories', \App\Http\Controllers\Master\ProductCategoryController::class)->parameters(['categories' => 'category'])->except(['create', 'show'])->permissions('inventory');
+        Route::get('movements', function () {
+            return Inertia::render('Inventory/Movements/Index');
+        })->name('movements.index');
     });
 
     // Asset Management Module

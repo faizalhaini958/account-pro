@@ -41,7 +41,7 @@ return new class extends Migration
         DB::table('payment_gateways')->orderBy('id')->each(function ($gateway) use ($transform) {
             $config = json_decode((string) $gateway->config, true);
 
-            if (!is_array($config)) {
+            if (! is_array($config)) {
                 return;
             }
 

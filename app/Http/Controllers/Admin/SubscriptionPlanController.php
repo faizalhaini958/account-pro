@@ -101,7 +101,7 @@ class SubscriptionPlanController extends Controller
     public function update(Request $request, SubscriptionPlan $subscriptionPlan)
     {
         $validated = $request->validate([
-            'code' => 'required|string|max:50|unique:subscription_plans,code,' . $subscriptionPlan->id,
+            'code' => 'required|string|max:50|unique:subscription_plans,code,'.$subscriptionPlan->id,
             'name' => 'required|string|max:255',
             'description' => 'nullable|string|max:1000',
             'price_monthly' => 'required|numeric|min:0',
@@ -126,10 +126,11 @@ class SubscriptionPlanController extends Controller
     public function toggle(SubscriptionPlan $subscriptionPlan)
     {
         $subscriptionPlan->update([
-            'is_active' => !$subscriptionPlan->is_active,
+            'is_active' => ! $subscriptionPlan->is_active,
         ]);
 
         $status = $subscriptionPlan->is_active ? 'activated' : 'deactivated';
+
         return back()->with('success', "Plan {$status} successfully.");
     }
 

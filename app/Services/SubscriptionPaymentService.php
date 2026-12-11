@@ -22,19 +22,19 @@ class SubscriptionPaymentService
                 throw new RuntimeException('Verified payment amount or currency does not match the order.');
             }
 
-            if (!in_array($status, ['pending', 'failed', 'success'], true)) {
+            if (! in_array($status, ['pending', 'failed', 'success'], true)) {
                 throw new RuntimeException('Invalid payment status.');
             }
 
             if ($status === 'success') {
                 $subscription = UserSubscription::where('user_id', $payment->user_id)
                     ->latest('id')->lockForUpdate()->first();
-                if (!$subscription) {
+                if (! $subscription) {
                     throw new RuntimeException('Subscription not found for payment.');
                 }
 
                 $cycle = $payment->metadata['billing_cycle'] ?? $subscription->billing_cycle;
-                if (!in_array($cycle, ['monthly', 'yearly'], true)) {
+                if (! in_array($cycle, ['monthly', 'yearly'], true)) {
                     throw new RuntimeException('Invalid billing cycle.');
                 }
 

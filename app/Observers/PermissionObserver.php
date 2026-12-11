@@ -2,8 +2,8 @@
 
 namespace App\Observers;
 
-use App\Models\Permission;
 use App\Models\AuditLog;
+use App\Models\Permission;
 use App\Services\TenantContext;
 
 class PermissionObserver
@@ -54,7 +54,7 @@ class PermissionObserver
         // Permissions are global, but log with current tenant context if available
         $tenantId = TenantContext::getId();
 
-        if (!$tenantId) {
+        if (! $tenantId) {
             // Skip audit logging if no tenant context
             return;
         }

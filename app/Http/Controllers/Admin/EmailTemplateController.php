@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\EmailTemplate;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
-use Illuminate\Http\RedirectResponse;
 
 class EmailTemplateController extends Controller
 {
@@ -19,7 +19,7 @@ class EmailTemplateController extends Controller
         $category = $request->get('category');
 
         $templates = EmailTemplate::query()
-            ->when($category, fn($q) => $q->where('category', $category))
+            ->when($category, fn ($q) => $q->where('category', $category))
             ->orderBy('category')
             ->orderBy('name')
             ->get();
@@ -113,10 +113,10 @@ class EmailTemplateController extends Controller
         return match ($key) {
             'verify-email' => array_merge($baseData, [
                 'user_name' => 'John Doe',
-                'verification_url' => config('app.url') . '/verify-email/sample-token',
+                'verification_url' => config('app.url').'/verify-email/sample-token',
             ]),
             'reset-password' => array_merge($baseData, [
-                'reset_url' => config('app.url') . '/reset-password/sample-token',
+                'reset_url' => config('app.url').'/reset-password/sample-token',
             ]),
             'trial-started' => array_merge($baseData, [
                 'user_name' => 'John Doe',
