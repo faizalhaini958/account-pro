@@ -76,4 +76,16 @@ class AdminDashboardController extends Controller
             ]),
         ]);
     }
+
+    /**
+     * Clear config, route, view and application caches (php artisan optimize:clear) for hosts
+     * without SSH. Super admins only (route group); logged.
+     */
+    public function clearCache()
+    {
+        \Illuminate\Support\Facades\Artisan::call('optimize:clear');
+        \Illuminate\Support\Facades\Log::info('Caches cleared from the admin dashboard', ['user_id' => auth()->id()]);
+
+        return back()->with('success', __('Cache aplikasi telah dikosongkan.'));
+    }
 }

@@ -1,5 +1,6 @@
 import AdminLayout from '@/Layouts/AdminLayout';
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
+import { Button } from '@/Components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card';
 import { Badge } from '@/Components/ui/badge';
 import {
@@ -145,6 +146,18 @@ export default function AdminDashboard({
                         <p className="text-muted-foreground">
                             Queued jobs: {scheduler.pending_jobs} · Failed jobs (last 7 days): {scheduler.failed_jobs}
                         </p>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            className="mt-2"
+                            onClick={() => {
+                                if (confirm('Clear config, route, view and application caches?')) {
+                                    router.post(route('admin.maintenance.clear-cache'), {}, { preserveScroll: true })
+                                }
+                            }}
+                        >
+                            Clear caches
+                        </Button>
                     </CardContent>
                 </Card>
 

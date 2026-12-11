@@ -278,6 +278,8 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
     Route::prefix('admin')->name('admin.')->middleware('super-admin')->group(function () {
         // Admin Dashboard
         Route::get('/', [\App\Http\Controllers\Admin\AdminDashboardController::class, 'index'])->name('dashboard');
+        // P4-04: replaces the unauthenticated public clear-cache.php (for hosts without SSH).
+        Route::post('/maintenance/clear-cache', [\App\Http\Controllers\Admin\AdminDashboardController::class, 'clearCache'])->name('maintenance.clear-cache');
 
         // SMTP Settings
         Route::get('/settings/smtp', [\App\Http\Controllers\Admin\SmtpSettingsController::class, 'index'])->name('settings.smtp');

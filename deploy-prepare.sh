@@ -70,6 +70,9 @@ rsync -av --progress \
   --exclude '.git' \
   --exclude '.env' \
   --exclude 'deployment-package' \
+  --exclude 'deployment-package-archive' \
+  --exclude '/*.zip' \
+  --exclude 'docs/*.zip' \
   --exclude 'tests' \
   --exclude '.env.example' \
   --exclude 'storage/logs/*' \
