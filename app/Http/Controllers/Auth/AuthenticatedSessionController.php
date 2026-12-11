@@ -43,7 +43,7 @@ class AuthenticatedSessionController extends Controller
 
         // Auto-set current tenant if user has tenants but no current tenant set
         if (!$user->current_tenant_id) {
-            $firstTenant = $user->tenants()->first();
+            $firstTenant = $user->activeTenants()->first();
             if ($firstTenant) {
                 $user->update(['current_tenant_id' => $firstTenant->id]);
                 TenantContext::set($firstTenant);

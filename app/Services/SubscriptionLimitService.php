@@ -170,4 +170,41 @@ class SubscriptionLimitService
         // Fallback: return the first user
         return $tenant->users()->first();
     }
+
+    /**
+     * P3-11 / D11: a company is read-only when its owner's subscription history exists but none is
+     * active (expired, cancelled or suspended and not renewed). Owners with no subscription rows at all
+     * (accounts older than subscriptions) are left alone.
+     */
+    public function isReadOnly(Tenant $tenant): bool
+    {
+        $owner = $this->getTenantOwner($tenant);
+
+        if (!$owner || $owner->isSuperAdmin()) {
+            return false;
+        }
+
+        return $owner->subscriptions()->exists() && !$owner->activeSubscription()->exists();
+    }
+
+    /**
+     * Whether everything the user owns fits within a plan's limits (used to downgrade on expiry).
+     */
+    public function fitsPlan(User $user, \App\Models\SubscriptionPlan $plan): bool
+    {
+        $ownerRoleId = \App\Models\Role::where('slug', 'owner')->value('id');
+        $owned = $user->tenants()->wherePivot('role_id', $ownerRoleId)->get();
+
+        if ($owned->count() > $plan->max_tenants) {
+            return false;
+        }
+
+        foreach ($owned as $tenant) {
+            if ($tenant->users()->count() > $plan->max_users_per_tenant) {
+                return false;
+            }
+        }
+
+        return true;
+    }
 }

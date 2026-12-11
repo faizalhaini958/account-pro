@@ -38,6 +38,7 @@ class AppServiceProvider extends ServiceProvider
         Quotation::class => QuotationPolicy::class,
         ChartOfAccount::class => ChartOfAccountPolicy::class,
         AuditLog::class => AuditLogPolicy::class,
+        \App\Models\Tenant::class => \App\Policies\TenantPolicy::class,
     ];
 
     /**
@@ -54,6 +55,28 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // P3-03: `Route::resource(...)->permissions('sales')` guards every resource action with the
+        // matching permission (view / create / edit / delete). `$overrides` maps a resource method to
+        // another permission, or to null when the controller makes that decision itself.
+        \Illuminate\Routing\PendingResourceRegistration::macro('permissions', function (string $module, array $overrides = []) {
+            $actions = [
+                'index' => 'view', 'show' => 'view',
+                'create' => 'create', 'store' => 'create',
+                'edit' => 'edit', 'update' => 'edit',
+                'destroy' => 'delete',
+            ];
+
+            foreach ($actions as $method => $action) {
+                $permission = array_key_exists($method, $overrides) ? $overrides[$method] : "{$module}.{$action}";
+
+                if ($permission !== null) {
+                    $this->middlewareFor($method, "permission:{$permission}");
+                }
+            }
+
+            return $this;
+        });
+
         // `tenant_exists:table,column` — like `exists`, but the row must belong to the current
         // tenant. Fails closed when there is no tenant context.
         \Illuminate\Support\Facades\Validator::extend('tenant_exists', function ($attribute, $value, $parameters) {
@@ -90,6 +113,10 @@ class AppServiceProvider extends ServiceProvider
         foreach ($this->policies as $model => $policy) {
             Gate::policy($model, $policy);
         }
+
+        // User management inside a company (P3-04).
+        Gate::define('tenant-users.assign-role', [\App\Policies\TenantUserPolicy::class, 'assignRole']);
+        Gate::define('tenant-users.manage', [\App\Policies\TenantUserPolicy::class, 'manage']);
 
         Gate::before(function ($user, $ability) {
             return $user->isSuperAdmin() ? true : null;

@@ -17,14 +17,15 @@ class AuditLogNavigationTest extends TestCase
 
     public function test_audit_log_page_loads_with_the_actual_table_columns(): void
     {
-        $admin = User::factory()->create(['is_super_admin' => true]);
+        // Tenant pages need a company, even for a super admin (P3-01).
+        $admin = User::factory()->create(['is_super_admin' => true, 'current_tenant_id' => Tenant::factory()->create()->id]);
 
         $this->actingAs($admin)->get('/audit-logs')->assertOk();
     }
 
     public function test_reports_index_loads_from_its_separate_route(): void
     {
-        $admin = User::factory()->create(['is_super_admin' => true]);
+        $admin = User::factory()->create(['is_super_admin' => true, 'current_tenant_id' => Tenant::factory()->create()->id]);
 
         $this->actingAs($admin)->get('/reports')->assertOk();
     }

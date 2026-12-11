@@ -4,69 +4,87 @@ namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
 use App\Models\Role;
+use App\Models\Tenant;
 use App\Models\User;
-use App\Services\TenantContext;
+use App\Notifications\AddedToCompanyNotification;
+use App\Observers\UserRoleObserver;
+use App\Policies\TenantUserPolicy;
 use App\Services\SubscriptionLimitService;
+use App\Services\TenantContext;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
 
+/**
+ * Users of the current company.
+ *
+ * P3-01/P3-02: removing or deactivating a member takes effect on their next request.
+ * P3-04: no role escalation (TenantUserPolicy), no self-edit, always one active Owner.
+ */
 class TenantUserController extends Controller
 {
     public function index()
     {
-        // 1. Check Permission
-        if (!auth()->user()->can('users.view')) {
-            abort(403, 'Unauthorized action.');
-        }
+        $this->authorize('users.view');
 
         $tenant = TenantContext::getTenant();
+        $actor = auth()->user();
 
         $query = $tenant->users()->withPivot('role_id', 'is_active');
 
         // Hide Super Admins if current user is not Super Admin
-        if (!auth()->user()->isSuperAdmin()) {
+        if (!$actor->isSuperAdmin()) {
             $query->where('is_super_admin', false);
         }
 
+        $roles = Role::all()->keyBy('id');
+
         $users = $query->get()
-            ->map(function ($user) {
+            ->map(function ($user) use ($roles, $actor, $tenant) {
                 return [
                     'id' => $user->id,
                     'name' => $user->name,
                     'email' => $user->email,
                     'role_id' => $user->pivot->role_id,
-                    'is_active' => $user->pivot->is_active,
-                    'role_name' => Role::find($user->pivot->role_id)?->name ?? 'Unknown',
+                    'is_active' => (bool) $user->pivot->is_active,
+                    'role_name' => $roles->get($user->pivot->role_id)?->name ?? 'Unknown',
+                    'can_manage' => $actor->can('tenant-users.manage', [$tenant, $user]),
                 ];
             });
 
         return Inertia::render('Master/Users/Index', [
             'users' => $users,
-            'roles' => Role::all(),
+            'roles' => TenantUserPolicy::assignableRoles($actor, $tenant),
         ]);
     }
 
     public function create()
     {
-        if (!auth()->user()->can('users.create')) {
-            abort(403, 'Unauthorized action.');
-        }
+        $this->authorize('users.create');
 
         return Inertia::render('Master/Users/Create', [
-            'roles' => Role::where('slug', '!=', 'admin')->get(),
+            'roles' => TenantUserPolicy::assignableRoles(auth()->user(), TenantContext::getTenant()),
         ]);
     }
 
     public function store(Request $request)
     {
-        if (!auth()->user()->can('users.create')) {
-            abort(403, 'Unauthorized action.');
-        }
+        $this->authorize('users.create');
 
         $tenant = TenantContext::getTenant();
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|max:255',
+            'role_id' => 'required|exists:roles,id',
+        ]);
+
+        $role = Role::findOrFail($validated['role_id']);
+        $this->authorize('tenant-users.assign-role', [$tenant, $role]);
 
         // Check subscription limits
         $limitService = new SubscriptionLimitService();
@@ -79,57 +97,57 @@ class TenantUserController extends Controller
             }
         }
 
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'email' => 'required|email|max:255', // Check if exists globally?
-            'role_id' => 'required|exists:roles,id',
-        ]);
-
-        $role = Role::find($validated['role_id']);
-        if ($role->slug === 'admin') {
-             abort(403, 'Cannot assign Admin role.');
-        }
-
-        // Check if user exists globally
-        $user = User::where('email', $validated['email'])->first();
+        $email = Str::lower(trim($validated['email']));
+        $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
+        $setPasswordUrl = null;
 
         if ($user) {
-            // Check if already in tenant
-            if ($tenant->users()->where('user_id', $user->id)->exists()) {
-                return back()->withErrors(['email' => 'User is already a member of this company.']);
+            if ($tenant->users()->whereKey($user->id)->exists()) {
+                return back()->withErrors(['email' => __('Pengguna ini sudah menjadi ahli syarikat ini.')]);
             }
-            // If user doesn't have a current tenant, set it to this one
-            if (!$user->current_tenant_id) {
-                $user->update(['current_tenant_id' => $tenant->id]);
+
+            // P3-10: never attach an account whose owner has not proved the email address.
+            if (!$user->hasVerifiedEmail()) {
+                return back()->withErrors(['email' => __('Akaun dengan e-mel ini belum disahkan. Minta pemiliknya mengesahkan e-mel dahulu.')]);
             }
         } else {
-            // Create new user (Pending invitation logic - for now create with dummy password)
-            $user = User::create([
+            $user = new User([
                 'name' => $validated['name'],
-                'email' => $validated['email'],
-                'password' => Hash::make(Str::random(16)), // Should send invite email
-                'current_tenant_id' => $tenant->id,
+                'email' => $email,
+                'password' => Hash::make(Str::random(40)),
+            ]);
+            $user->forceFill(['current_tenant_id' => $tenant->id])->save();
+
+            $setPasswordUrl = route('password.reset', [
+                'token' => Password::broker()->createToken($user),
+                'email' => $user->email,
             ]);
         }
 
-        // Attach to tenant
         $tenant->users()->attach($user->id, [
-            'role_id' => $validated['role_id'],
+            'role_id' => $role->id,
             'is_active' => true,
         ]);
 
+        if (!$user->current_tenant_id) {
+            $user->forceFill(['current_tenant_id' => $tenant->id])->save();
+        }
+
+        UserRoleObserver::logUserAdded($user, $tenant->id, $role->id);
+
+        $user->notify(new AddedToCompanyNotification($tenant, $role->name, auth()->user()->name, $setPasswordUrl));
+
         return redirect()->route('master.users.index')
-            ->with('success', 'User added to company successfully.');
+            ->with('success', __('Pengguna ditambah ke syarikat. E-mel pemberitahuan telah dihantar.'));
     }
 
     public function edit($userId)
     {
-        if (!auth()->user()->can('users.edit')) {
-            abort(403, 'Unauthorized action.');
-        }
+        $this->authorize('users.edit');
 
         $tenant = TenantContext::getTenant();
         $user = $tenant->users()->findOrFail($userId);
+        $this->authorize('tenant-users.manage', [$tenant, $user]);
 
         return Inertia::render('Master/Users/Edit', [
             'user' => [
@@ -137,17 +155,15 @@ class TenantUserController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'role_id' => $user->pivot->role_id,
-                'is_active' => $user->pivot->is_active,
+                'is_active' => (bool) $user->pivot->is_active,
             ],
-            'roles' => Role::all(),
+            'roles' => TenantUserPolicy::assignableRoles(auth()->user(), $tenant),
         ]);
     }
 
     public function update(Request $request, $userId)
     {
-        if (!auth()->user()->can('users.edit')) {
-            abort(403, 'Unauthorized action.');
-        }
+        $this->authorize('users.edit');
 
         $validated = $request->validate([
             'role_id' => 'required|exists:roles,id',
@@ -155,47 +171,101 @@ class TenantUserController extends Controller
         ]);
 
         $tenant = TenantContext::getTenant();
+        $targetUser = $tenant->users()->findOrFail($userId);
+        $this->authorize('tenant-users.manage', [$tenant, $targetUser]);
 
-        // Security Check: Cannot edit Super Admin unless you are one
-        $targetUser = User::findOrFail($userId);
-        if ($targetUser->isSuperAdmin() && !auth()->user()->isSuperAdmin()) {
-             abort(403, 'You cannot modify a Super Administrator.');
-        }
+        $role = Role::findOrFail($validated['role_id']);
+        $this->authorize('tenant-users.assign-role', [$tenant, $role]);
 
-        // Prevent removing last admin?
-        // Logic omitted for brevity, but should be considered.
+        $isActive = (bool) ($validated['is_active'] ?? $targetUser->pivot->is_active);
+        $oldRoleId = $targetUser->pivot->role_id ? (int) $targetUser->pivot->role_id : null;
 
-        $tenant->users()->updateExistingPivot($userId, [
-            'role_id' => $validated['role_id'],
-            'is_active' => $validated['is_active'],
-        ]);
+        DB::transaction(function () use ($tenant, $targetUser, $role, $isActive) {
+            $this->lockMemberships($tenant);
+
+            $losesOwner = $this->isOwnerRole($targetUser->pivot->role_id)
+                && (bool) $targetUser->pivot->is_active
+                && ($role->slug !== 'owner' || !$isActive);
+
+            if ($losesOwner) {
+                $this->ensureAnotherActiveOwner($tenant, $targetUser);
+            }
+
+            $tenant->users()->updateExistingPivot($targetUser->id, [
+                'role_id' => $role->id,
+                'is_active' => $isActive,
+            ]);
+        });
+
+        UserRoleObserver::logRoleChange($targetUser, $tenant->id, $oldRoleId, $role->id);
+        $this->revokeSessionState($targetUser, $tenant, stillMember: $isActive);
 
         return redirect()->route('master.users.index')
-            ->with('success', 'User updated successfully.');
+            ->with('success', __('Pengguna dikemas kini.'));
     }
 
     public function destroy($userId)
     {
-        if (!auth()->user()->can('users.delete')) {
-            abort(403, 'Unauthorized action.');
-        }
+        $this->authorize('users.delete');
 
         $tenant = TenantContext::getTenant();
+        $targetUser = $tenant->users()->findOrFail($userId);
+        $this->authorize('tenant-users.manage', [$tenant, $targetUser]);
 
-        $targetUser = User::findOrFail($userId);
+        DB::transaction(function () use ($tenant, $targetUser) {
+            $this->lockMemberships($tenant);
 
-        // Security Check: Cannot delete Super Admin unless you are one
-        if ($targetUser->isSuperAdmin() && !auth()->user()->isSuperAdmin()) {
-             abort(403, 'You cannot remove a Super Administrator.');
-        }
+            if ($this->isOwnerRole($targetUser->pivot->role_id) && $targetUser->pivot->is_active) {
+                $this->ensureAnotherActiveOwner($tenant, $targetUser);
+            }
 
-        if (auth()->id() == $userId) {
-            return back()->withErrors(['error' => 'You cannot remove yourself.']);
-        }
+            $tenant->users()->detach($targetUser->id);
+        });
 
-        $tenant->users()->detach($userId);
+        UserRoleObserver::logUserRemoved($targetUser, $tenant->id);
+        $this->revokeSessionState($targetUser, $tenant, stillMember: false);
 
         return redirect()->route('master.users.index')
-            ->with('success', 'User removed from company.');
+            ->with('success', __('Pengguna dikeluarkan daripada syarikat.'));
+    }
+
+    /**
+     * Cached permissions go now; a user who lost access stops pointing at this company (P3-01/P3-02).
+     */
+    protected function revokeSessionState(User $user, Tenant $tenant, bool $stillMember): void
+    {
+        User::forgetPermissionCacheFor($user->id, $tenant->id);
+
+        if (!$stillMember && (int) $user->current_tenant_id === (int) $tenant->id) {
+            $user->forceFill(['current_tenant_id' => null])->save();
+        }
+    }
+
+    protected function lockMemberships(Tenant $tenant): void
+    {
+        DB::table('tenant_user')->where('tenant_id', $tenant->id)->lockForUpdate()->get();
+    }
+
+    protected function isOwnerRole($roleId): bool
+    {
+        return $roleId && Role::whereKey($roleId)->where('slug', 'owner')->exists();
+    }
+
+    protected function ensureAnotherActiveOwner(Tenant $tenant, User $leaving): void
+    {
+        $ownerRoleIds = Role::where('slug', 'owner')->pluck('id');
+
+        $others = DB::table('tenant_user')
+            ->where('tenant_id', $tenant->id)
+            ->where('user_id', '!=', $leaving->id)
+            ->where('is_active', true)
+            ->whereIn('role_id', $ownerRoleIds)
+            ->exists();
+
+        if (!$others) {
+            throw ValidationException::withMessages([
+                'role_id' => __('Syarikat mesti sentiasa mempunyai sekurang-kurangnya seorang Pemilik yang aktif.'),
+            ]);
+        }
     }
 }

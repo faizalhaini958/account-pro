@@ -17,6 +17,7 @@ import { useState } from "react"
 import axios from "axios"
 import { Loader2 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
+import { usePermissions } from "@/hooks/use-permissions"
 
 interface CreateProductModalProps {
     open: boolean
@@ -27,6 +28,8 @@ interface CreateProductModalProps {
 export function CreateProductModal({ open, onOpenChange, onSuccess }: CreateProductModalProps) {
     const { t } = useTranslation()
     const { toast } = useToast()
+    // D10: without inventory.create only non-stock items can be added from here.
+    const canTrackStock = usePermissions().can('inventory.create')
     const [processing, setProcessing] = useState(false)
     const [errors, setErrors] = useState<any>({})
     const [data, setData] = useState({
@@ -63,8 +66,8 @@ export function CreateProductModal({ open, onOpenChange, onSuccess }: CreateProd
                 ...data,
                 retail_price: parseFloat(data.retail_price) || 0,
                 purchase_cost: parseFloat(data.purchase_cost) || 0,
-                track_inventory: data.type === "product" && data.track_inventory,
-                current_stock: data.type === "product" && data.track_inventory ? (parseFloat(data.current_stock) || 0) : 0,
+                track_inventory: canTrackStock && data.type === "product" && data.track_inventory,
+                current_stock: canTrackStock && data.type === "product" && data.track_inventory ? (parseFloat(data.current_stock) || 0) : 0,
             }, {
                 headers: {
                     'Accept': 'application/json',
@@ -197,7 +200,7 @@ export function CreateProductModal({ open, onOpenChange, onSuccess }: CreateProd
                                 {errors.description && <p className="text-sm text-red-500">{errors.description[0]}</p>}
                             </div>
 
-                            {data.type === "product" && (
+                            {data.type === "product" && canTrackStock && (
                                 <>
                                     <div className="col-span-2">
                                         <div className="flex items-center space-x-2">

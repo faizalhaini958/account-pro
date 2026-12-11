@@ -17,10 +17,9 @@ class TenantController extends Controller
     {
         $user = $request->user();
 
-        // Get all tenants for the current user with their pivot data
-        $tenants = $user->tenants()
-            ->withPivot('role_id', 'is_active')
-            ->with('users')
+        // Only active memberships (P3-01).
+        $tenants = $user->activeTenants()
+            ->withCount('users')
             ->get()
             ->map(function ($tenant) use ($user) {
                 $role = \App\Models\Role::find($tenant->pivot->role_id);
@@ -34,7 +33,9 @@ class TenantController extends Controller
                     'is_active' => $tenant->is_active,
                     'is_current' => $tenant->id === $user->current_tenant_id,
                     'role' => $role ? $role->name : 'Unknown',
-                    'users_count' => $tenant->users->count(),
+                    'users_count' => $tenant->users_count,
+                    'can_edit' => $user->can('update', $tenant),
+                    'can_delete' => $user->can('delete', $tenant),
                     'created_at' => $tenant->created_at->format('d M Y'),
                 ];
             });
@@ -46,10 +47,8 @@ class TenantController extends Controller
 
     public function edit(Tenant $company)
     {
-        // Check if user has access to this tenant
-        if (!request()->user()->tenants()->where('tenants.id', $company->id)->exists()) {
-            abort(403, 'You do not have access to this company.');
-        }
+        // The form changes SST and GL settings: same rule as saving it (P3-05).
+        $this->authorize('update', $company);
 
         // Get Chart of Accounts for GL mapping
         $coa_assets = \App\Models\ChartOfAccount::selectable()->where('tenant_id', $company->id)
@@ -110,10 +109,7 @@ class TenantController extends Controller
 
     public function update(Request $request, Tenant $company)
     {
-        // Check if user has access to this tenant
-        if (!$request->user()->tenants()->where('tenants.id', $company->id)->exists()) {
-            abort(403, 'You do not have access to this company.');
-        }
+        $this->authorize('update', $company);
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -185,17 +181,17 @@ class TenantController extends Controller
 
         $company->update([
             'name' => $validated['name'],
-            'email' => $validated['email'],
-            'phone' => $validated['phone'],
-            'ssm_number' => $validated['ssm_number'],
-            'sst_number' => $validated['sst_number'],
+            'email' => $validated['email'] ?? null,
+            'phone' => $validated['phone'] ?? null,
+            'ssm_number' => $validated['ssm_number'] ?? null,
+            'sst_number' => $validated['sst_number'] ?? null,
             'address_1' => $validated['address_1'] ?? null,
             'address_2' => $validated['address_2'] ?? null,
             'city' => $validated['city'] ?? null,
             'state' => $validated['state'] ?? null,
             'postcode' => $validated['postcode'] ?? null,
             'country' => $validated['country'] ?? 'Malaysia',
-            'website' => $validated['website'],
+            'website' => $validated['website'] ?? null,
             'currency' => $validated['currency'] ?? 'MYR',
             'timezone' => $validated['timezone'] ?? 'Asia/Kuala_Lumpur',
             'financial_year_start' => $validated['financial_year_start'] ?? null,
@@ -209,10 +205,16 @@ class TenantController extends Controller
 
     public function destroy(Request $request, Tenant $company)
     {
-        // Check if user has access to this tenant
-        if (!$request->user()->tenants()->where('tenants.id', $company->id)->exists()) {
-            abort(403, 'You do not have access to this company.');
-        }
+        // Only the Owner may delete a company, and must type its name to confirm (P3-05).
+        $this->authorize('delete', $company);
+
+        $request->validate([
+            'confirm_name' => ['required', 'string', function ($attribute, $value, $fail) use ($company) {
+                if (trim((string) $value) !== trim($company->name)) {
+                    $fail(__('Nama syarikat tidak sepadan.'));
+                }
+            }],
+        ]);
 
         // Prevent deleting the current active company
         if ($company->id === $request->user()->current_tenant_id) {
@@ -220,7 +222,7 @@ class TenantController extends Controller
         }
 
         // Prevent deleting if it's the only company
-        if ($request->user()->tenants()->count() <= 1) {
+        if ($request->user()->activeTenants()->count() <= 1) {
             return back()->withErrors(['error' => 'Cannot delete your only company.']);
         }
 
@@ -281,8 +283,7 @@ class TenantController extends Controller
 
         // Clear cached permissions for the old tenant context
         if ($oldTenantId) {
-            \Cache::forget("user:{$user->id}:tenant:{$oldTenantId}:role");
-            \Cache::forget("user:{$user->id}:tenant:{$oldTenantId}:permissions");
+            $user->forgetPermissionCache($oldTenantId);
         }
 
         // Update to new tenant

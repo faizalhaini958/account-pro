@@ -38,13 +38,13 @@ Route::get('/terms', function () {
 })->name('terms');
 
 Route::get('/dashboard', [\App\Http\Controllers\DashboardController::class, 'index'])
-    ->middleware(['auth', 'verified'])
+    ->middleware(['auth', 'verified', 'subscription.active'])
     ->name('dashboard');
 
 Route::match(['get', 'post'], '/checkout/callback/{gateway}', [\App\Http\Controllers\Subscription\PaymentCallbackController::class, 'handle'])
     ->name('checkout.callback');
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'subscription.active'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
@@ -69,29 +69,30 @@ Route::middleware('auth')->group(function () {
 
     // Sales Routes (legacy group - kept for compatibility)
     Route::group(['prefix' => 'sales', 'as' => 'sales.', 'middleware' => 'permission:sales.view'], function () {
-        Route::post('quotations/{quotation}/mark-sent', [\App\Http\Controllers\Sales\QuotationController::class, 'markAsSent'])->name('quotations.mark-sent');
-        Route::post('quotations/{quotation}/mark-accepted', [\App\Http\Controllers\Sales\QuotationController::class, 'markAsAccepted'])->name('quotations.mark-accepted');
-        Route::post('quotations/{quotation}/mark-rejected', [\App\Http\Controllers\Sales\QuotationController::class, 'markAsRejected'])->name('quotations.mark-rejected');
+        Route::post('quotations/{quotation}/mark-sent', [\App\Http\Controllers\Sales\QuotationController::class, 'markAsSent'])->middleware('permission:sales.edit')->name('quotations.mark-sent');
+        Route::post('quotations/{quotation}/mark-accepted', [\App\Http\Controllers\Sales\QuotationController::class, 'markAsAccepted'])->middleware('permission:sales.edit')->name('quotations.mark-accepted');
+        Route::post('quotations/{quotation}/mark-rejected', [\App\Http\Controllers\Sales\QuotationController::class, 'markAsRejected'])->middleware('permission:sales.edit')->name('quotations.mark-rejected');
         Route::get('quotations/{quotation}/pdf', [\App\Http\Controllers\Sales\QuotationController::class, 'pdf'])->name('quotations.pdf');
-        Route::post('quotations/{quotation}/convert', [\App\Http\Controllers\Sales\QuotationController::class, 'convertToInvoice'])->name('quotations.convert');
+        Route::post('quotations/{quotation}/convert', [\App\Http\Controllers\Sales\QuotationController::class, 'convertToInvoice'])->middleware('permission:sales.create')->name('quotations.convert');
 
         // Quotation Signature Routes
-        Route::post('quotations/{quotation}/signature/computer', [\App\Http\Controllers\Sales\QuotationController::class, 'addComputerSignature'])->name('quotations.signature.computer');
-        Route::post('quotations/{quotation}/signature/live', [\App\Http\Controllers\Sales\QuotationController::class, 'addLiveSignature'])->name('quotations.signature.live');
-        Route::delete('quotations/{quotation}/signature', [\App\Http\Controllers\Sales\QuotationController::class, 'removeSignature'])->name('quotations.signature.remove');
+        Route::post('quotations/{quotation}/signature/computer', [\App\Http\Controllers\Sales\QuotationController::class, 'addComputerSignature'])->middleware('permission:sales.edit')->name('quotations.signature.computer');
+        Route::post('quotations/{quotation}/signature/live', [\App\Http\Controllers\Sales\QuotationController::class, 'addLiveSignature'])->middleware('permission:sales.edit')->name('quotations.signature.live');
+        Route::delete('quotations/{quotation}/signature', [\App\Http\Controllers\Sales\QuotationController::class, 'removeSignature'])->middleware('permission:sales.edit')->name('quotations.signature.remove');
 
-        Route::resource('quotations', \App\Http\Controllers\Sales\QuotationController::class);
-        Route::resource('delivery-orders', \App\Http\Controllers\Sales\DeliveryOrderController::class);
+        Route::resource('quotations', \App\Http\Controllers\Sales\QuotationController::class)->permissions('sales');
+        Route::resource('delivery-orders', \App\Http\Controllers\Sales\DeliveryOrderController::class)->permissions('sales');
 
         Route::get('credit-notes/{creditNote}/pdf', [\App\Http\Controllers\Sales\CreditNoteController::class, 'pdf'])->name('credit-notes.pdf');
-        Route::post('credit-notes/{creditNote}/post', [\App\Http\Controllers\Sales\CreditNoteController::class, 'post'])->name('credit-notes.post');
-        Route::post('credit-notes/{creditNote}/void', [\App\Http\Controllers\Sales\CreditNoteController::class, 'void'])->name('credit-notes.void');
+        // D9: posting and voiding need .approve
+        Route::post('credit-notes/{creditNote}/post', [\App\Http\Controllers\Sales\CreditNoteController::class, 'post'])->middleware('permission:sales.approve')->name('credit-notes.post');
+        Route::post('credit-notes/{creditNote}/void', [\App\Http\Controllers\Sales\CreditNoteController::class, 'void'])->middleware('permission:sales.approve')->name('credit-notes.void');
         Route::get('delivery-orders/{deliveryOrder}/pdf', [\App\Http\Controllers\Sales\DeliveryOrderController::class, 'pdf'])->name('delivery-orders.pdf');
-        Route::resource('credit-notes', \App\Http\Controllers\Sales\CreditNoteController::class);
+        Route::resource('credit-notes', \App\Http\Controllers\Sales\CreditNoteController::class)->permissions('sales');
 
         Route::get('invoices', function () { return Inertia::render('Dashboard'); })->name('invoices.index'); // Placeholder
         Route::get('receipts', function () { return Inertia::render('Dashboard'); })->name('receipts.index'); // Placeholder
-        Route::resource('customers', \App\Http\Controllers\Master\CustomerController::class);
+        Route::resource('customers', \App\Http\Controllers\Master\CustomerController::class)->permissions('sales');
     });
 
     // Sales Module
@@ -101,58 +102,60 @@ Route::middleware('auth')->group(function () {
         Route::get('receipts/{receipt}/evidence', [\App\Http\Controllers\Sales\ReceiptController::class, 'evidence'])->name('receipts.evidence');
         Route::get('invoices/{invoice}/pdf', [\App\Http\Controllers\Sales\SalesInvoiceController::class, 'pdf'])->name('invoices.pdf');
         Route::get('invoices/{invoice}/items', [\App\Http\Controllers\Sales\SalesInvoiceController::class, 'getItems'])->name('invoices.items');
-        Route::post('invoices/{invoice}/post', [\App\Http\Controllers\Sales\SalesInvoiceController::class, 'post'])->name('invoices.post');
-        Route::post('invoices/{invoice}/void', [\App\Http\Controllers\Sales\SalesInvoiceController::class, 'void'])->name('invoices.void');
+        Route::post('invoices/{invoice}/post', [\App\Http\Controllers\Sales\SalesInvoiceController::class, 'post'])->middleware('permission:sales.approve')->name('invoices.post');
+        Route::post('invoices/{invoice}/void', [\App\Http\Controllers\Sales\SalesInvoiceController::class, 'void'])->middleware('permission:sales.approve')->name('invoices.void');
         Route::get('invoices/{invoice}/payment', [\App\Http\Controllers\Sales\SalesInvoiceController::class, 'payment'])->name('invoices.payment');
 
         // Invoice Signature Routes
-        Route::post('invoices/{invoice}/signature/computer', [\App\Http\Controllers\Sales\SalesInvoiceController::class, 'addComputerSignature'])->name('invoices.signature.computer');
-        Route::post('invoices/{invoice}/signature/live', [\App\Http\Controllers\Sales\SalesInvoiceController::class, 'addLiveSignature'])->name('invoices.signature.live');
-        Route::delete('invoices/{invoice}/signature', [\App\Http\Controllers\Sales\SalesInvoiceController::class, 'removeSignature'])->name('invoices.signature.remove');
+        Route::post('invoices/{invoice}/signature/computer', [\App\Http\Controllers\Sales\SalesInvoiceController::class, 'addComputerSignature'])->middleware('permission:sales.edit')->name('invoices.signature.computer');
+        Route::post('invoices/{invoice}/signature/live', [\App\Http\Controllers\Sales\SalesInvoiceController::class, 'addLiveSignature'])->middleware('permission:sales.edit')->name('invoices.signature.live');
+        Route::delete('invoices/{invoice}/signature', [\App\Http\Controllers\Sales\SalesInvoiceController::class, 'removeSignature'])->middleware('permission:sales.edit')->name('invoices.signature.remove');
 
-        Route::resource('invoices', \App\Http\Controllers\Sales\SalesInvoiceController::class);
+        Route::resource('invoices', \App\Http\Controllers\Sales\SalesInvoiceController::class)->permissions('sales');
         // D4: receipts are voided, never deleted (keeps the audit trail).
-        Route::post('receipts/{receipt}/void', [\App\Http\Controllers\Sales\ReceiptController::class, 'void'])->name('receipts.void');
-        Route::resource('receipts', \App\Http\Controllers\Sales\ReceiptController::class)->except(['destroy']);
+        Route::post('receipts/{receipt}/void', [\App\Http\Controllers\Sales\ReceiptController::class, 'void'])->middleware('permission:sales.approve')->name('receipts.void');
+        Route::resource('receipts', \App\Http\Controllers\Sales\ReceiptController::class)->except(['destroy'])->permissions('sales');
 
         // Cash Transactions
         Route::get('cash-transactions/{cashTransaction}/receipt', [\App\Http\Controllers\Sales\CashTransactionController::class, 'receipt'])->name('cash-transactions.receipt');
-        Route::post('cash-transactions/{cashTransaction}/post', [\App\Http\Controllers\Sales\CashTransactionController::class, 'post'])->name('cash-transactions.post');
-        Route::post('cash-transactions/{cashTransaction}/void', [\App\Http\Controllers\Sales\CashTransactionController::class, 'void'])->name('cash-transactions.void');
-        Route::post('cash-transactions/{cashTransaction}/upload-receipt', [\App\Http\Controllers\Sales\CashTransactionController::class, 'uploadReceipt'])->name('cash-transactions.upload-receipt');
-        Route::delete('cash-transactions/{cashTransaction}/remove-receipt', [\App\Http\Controllers\Sales\CashTransactionController::class, 'removeReceipt'])->name('cash-transactions.remove-receipt');
-        Route::resource('cash-transactions', \App\Http\Controllers\Sales\CashTransactionController::class);
+        Route::post('cash-transactions/{cashTransaction}/post', [\App\Http\Controllers\Sales\CashTransactionController::class, 'post'])->middleware('permission:sales.approve')->name('cash-transactions.post');
+        Route::post('cash-transactions/{cashTransaction}/void', [\App\Http\Controllers\Sales\CashTransactionController::class, 'void'])->middleware('permission:sales.approve')->name('cash-transactions.void');
+        Route::post('cash-transactions/{cashTransaction}/upload-receipt', [\App\Http\Controllers\Sales\CashTransactionController::class, 'uploadReceipt'])->middleware('permission:sales.edit')->name('cash-transactions.upload-receipt');
+        Route::delete('cash-transactions/{cashTransaction}/remove-receipt', [\App\Http\Controllers\Sales\CashTransactionController::class, 'removeReceipt'])->middleware('permission:sales.edit')->name('cash-transactions.remove-receipt');
+        Route::resource('cash-transactions', \App\Http\Controllers\Sales\CashTransactionController::class)->permissions('sales');
     });
 
     // Purchase Module
     Route::prefix('purchase')->name('purchase.')->middleware('permission:purchases.view')->group(function () {
         Route::get('expenses/{expense}/attachment', [\App\Http\Controllers\Purchase\ExpenseController::class, 'attachment'])->name('expenses.attachment');
         Route::get('suppliers/{supplier}/outstanding-invoices', [\App\Http\Controllers\Purchase\PurchaseInvoiceController::class, 'getOutstanding'])->name('suppliers.outstanding-invoices');
-        Route::resource('suppliers', \App\Http\Controllers\Purchase\SupplierController::class);
-        Route::resource('expense-categories', \App\Http\Controllers\Purchase\ExpenseCategoryController::class);
-        Route::resource('expenses', \App\Http\Controllers\Purchase\ExpenseController::class);
+        Route::resource('suppliers', \App\Http\Controllers\Purchase\SupplierController::class)->permissions('purchases');
+        Route::resource('expense-categories', \App\Http\Controllers\Purchase\ExpenseCategoryController::class)->permissions('purchases');
+        Route::resource('expenses', \App\Http\Controllers\Purchase\ExpenseController::class)->permissions('purchases');
 
-        Route::post('invoices/{purchaseInvoice}/post', [\App\Http\Controllers\Purchase\PurchaseInvoiceController::class, 'markAsPosted'])->name('invoices.post');
-        Route::post('invoices/{purchaseInvoice}/void', [\App\Http\Controllers\Purchase\PurchaseInvoiceController::class, 'markAsVoid'])->name('invoices.void');
+        Route::post('invoices/{purchaseInvoice}/post', [\App\Http\Controllers\Purchase\PurchaseInvoiceController::class, 'markAsPosted'])->middleware('permission:purchases.approve')->name('invoices.post');
+        Route::post('invoices/{purchaseInvoice}/void', [\App\Http\Controllers\Purchase\PurchaseInvoiceController::class, 'markAsVoid'])->middleware('permission:purchases.approve')->name('invoices.void');
         // Parameter names must match the controllers' $purchaseInvoice / $supplierPayment, or Laravel injects an empty model.
         Route::resource('invoices', \App\Http\Controllers\Purchase\PurchaseInvoiceController::class)
-            ->parameters(['invoices' => 'purchaseInvoice']);
+            ->parameters(['invoices' => 'purchaseInvoice'])
+            ->permissions('purchases');
         Route::resource('payments', \App\Http\Controllers\Purchase\SupplierPaymentController::class)
-            ->parameters(['payments' => 'supplierPayment']);
+            ->parameters(['payments' => 'supplierPayment'])
+            ->permissions('purchases');
     });
 
     // Accounting Module
     Route::prefix('accounting')->name('accounting.')->middleware('permission:accounting.view')->group(function () {
-        Route::post('coa/seed-defaults', [\App\Http\Controllers\Accounting\ChartOfAccountController::class, 'seedDefaults'])->name('coa.seed-defaults');
-        Route::post('coa/{chartOfAccount}/deactivate', [\App\Http\Controllers\Accounting\ChartOfAccountController::class, 'deactivate'])->name('coa.deactivate');
-        Route::post('coa/{chartOfAccount}/activate', [\App\Http\Controllers\Accounting\ChartOfAccountController::class, 'activate'])->name('coa.activate');
-        Route::resource('coa', \App\Http\Controllers\Accounting\ChartOfAccountController::class)->parameters(['coa' => 'chartOfAccount']);
-        Route::resource('journals', \App\Http\Controllers\Accounting\JournalEntryController::class);
+        Route::post('coa/seed-defaults', [\App\Http\Controllers\Accounting\ChartOfAccountController::class, 'seedDefaults'])->middleware('permission:accounting.create')->name('coa.seed-defaults');
+        Route::post('coa/{chartOfAccount}/deactivate', [\App\Http\Controllers\Accounting\ChartOfAccountController::class, 'deactivate'])->middleware('permission:accounting.edit')->name('coa.deactivate');
+        Route::post('coa/{chartOfAccount}/activate', [\App\Http\Controllers\Accounting\ChartOfAccountController::class, 'activate'])->middleware('permission:accounting.edit')->name('coa.activate');
+        Route::resource('coa', \App\Http\Controllers\Accounting\ChartOfAccountController::class)->parameters(['coa' => 'chartOfAccount'])->permissions('accounting');
+        Route::resource('journals', \App\Http\Controllers\Accounting\JournalEntryController::class)->permissions('accounting');
         Route::get('general-ledger', [\App\Http\Controllers\Accounting\GeneralLedgerController::class, 'index'])->name('general-ledger');
         Route::get('cashbook', [\App\Http\Controllers\Accounting\CashbookController::class, 'index'])->name('cashbook');
 
         // Bank Accounts
-        Route::resource('bank-accounts', \App\Http\Controllers\Accounting\BankAccountController::class);
+        Route::resource('bank-accounts', \App\Http\Controllers\Accounting\BankAccountController::class)->permissions('accounting');
         Route::get('bank-accounts/{bankAccount}/reconciliation', [\App\Http\Controllers\Accounting\BankAccountController::class, 'reconciliation'])->name('bank-accounts.reconciliation');
         Route::get('bank-accounts/{bankAccount}/statement', [\App\Http\Controllers\Accounting\BankAccountController::class, 'statement'])->name('bank-accounts.statement');
     });
@@ -183,11 +186,11 @@ Route::middleware('auth')->group(function () {
         Route::get('/settings', [\App\Http\Controllers\EInvoiceController::class, 'settings'])->name('settings');
         Route::post('/settings', [\App\Http\Controllers\EInvoiceController::class, 'updateSettings'])->middleware('permission:settings.edit')->name('settings.update');
         Route::get('/{document}', [\App\Http\Controllers\EInvoiceController::class, 'show'])->name('show');
-        Route::post('/prepare/{invoice}', [\App\Http\Controllers\EInvoiceController::class, 'prepare'])->name('prepare');
-        Route::post('/submit/{document}', [\App\Http\Controllers\EInvoiceController::class, 'submit'])->name('submit');
-        Route::post('/batch-submit', [\App\Http\Controllers\EInvoiceController::class, 'batchSubmit'])->name('batch-submit');
-        Route::post('/check-status/{document}', [\App\Http\Controllers\EInvoiceController::class, 'checkStatus'])->name('check-status');
-        Route::post('/cancel/{document}', [\App\Http\Controllers\EInvoiceController::class, 'cancel'])->name('cancel');
+        Route::post('/prepare/{invoice}', [\App\Http\Controllers\EInvoiceController::class, 'prepare'])->middleware('permission:einvoice.submit')->name('prepare');
+        Route::post('/submit/{document}', [\App\Http\Controllers\EInvoiceController::class, 'submit'])->middleware('permission:einvoice.submit')->name('submit');
+        Route::post('/batch-submit', [\App\Http\Controllers\EInvoiceController::class, 'batchSubmit'])->middleware('permission:einvoice.submit')->name('batch-submit');
+        Route::post('/check-status/{document}', [\App\Http\Controllers\EInvoiceController::class, 'checkStatus'])->middleware('permission:einvoice.submit')->name('check-status');
+        Route::post('/cancel/{document}', [\App\Http\Controllers\EInvoiceController::class, 'cancel'])->middleware('permission:einvoice.cancel')->name('cancel');
     });
 
     // Module Root Redirects
@@ -200,8 +203,9 @@ Route::middleware('auth')->group(function () {
 
     // Inventory Module
     Route::prefix('inventory')->name('inventory.')->middleware('permission:inventory.view')->group(function () {
-         Route::resource('products', \App\Http\Controllers\Master\ProductController::class);
-         Route::resource('categories', \App\Http\Controllers\Master\ProductCategoryController::class)->parameters(['categories' => 'category']);
+         // D10: store is decided in the controller (inventory.create, or sales.create for non-stock items).
+         Route::resource('products', \App\Http\Controllers\Master\ProductController::class)->permissions('inventory', ['store' => null]);
+         Route::resource('categories', \App\Http\Controllers\Master\ProductCategoryController::class)->parameters(['categories' => 'category'])->permissions('inventory');
          Route::get('movements', function () { return Inertia::render('Inventory/Movements/Index'); })->name('movements.index');
     });
 
@@ -209,35 +213,35 @@ Route::middleware('auth')->group(function () {
     Route::prefix('assets')->name('assets.')->middleware('permission:assets.view')->group(function () {
         // Asset List and Create (must be before wildcard routes)
         Route::get('/', [\App\Http\Controllers\Assets\AssetController::class, 'index'])->name('index');
-        Route::get('/create', [\App\Http\Controllers\Assets\AssetController::class, 'create'])->name('create');
-        Route::post('/', [\App\Http\Controllers\Assets\AssetController::class, 'store'])->name('store');
+        Route::get('/create', [\App\Http\Controllers\Assets\AssetController::class, 'create'])->middleware('permission:assets.create')->name('create');
+        Route::post('/', [\App\Http\Controllers\Assets\AssetController::class, 'store'])->middleware('permission:assets.create')->name('store');
 
         // Asset Categories
-        Route::resource('categories', \App\Http\Controllers\Assets\AssetCategoryController::class)->parameters(['categories' => 'category']);
+        Route::resource('categories', \App\Http\Controllers\Assets\AssetCategoryController::class)->parameters(['categories' => 'category'])->permissions('assets');
 
         // Asset Locations
         Route::get('/locations', [\App\Http\Controllers\Assets\AssetLocationController::class, 'index'])->name('locations.index');
-        Route::post('/locations', [\App\Http\Controllers\Assets\AssetLocationController::class, 'store'])->name('locations.store');
-        Route::patch('/locations/{location}', [\App\Http\Controllers\Assets\AssetLocationController::class, 'update'])->name('locations.update');
-        Route::delete('/locations/{location}', [\App\Http\Controllers\Assets\AssetLocationController::class, 'destroy'])->name('locations.destroy');
+        Route::post('/locations', [\App\Http\Controllers\Assets\AssetLocationController::class, 'store'])->middleware('permission:assets.create')->name('locations.store');
+        Route::patch('/locations/{location}', [\App\Http\Controllers\Assets\AssetLocationController::class, 'update'])->middleware('permission:assets.edit')->name('locations.update');
+        Route::delete('/locations/{location}', [\App\Http\Controllers\Assets\AssetLocationController::class, 'destroy'])->middleware('permission:assets.delete')->name('locations.destroy');
 
         // Depreciation
         Route::get('/depreciation', [\App\Http\Controllers\Assets\DepreciationController::class, 'index'])->name('depreciation.index');
-        Route::post('/depreciation/calculate', [\App\Http\Controllers\Assets\DepreciationController::class, 'calculate'])->name('depreciation.calculate');
-        Route::post('/depreciation/post', [\App\Http\Controllers\Assets\DepreciationController::class, 'post'])->name('depreciation.post');
+        Route::post('/depreciation/calculate', [\App\Http\Controllers\Assets\DepreciationController::class, 'calculate'])->middleware('permission:assets.create')->name('depreciation.calculate');
+        Route::post('/depreciation/post', [\App\Http\Controllers\Assets\DepreciationController::class, 'post'])->middleware('permission:assets.approve')->name('depreciation.post');
 
         // Maintenance
         Route::get('/maintenance', [\App\Http\Controllers\Assets\AssetMaintenanceController::class, 'index'])->name('maintenance.index');
-        Route::post('/maintenance', [\App\Http\Controllers\Assets\AssetMaintenanceController::class, 'store'])->name('maintenance.store');
-        Route::patch('/maintenance/{maintenance}', [\App\Http\Controllers\Assets\AssetMaintenanceController::class, 'update'])->name('maintenance.update');
-        Route::delete('/maintenance/{maintenance}', [\App\Http\Controllers\Assets\AssetMaintenanceController::class, 'destroy'])->name('maintenance.destroy');
+        Route::post('/maintenance', [\App\Http\Controllers\Assets\AssetMaintenanceController::class, 'store'])->middleware('permission:assets.create')->name('maintenance.store');
+        Route::patch('/maintenance/{maintenance}', [\App\Http\Controllers\Assets\AssetMaintenanceController::class, 'update'])->middleware('permission:assets.edit')->name('maintenance.update');
+        Route::delete('/maintenance/{maintenance}', [\App\Http\Controllers\Assets\AssetMaintenanceController::class, 'destroy'])->middleware('permission:assets.delete')->name('maintenance.destroy');
 
         // Asset CRUD with wildcard (must be LAST to avoid catching specific routes)
         Route::get('/{asset}', [\App\Http\Controllers\Assets\AssetController::class, 'show'])->name('show');
-        Route::get('/{asset}/edit', [\App\Http\Controllers\Assets\AssetController::class, 'edit'])->name('edit');
-        Route::patch('/{asset}', [\App\Http\Controllers\Assets\AssetController::class, 'update'])->name('update');
-        Route::delete('/{asset}', [\App\Http\Controllers\Assets\AssetController::class, 'destroy'])->name('destroy');
-        Route::post('/{asset}/dispose', [\App\Http\Controllers\Assets\AssetController::class, 'dispose'])->name('dispose');
+        Route::get('/{asset}/edit', [\App\Http\Controllers\Assets\AssetController::class, 'edit'])->middleware('permission:assets.edit')->name('edit');
+        Route::patch('/{asset}', [\App\Http\Controllers\Assets\AssetController::class, 'update'])->middleware('permission:assets.edit')->name('update');
+        Route::delete('/{asset}', [\App\Http\Controllers\Assets\AssetController::class, 'destroy'])->middleware('permission:assets.delete')->name('destroy');
+        Route::post('/{asset}/dispose', [\App\Http\Controllers\Assets\AssetController::class, 'dispose'])->middleware('permission:assets.edit')->name('dispose');
         Route::get('/{asset}/depreciation-schedule', [\App\Http\Controllers\Assets\DepreciationController::class, 'schedule'])->name('depreciation.schedule');
     });
 
@@ -254,17 +258,15 @@ Route::middleware('auth')->group(function () {
         Route::get('settings', [\App\Http\Controllers\Master\SettingsController::class, 'index'])->middleware('permission:settings.view')->name('settings.index');
         Route::post('settings', [\App\Http\Controllers\Master\SettingsController::class, 'update'])->middleware('permission:settings.edit')->name('settings.update');
 
-
-
-
-        // User management - requires users permission
-        Route::resource('users', \App\Http\Controllers\Master\TenantUserController::class)->middleware('permission:users.view');
+        // User management (role-escalation rules live in TenantUserPolicy, P3-04)
+        Route::resource('users', \App\Http\Controllers\Master\TenantUserController::class)->permissions('users');
 
         // Customer/Product management - part of sales/inventory
-        Route::resource('customers', \App\Http\Controllers\Master\CustomerController::class)->middleware('permission:sales.view');
-        Route::post('products/{product}/adjust-stock', [\App\Http\Controllers\Master\ProductController::class, 'adjustStock'])->name('products.adjust-stock')->middleware('permission:inventory.view');
-        Route::resource('products', \App\Http\Controllers\Master\ProductController::class)->middleware('permission:inventory.view');
-        Route::resource('categories', \App\Http\Controllers\Master\ProductCategoryController::class)->parameters(['categories' => 'category'])->middleware('permission:inventory.view');
+        Route::resource('customers', \App\Http\Controllers\Master\CustomerController::class)->permissions('sales');
+        Route::post('products/{product}/adjust-stock', [\App\Http\Controllers\Master\ProductController::class, 'adjustStock'])->name('products.adjust-stock')->middleware('permission:inventory.edit');
+        // D10: store is decided in the controller (inventory.create, or sales.create for non-stock items).
+        Route::resource('products', \App\Http\Controllers\Master\ProductController::class)->permissions('inventory', ['store' => null]);
+        Route::resource('categories', \App\Http\Controllers\Master\ProductCategoryController::class)->parameters(['categories' => 'category'])->permissions('inventory');
     });
 
     // Super Admin Routes

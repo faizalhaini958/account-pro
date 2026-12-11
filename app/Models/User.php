@@ -58,17 +58,106 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->belongsToMany(Tenant::class)->withPivot('role_id', 'is_active');
     }
 
+    /**
+     * Companies the user may actually work in: the membership must be active (P3-01).
+     * Use this for switcher lists, shared props and every access decision.
+     */
+    public function activeTenants()
+    {
+        return $this->tenants()->wherePivot('is_active', true);
+    }
+
     public function currentTenant()
     {
         return $this->belongsTo(Tenant::class, 'current_tenant_id');
     }
 
-    /**
-     * Get cache key for user permissions in current tenant
-     */
-    protected function getPermissionCacheKey(): string
+    public function isActiveMemberOf(?int $tenantId): bool
     {
-        return "user:{$this->id}:tenant:{$this->current_tenant_id}:permissions";
+        return $tenantId !== null && $this->activeTenants()->whereKey($tenantId)->exists();
+    }
+
+    /**
+     * The one cache key for a user's permissions in a company (P3-02).
+     * Every writer and every invalidation must go through these helpers.
+     */
+    public static function permissionCacheKeyFor(int $userId, int $tenantId): string
+    {
+        return "user:{$userId}:tenant:{$tenantId}:permissions";
+    }
+
+    public static function roleCacheKeyFor(int $userId, int $tenantId): string
+    {
+        return "user:{$userId}:tenant:{$tenantId}:role";
+    }
+
+    public function permissionCacheKey(?int $tenantId = null): string
+    {
+        return static::permissionCacheKeyFor($this->id, (int) ($tenantId ?? $this->current_tenant_id));
+    }
+
+    /**
+     * Forget cached permissions and role for one company (default: the current one).
+     */
+    public static function forgetPermissionCacheFor(int $userId, int $tenantId): void
+    {
+        Cache::forget(static::permissionCacheKeyFor($userId, $tenantId));
+        Cache::forget(static::roleCacheKeyFor($userId, $tenantId));
+    }
+
+    public function forgetPermissionCache(?int $tenantId = null): void
+    {
+        $tenantId ??= $this->current_tenant_id;
+
+        if ($tenantId) {
+            static::forgetPermissionCacheFor($this->id, (int) $tenantId);
+        }
+    }
+
+    /**
+     * @deprecated use forgetPermissionCache()
+     */
+    public function clearPermissionCache(): void
+    {
+        $this->forgetPermissionCache();
+    }
+
+    /**
+     * Role id of the user's *active* membership in a company, or null.
+     */
+    protected function activeRoleIdIn(int $tenantId): ?int
+    {
+        $roleId = \Illuminate\Support\Facades\DB::table('tenant_user')
+            ->where('user_id', $this->id)
+            ->where('tenant_id', $tenantId)
+            ->where('is_active', true)
+            ->value('role_id');
+
+        return $roleId ? (int) $roleId : null;
+    }
+
+    /**
+     * Permissions in a given company (cached). Inactive memberships have none.
+     *
+     * @return array<string>
+     */
+    public function permissionsInTenant(?int $tenantId): array
+    {
+        if (!$tenantId) {
+            return [];
+        }
+
+        return Cache::remember(static::permissionCacheKeyFor($this->id, $tenantId), now()->addMinutes(30), function () use ($tenantId) {
+            $roleId = $this->activeRoleIdIn($tenantId);
+
+            if (!$roleId) {
+                return [];
+            }
+
+            $role = Role::with('permissions')->find($roleId);
+
+            return $role ? $role->permissions->pluck('slug')->values()->all() : [];
+        });
     }
 
     /**
@@ -78,26 +167,27 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function getPermissions(): array
     {
-        if (!$this->current_tenant_id) {
-            return [];
+        return $this->permissionsInTenant($this->current_tenant_id);
+    }
+
+    public function hasPermissionInTenant(string $permissionSlug, ?int $tenantId): bool
+    {
+        return $this->isSuperAdmin() || in_array($permissionSlug, $this->permissionsInTenant($tenantId), true);
+    }
+
+    /**
+     * The user's role in a company (active memberships only).
+     */
+    public function roleInTenant(?int $tenantId): ?Role
+    {
+        if (!$tenantId) {
+            return null;
         }
 
-        return Cache::remember($this->getPermissionCacheKey(), now()->addMinutes(30), function () {
-            $tenantUser = $this->tenants()
-                ->where('tenant_id', $this->current_tenant_id)
-                ->first();
+        return Cache::remember(static::roleCacheKeyFor($this->id, $tenantId), now()->addMinutes(30), function () use ($tenantId) {
+            $roleId = $this->activeRoleIdIn($tenantId);
 
-            if (!$tenantUser || !$tenantUser->pivot->role_id) {
-                return [];
-            }
-
-            $role = Role::with('permissions')->find($tenantUser->pivot->role_id);
-
-            if (!$role) {
-                return [];
-            }
-
-            return $role->permissions->pluck('slug')->toArray();
+            return $roleId ? Role::find($roleId) : null;
         });
     }
 
@@ -106,23 +196,7 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function getCurrentRole(): ?Role
     {
-        if (!$this->current_tenant_id) {
-            return null;
-        }
-
-        $cacheKey = "user:{$this->id}:tenant:{$this->current_tenant_id}:role";
-
-        return Cache::remember($cacheKey, now()->addMinutes(30), function () {
-            $tenantUser = $this->tenants()
-                ->where('tenant_id', $this->current_tenant_id)
-                ->first();
-
-            if (!$tenantUser || !$tenantUser->pivot->role_id) {
-                return null;
-            }
-
-            return Role::find($tenantUser->pivot->role_id);
-        });
+        return $this->roleInTenant($this->current_tenant_id);
     }
 
     /**
@@ -130,26 +204,25 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function hasPermission(string $permissionSlug): bool
     {
-        return in_array($permissionSlug, $this->getPermissions());
+        return in_array($permissionSlug, $this->getPermissions(), true);
     }
 
     /**
      * Alias for hasPermission to work with Laravel's authorization
      */
-    public function can($ability, $arguments = []): bool
+    public function can($abilities, $arguments = []): bool
     {
         // If it's super admin, allow everything
         if ($this->isSuperAdmin()) {
             return true;
         }
 
-        // For permission strings, use hasPermission
-        if (is_string($ability)) {
-            return $this->hasPermission($ability);
+        // Permission slugs ("sales.view") are checked directly; policy abilities go through the Gate.
+        if (is_string($abilities) && str_contains($abilities, '.') && empty($arguments)) {
+            return $this->hasPermission($abilities);
         }
 
-        // Fall back to parent authorization
-        return parent::can($ability, $arguments);
+        return parent::can($abilities, $arguments);
     }
 
     /**
@@ -157,15 +230,7 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function hasAnyPermission(array $permissions): bool
     {
-        $userPermissions = $this->getPermissions();
-
-        foreach ($permissions as $permission) {
-            if (in_array($permission, $userPermissions)) {
-                return true;
-            }
-        }
-
-        return false;
+        return count(array_intersect($permissions, $this->getPermissions())) > 0;
     }
 
     /**
@@ -173,36 +238,7 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function hasAllPermissions(array $permissions): bool
     {
-        $userPermissions = $this->getPermissions();
-
-        foreach ($permissions as $permission) {
-            if (!in_array($permission, $userPermissions)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Clear permission cache for this user
-     */
-    public function clearPermissionCache(): void
-    {
-        Cache::forget($this->getPermissionCacheKey());
-        Cache::forget("user:{$this->id}:tenant:{$this->current_tenant_id}:role");
-    }
-
-    /**
-     * Clear all permission caches when tenant changes
-     */
-    public static function bootClearsPermissionCache(): void
-    {
-        static::updated(function (User $user) {
-            if ($user->isDirty('current_tenant_id')) {
-                $user->clearPermissionCache();
-            }
-        });
+        return count(array_diff($permissions, $this->getPermissions())) === 0;
     }
 
     public function isSuperAdmin(): bool

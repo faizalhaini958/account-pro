@@ -22,7 +22,17 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'permission' => \App\Http\Middleware\CheckPermission::class,
             'super-admin' => \App\Http\Middleware\SuperAdminMiddleware::class,
+            'subscription.active' => \App\Http\Middleware\EnsureSubscriptionActive::class,
         ]);
+
+        // Company and permission checks must run before route-model binding: bindings are
+        // tenant-scoped, so they need the verified company (P3-01), and a missing permission
+        // should be a 403 without loading (or revealing) the record (P3-03).
+        $binding = \Illuminate\Routing\Middleware\SubstituteBindings::class;
+        $middleware->prependToPriorityList($binding, \App\Http\Middleware\CheckUserStatus::class);
+        $middleware->prependToPriorityList($binding, \App\Http\Middleware\CheckTenant::class);
+        $middleware->prependToPriorityList($binding, \App\Http\Middleware\CheckPermission::class);
+        $middleware->prependToPriorityList($binding, \App\Http\Middleware\SuperAdminMiddleware::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Posting without a mapped GL account must fail loudly, not post to a wrong account.

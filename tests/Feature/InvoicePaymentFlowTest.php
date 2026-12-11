@@ -19,7 +19,7 @@ class InvoicePaymentFlowTest extends TestCase
         $tenant = Tenant::factory()->create();
         TenantContext::setTenant($tenant);
 
-        $user = User::factory()->create(['is_super_admin' => true]);
+        $user = User::factory()->create(['is_super_admin' => true, 'current_tenant_id' => $tenant->id]);
         $this->actingAs($user);
 
         $invoice = Invoice::factory()->create([
@@ -60,7 +60,7 @@ class InvoicePaymentFlowTest extends TestCase
     {
         $tenant = Tenant::factory()->create();
         TenantContext::setTenant($tenant);
-        $this->actingAs(User::factory()->create(['is_super_admin' => true]));
+        $this->actingAs(User::factory()->create(['is_super_admin' => true, 'current_tenant_id' => $tenant->id]));
 
         $invoice = Invoice::factory()->create([
             'tenant_id' => $tenant->id, 'status' => 'posted', 'total' => 100,

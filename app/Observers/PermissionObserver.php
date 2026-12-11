@@ -17,7 +17,7 @@ class PermissionObserver
     }
 
     /**
-     * Handle the Permission "updated" event.
+     * Users holding the permission through a role must lose it on their next request (P3-02).
      */
     public function updated(Permission $permission): void
     {
@@ -27,6 +27,15 @@ class PermissionObserver
             $permission->getOriginal(),
             $permission->getChanges()
         );
+
+        if ($permission->wasChanged('slug')) {
+            $permission->roles->each->clearUsersPermissionCache();
+        }
+    }
+
+    public function deleting(Permission $permission): void
+    {
+        $permission->roles->each->clearUsersPermissionCache();
     }
 
     /**

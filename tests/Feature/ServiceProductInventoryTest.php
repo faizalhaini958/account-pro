@@ -22,6 +22,7 @@ class ServiceProductInventoryTest extends TestCase
         $tenant = Tenant::factory()->create();
         TenantContext::setTenant($tenant);
         $this->withoutMiddleware();
+        $this->actingAs(\App\Models\User::factory()->create(['is_super_admin' => true, 'current_tenant_id' => $tenant->id]));
     }
 
     public function test_service_inventory_values_are_ignored_on_create_and_update(): void

@@ -21,7 +21,7 @@ class InvoiceVoidAndStockTest extends TestCase
     {
         $tenant = TenantContext::getTenant() ?? Tenant::factory()->create();
         TenantContext::setTenant($tenant);
-        $this->actingAs(User::factory()->create(['is_super_admin' => true]));
+        $this->actingAs(User::factory()->create(['is_super_admin' => true, 'current_tenant_id' => $tenant->id]));
 
         $invoice = Invoice::factory()->create(['tenant_id' => $tenant->id, 'status' => 'draft', 'subtotal' => 1000, 'total' => 1000, 'outstanding_amount' => 1000]);
         InvoiceItem::create([

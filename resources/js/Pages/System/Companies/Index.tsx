@@ -27,6 +27,8 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/Components/ui/dialog';
+import { Input } from '@/Components/ui/input';
+import { Label } from '@/Components/ui/label';
 import { Building2, MoreHorizontal, Pencil, Trash2, CheckCircle2 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -41,6 +43,8 @@ interface Company {
     role: string;
     users_count: number;
     created_at: string;
+    can_edit: boolean;
+    can_delete: boolean;
 }
 
 interface CompaniesIndexProps {
@@ -49,14 +53,22 @@ interface CompaniesIndexProps {
 
 export default function CompaniesIndex({ companies }: CompaniesIndexProps) {
     const [companyToDelete, setCompanyToDelete] = useState<Company | null>(null);
+    const [confirmName, setConfirmName] = useState('');
+    const [confirmError, setConfirmError] = useState<string | null>(null);
+
+    const closeDeleteDialog = () => {
+        setCompanyToDelete(null);
+        setConfirmName('');
+        setConfirmError(null);
+    };
 
     const handleDelete = () => {
         if (companyToDelete) {
             router.delete(route('companies.destroy', companyToDelete.id), {
+                data: { confirm_name: confirmName },
                 preserveScroll: true,
-                onSuccess: () => {
-                    setCompanyToDelete(null);
-                },
+                onSuccess: closeDeleteDialog,
+                onError: (errors) => setConfirmError(errors.confirm_name ?? errors.error ?? null),
             });
         }
     };
@@ -142,21 +154,30 @@ export default function CompaniesIndex({ companies }: CompaniesIndexProps) {
                                                     </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end">
                                                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                                        <DropdownMenuItem asChild>
-                                                            <Link href={route('companies.edit', company.id)}>
-                                                                <Pencil className="mr-2 h-4 w-4" />
-                                                                Edit
-                                                            </Link>
-                                                        </DropdownMenuItem>
-                                                        <DropdownMenuSeparator />
-                                                        <DropdownMenuItem
-                                                            className="text-destructive"
-                                                            disabled={company.is_current || companies.length === 1}
-                                                            onClick={() => setCompanyToDelete(company)}
-                                                        >
-                                                            <Trash2 className="mr-2 h-4 w-4" />
-                                                            Delete
-                                                        </DropdownMenuItem>
+                                                        {company.can_edit && (
+                                                            <DropdownMenuItem asChild>
+                                                                <Link href={route('companies.edit', company.id)}>
+                                                                    <Pencil className="mr-2 h-4 w-4" />
+                                                                    Edit
+                                                                </Link>
+                                                            </DropdownMenuItem>
+                                                        )}
+                                                        {company.can_delete && (
+                                                            <>
+                                                                <DropdownMenuSeparator />
+                                                                <DropdownMenuItem
+                                                                    className="text-destructive"
+                                                                    disabled={company.is_current || companies.length === 1}
+                                                                    onClick={() => setCompanyToDelete(company)}
+                                                                >
+                                                                    <Trash2 className="mr-2 h-4 w-4" />
+                                                                    Delete
+                                                                </DropdownMenuItem>
+                                                            </>
+                                                        )}
+                                                        {!company.can_edit && !company.can_delete && (
+                                                            <DropdownMenuItem disabled>No actions available</DropdownMenuItem>
+                                                        )}
                                                     </DropdownMenuContent>
                                                 </DropdownMenu>
                                             </TableCell>
@@ -169,7 +190,7 @@ export default function CompaniesIndex({ companies }: CompaniesIndexProps) {
                 </Card>
             </div>
 
-            <Dialog open={!!companyToDelete} onOpenChange={() => setCompanyToDelete(null)}>
+            <Dialog open={!!companyToDelete} onOpenChange={closeDeleteDialog}>
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Delete Company</DialogTitle>
@@ -178,11 +199,27 @@ export default function CompaniesIndex({ companies }: CompaniesIndexProps) {
                             All data associated with this company will be permanently deleted.
                         </DialogDescription>
                     </DialogHeader>
+                    <div className="space-y-2">
+                        <Label htmlFor="confirm_name">
+                            Type <span className="font-semibold">{companyToDelete?.name}</span> to confirm
+                        </Label>
+                        <Input
+                            id="confirm_name"
+                            value={confirmName}
+                            onChange={(e) => setConfirmName(e.target.value)}
+                            autoComplete="off"
+                        />
+                        {confirmError && <p className="text-sm text-red-500">{confirmError}</p>}
+                    </div>
                     <DialogFooter>
-                        <Button variant="outline" onClick={() => setCompanyToDelete(null)}>
+                        <Button variant="outline" onClick={closeDeleteDialog}>
                             Cancel
                         </Button>
-                        <Button variant="destructive" onClick={handleDelete}>
+                        <Button
+                            variant="destructive"
+                            onClick={handleDelete}
+                            disabled={confirmName.trim() !== (companyToDelete?.name ?? '').trim()}
+                        >
                             Delete
                         </Button>
                     </DialogFooter>

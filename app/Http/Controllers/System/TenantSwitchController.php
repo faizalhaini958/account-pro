@@ -19,7 +19,7 @@ class TenantSwitchController extends Controller
         $user = $request->user();
 
         // Verify user belongs to this tenant
-        if (!$user->tenants()->where('tenants.id', $validated['tenant_id'])->exists()) {
+        if (!$user->isSuperAdmin() && !$user->isActiveMemberOf((int) $validated['tenant_id'])) {
             abort(403, 'You do not have access to this company.');
         }
 

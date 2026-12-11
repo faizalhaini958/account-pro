@@ -38,6 +38,16 @@ class ProductController extends Controller
 
     public function store(Request $request)
     {
+        // D10: inventory.create may create anything; a salesperson (sales.create) may quick-create
+        // non-stock items from an invoice or quotation — no tracking, no opening stock, no GL entry.
+        $user = $request->user();
+        $fullAccess = $user->can('inventory.create');
+        abort_unless($fullAccess || $user->can('sales.create'), 403, __('Anda tiada kebenaran untuk menambah produk.'));
+
+        if (!$fullAccess) {
+            $request->merge(['track_inventory' => false, 'current_stock' => 0]);
+        }
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'sku' => ['nullable', 'string', 'max:50', Rule::unique('products')->where('tenant_id', TenantContext::getTenantId())],

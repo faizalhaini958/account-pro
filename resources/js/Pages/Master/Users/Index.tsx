@@ -24,6 +24,7 @@ import {
     SelectValue,
 } from "@/Components/ui/select"
 import { useState } from "react"
+import { usePermissions } from "@/hooks/use-permissions"
 
 interface Props {
     users: any[]
@@ -32,6 +33,7 @@ interface Props {
 
 export default function Index({ users, roles }: Props) {
     const { t } = useTranslation()
+    const { can } = usePermissions()
     const [isDialogOpen, setIsDialogOpen] = useState(false)
     const { data, setData, post, processing, errors, reset } = useForm({
         name: "",
@@ -63,6 +65,7 @@ export default function Index({ users, roles }: Props) {
                 <div className="flex items-center justify-between space-y-2">
                     <h2 className="text-3xl font-bold tracking-tight">{t('users.companyUsers')}</h2>
                     <div className="flex items-center space-x-2">
+                        {can('users.create') && (
                         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                             <DialogTrigger asChild>
                                 <Button>
@@ -128,6 +131,7 @@ export default function Index({ users, roles }: Props) {
                                 </form>
                             </DialogContent>
                         </Dialog>
+                        )}
                     </div>
                 </div>
 
@@ -156,6 +160,7 @@ export default function Index({ users, roles }: Props) {
                                         </Badge>
                                     </TableCell>
                                     <TableCell className="text-right">
+                                        {user.can_manage && (can('users.edit') || can('users.delete')) && (
                                         <DropdownMenu>
                                             <DropdownMenuTrigger asChild>
                                                 <Button variant="ghost" className="h-8 w-8 p-0">
@@ -164,16 +169,21 @@ export default function Index({ users, roles }: Props) {
                                                 </Button>
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent align="end">
+                                                {can('users.edit') && (
                                                 <DropdownMenuItem asChild>
                                                     <Link href={route('master.users.edit', user.id)}>
                                                         <Pencil className="mr-2 h-4 w-4" /> {t('users.editRole')}
                                                     </Link>
                                                 </DropdownMenuItem>
+                                                )}
+                                                {can('users.delete') && (
                                                 <DropdownMenuItem onClick={() => handleDelete(user.id)} className="text-red-600">
                                                     <Trash2 className="mr-2 h-4 w-4" /> {t('users.remove')}
                                                 </DropdownMenuItem>
+                                                )}
                                             </DropdownMenuContent>
                                         </DropdownMenu>
+                                        )}
                                     </TableCell>
                                 </TableRow>
                             ))}

@@ -51,6 +51,12 @@ class NewPasswordController extends Controller
                     'remember_token' => Str::random(60),
                 ])->save();
 
+                // The reset link was delivered to this address, which proves the user owns it
+                // (accounts created by a company invitation are verified this way).
+                if (!$user->hasVerifiedEmail()) {
+                    $user->markEmailAsVerified();
+                }
+
                 event(new PasswordReset($user));
             }
         );

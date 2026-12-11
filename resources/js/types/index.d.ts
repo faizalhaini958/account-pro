@@ -77,11 +77,12 @@ export type Permission =
     | 'sales.view' | 'sales.create' | 'sales.edit' | 'sales.delete' | 'sales.approve'
     | 'purchases.view' | 'purchases.create' | 'purchases.edit' | 'purchases.delete' | 'purchases.approve'
     | 'accounting.view' | 'accounting.create' | 'accounting.edit' | 'accounting.delete' | 'accounting.approve'
-    | 'inventory.view' | 'inventory.create' | 'inventory.edit' | 'inventory.delete'
+    | 'inventory.view' | 'inventory.create' | 'inventory.edit' | 'inventory.delete' | 'inventory.approve'
     | 'assets.view' | 'assets.create' | 'assets.edit' | 'assets.delete' | 'assets.approve'
     | 'reports.view' | 'reports.export'
     | 'settings.view' | 'settings.edit'
     | 'users.view' | 'users.create' | 'users.edit' | 'users.delete'
+    | 'einvoice.view' | 'einvoice.submit' | 'einvoice.cancel'
     | 'audit-log.view' | 'audit-log.export';
 
 export interface AuthData {

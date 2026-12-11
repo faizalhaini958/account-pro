@@ -40,7 +40,7 @@ class UserRoleObserver
         ]);
 
         // Clear user permission cache when role changes
-        $user->clearPermissionCache();
+        $user->forgetPermissionCache($tenantId);
     }
 
     /**

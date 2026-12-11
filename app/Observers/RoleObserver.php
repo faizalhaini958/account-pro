@@ -31,11 +31,18 @@ class RoleObserver
         }
 
         $this->logAudit('updated', $role, $oldValues, $newValues);
+        $role->clearUsersPermissionCache();
     }
 
     /**
      * Handle the Role "deleted" event.
      */
+    public function deleting(Role $role): void
+    {
+        // Pivot rows lose role_id on delete; forget the cached permissions while we can still find them.
+        $role->clearUsersPermissionCache();
+    }
+
     public function deleted(Role $role): void
     {
         $this->logAudit('deleted', $role, $role->toArray(), null);
