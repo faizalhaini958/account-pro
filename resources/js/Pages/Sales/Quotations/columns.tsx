@@ -191,7 +191,8 @@ const ActionCell = ({ quotation }: { quotation: Quotation }) => {
                     </DropdownMenuItem>
                 )}
 
-                {quotation.status === 'accepted' && (
+                {/* D6: sent or accepted quotations can be converted */}
+                {(quotation.status === 'sent' || quotation.status === 'accepted') && (
                     <DropdownMenuItem asChild>
                         <Link href={route('sales.quotations.convert', quotation.id)} method="post" as="button" className="w-full text-left">
                             Convert to Invoice

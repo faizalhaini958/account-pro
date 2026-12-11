@@ -190,7 +190,8 @@ export default function Edit({ quotation, customers, products }: EditProps) {
     }
 
     const isDraft = quotation.status === 'draft'
-    const isAccepted = quotation.status === 'accepted'
+    // D6: sent or accepted quotations can be converted
+    const isAccepted = quotation.status === 'accepted' || quotation.status === 'sent'
 
     function onConvert() {
         if (confirm("Generate Invoice from this quotation?")) {

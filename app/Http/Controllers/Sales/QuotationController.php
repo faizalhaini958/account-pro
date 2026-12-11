@@ -172,6 +172,11 @@ class QuotationController extends Controller
     {
         $this->authorize('sales.edit');
 
+        // P2-08: accepted, rejected and converted quotations are final.
+        if (! in_array($quotation->status, ['draft', 'sent'], true)) {
+            return back()->with('error', 'Hanya sebut harga draf atau dihantar boleh diubah. (Only draft or sent quotations can be edited.)');
+        }
+
         $validated = $request->validate([
             'customer_id' => 'required|exists:customers,id',
             'date' => 'required|date_format:Y-m-d',
@@ -227,8 +232,8 @@ class QuotationController extends Controller
     {
         $this->authorize('sales.delete');
 
-        if ($quotation->status !== 'draft') {
-            return back()->with('error', 'Only draft quotations can be deleted.');
+        if (! in_array($quotation->status, ['draft', 'sent'], true)) {
+            return back()->with('error', 'Hanya sebut harga draf atau dihantar boleh dipadam. (Only draft or sent quotations can be deleted.)');
         }
 
         $quotation->items()->delete();
@@ -281,58 +286,59 @@ class QuotationController extends Controller
     {
         $this->authorize('sales.create');
 
-        if ($quotation->status !== 'accepted') {
-            return back()->with('error', 'Only accepted quotations can be converted to invoice.');
-        }
+        // P2-08: lock + re-check so a double submit cannot create two invoices.
+        $invoice = \DB::transaction(function () use ($quotation) {
+            $quotation = Quotation::whereKey($quotation->id)->lockForUpdate()->firstOrFail();
 
-        return \DB::transaction(function () use ($quotation) {
-            // Generate Invoice Number
-            $invoiceNumber = app(\App\Services\NumberingService::class)->next('invoice');
+            // D6: convertible from sent or accepted, and only once.
+            if (! in_array($quotation->status, ['sent', 'accepted'], true) || $quotation->converted_to_invoice_id) {
+                throw new \App\Exceptions\DocumentStateException(
+                    'Hanya sebut harga yang dihantar atau diterima boleh ditukar, sekali sahaja. '
+                    . '(Only sent or accepted quotations can be converted, once.)'
+                );
+            }
 
-            // Create Invoice
             $invoice = \App\Models\Invoice::create([
                 'tenant_id' => $quotation->tenant_id,
                 'customer_id' => $quotation->customer_id,
-                'number' => $invoiceNumber,
-                'date' => now(), // Invoice date is today
-                'due_date' => now()->addDays(30), // Default due date
+                'quotation_id' => $quotation->id,
+                'number' => app(\App\Services\NumberingService::class)->next('invoice'),
+                'date' => now()->toDateString(),
+                'due_date' => now()->addDays(30)->toDateString(),
                 'subtotal' => $quotation->subtotal,
+                'discount_amount' => $quotation->discount_amount ?? 0,
+                'tax_amount' => $quotation->tax_amount ?? 0,
                 'total' => $quotation->total,
-                'status' => 'draft', // Initial invoice status
+                // Drafts owe nothing yet; posting sets the outstanding balance (P2-06).
+                'paid_amount' => 0,
+                'outstanding_amount' => 0,
+                'status' => 'draft',
                 'notes' => $quotation->notes,
                 'terms' => $quotation->terms,
-                // Inherit other fields if necessary
             ]);
 
-            // Create Invoice Items from Quotation Items
-            $quotation->load('items');
-            $invoiceItems = [];
+            $invoice->items()->createMany($quotation->items->map(fn ($item) => [
+                'product_id' => $item->product_id,
+                'description' => $item->description,
+                'quantity' => $item->quantity,
+                'unit_price' => $item->unit_price,
+                'unit_cost' => 0,
+                'discount_amount' => $item->discount_amount,
+                'tax_percent' => $item->tax_percent,
+                'tax_amount' => $item->tax_amount,
+                'total' => $item->total,
+            ])->all());
 
-            foreach ($quotation->items as $item) {
-                $invoiceItems[] = [
-                    'product_id' => $item->product_id,
-                    'description' => $item->description,
-                    'quantity' => $item->quantity,
-                    'unit_price' => $item->unit_price,
-                    'unit_cost' => 0, // Need to implement cost tracking later
-                    'discount_amount' => $item->discount_amount,
-                    'tax_percent' => $item->tax_percent,
-                    'tax_amount' => $item->tax_amount,
-                    'total' => $item->total,
-                ];
-            }
-
-            $invoice->items()->createMany($invoiceItems);
-
-            // Update Quotation Status
             $quotation->update([
                 'status' => 'converted',
                 'converted_to_invoice_id' => $invoice->id,
             ]);
 
-            return redirect()->route('sales.invoices.index') // Redirect to invoices index (or edit page if available)
-                ->with('success', 'Quotation converted to Invoice ' . $invoiceNumber);
+            return $invoice;
         });
+
+        return redirect()->route('sales.invoices.index')
+            ->with('success', 'Quotation converted to Invoice ' . $invoice->number);
     }
 
     /**
