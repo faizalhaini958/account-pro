@@ -60,8 +60,8 @@ class SupplierPaymentController extends Controller
         $this->authorize('purchases.create');
 
         $validated = $request->validate([
-            'supplier_id' => 'required|exists:suppliers,id',
-            'bank_account_id' => 'required|exists:bank_accounts,id',
+            'supplier_id' => 'required|tenant_exists:suppliers,id',
+            'bank_account_id' => 'required|tenant_exists:bank_accounts,id',
             'date' => 'required|date_format:Y-m-d',
             'reference_number' => 'required|string|max:50',
             'amount' => 'required|numeric|min:0.01',

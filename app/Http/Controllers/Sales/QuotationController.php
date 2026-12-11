@@ -53,14 +53,14 @@ class QuotationController extends Controller
         $this->authorize('sales.create');
 
         $validated = $request->validate([
-            'customer_id' => 'required|exists:customers,id',
+            'customer_id' => 'required|tenant_exists:customers,id',
             'date' => 'required|date_format:Y-m-d',
             'valid_until' => 'nullable|date_format:Y-m-d',
             'items' => 'required|array|min:1',
             'items.*.description' => 'required|string',
             'items.*.quantity' => 'required|numeric|min:1',
             'items.*.unit_price' => 'required|numeric|min:0',
-            'items.*.product_id' => 'nullable|exists:products,id',
+            'items.*.product_id' => 'nullable|tenant_exists:products,id',
             'notes' => 'nullable|string',
             'terms' => 'nullable|string',
             'include_signature' => 'nullable|boolean',
@@ -178,14 +178,14 @@ class QuotationController extends Controller
         }
 
         $validated = $request->validate([
-            'customer_id' => 'required|exists:customers,id',
+            'customer_id' => 'required|tenant_exists:customers,id',
             'date' => 'required|date_format:Y-m-d',
             'valid_until' => 'nullable|date_format:Y-m-d',
             'items' => 'required|array|min:1',
             'items.*.description' => 'required|string',
             'items.*.quantity' => 'required|numeric|min:1',
             'items.*.unit_price' => 'required|numeric|min:0',
-            'items.*.product_id' => 'nullable|exists:products,id',
+            'items.*.product_id' => 'nullable|tenant_exists:products,id',
             'notes' => 'nullable|string',
             'terms' => 'nullable|string',
         ]);

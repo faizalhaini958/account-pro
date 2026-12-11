@@ -52,7 +52,7 @@ class ExpenseCategoryController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
-            'account_id' => 'required|exists:chart_of_accounts,id',
+            'account_id' => 'required|tenant_exists:chart_of_accounts,id',
             'is_active' => 'boolean',
         ]);
 
@@ -85,7 +85,7 @@ class ExpenseCategoryController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
-            'account_id' => 'required|exists:chart_of_accounts,id',
+            'account_id' => 'required|tenant_exists:chart_of_accounts,id',
             'is_active' => 'boolean',
         ]);
 

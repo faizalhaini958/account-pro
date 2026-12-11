@@ -80,14 +80,14 @@ class ExpenseController extends Controller
 
         $validated = $request->validate([
             'date' => 'required|date_format:Y-m-d',
-            'expense_category_id' => 'required|exists:expense_categories,id',
+            'expense_category_id' => 'required|tenant_exists:expense_categories,id',
             'amount' => 'required|numeric|min:0.01',
             'tax_amount' => 'nullable|numeric|min:0',
             'reference_number' => 'nullable|string|max:50',
             'description' => 'required|string',
-            'supplier_id' => 'nullable|exists:suppliers,id',
+            'supplier_id' => 'nullable|tenant_exists:suppliers,id',
             // The credit side of the journal entry: a bank account, or Cash in Hand for cash.
-            'bank_account_id' => 'nullable|required_unless:payment_method,cash,Cash|exists:bank_accounts,id',
+            'bank_account_id' => 'nullable|required_unless:payment_method,cash,Cash|tenant_exists:bank_accounts,id',
             'payment_method' => 'nullable|string|max:50',
             'attachment_file' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
         ], [
@@ -167,14 +167,14 @@ class ExpenseController extends Controller
 
         $validated = $request->validate([
             'date' => 'required|date_format:Y-m-d',
-            'expense_category_id' => 'required|exists:expense_categories,id',
+            'expense_category_id' => 'required|tenant_exists:expense_categories,id',
             'amount' => 'required|numeric|min:0.01',
             'tax_amount' => 'nullable|numeric|min:0',
             'reference_number' => 'nullable|string|max:50',
             'description' => 'required|string',
-            'supplier_id' => 'nullable|exists:suppliers,id',
+            'supplier_id' => 'nullable|tenant_exists:suppliers,id',
             // The credit side of the journal entry: a bank account, or Cash in Hand for cash.
-            'bank_account_id' => 'nullable|required_unless:payment_method,cash,Cash|exists:bank_accounts,id',
+            'bank_account_id' => 'nullable|required_unless:payment_method,cash,Cash|tenant_exists:bank_accounts,id',
             'payment_method' => 'nullable|string|max:50',
             'attachment_file' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
         ], [

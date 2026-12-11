@@ -14,6 +14,17 @@ class CashTransactionPostingRule implements PostingRuleInterface
     {
     }
 
+    /** @var list<array{cogs_account_id: int|null, inventory_account_id: int|null, amount: float}> */
+    private array $costOfSales = [];
+
+    /** Cost of the stock sold (FIFO), added as Dr COGS / Cr Inventory on a cash sale. */
+    public function withCostOfSales(array $costOfSales): static
+    {
+        $this->costOfSales = $costOfSales;
+
+        return $this;
+    }
+
     public function getJournalLines(Model $transaction): array
     {
         /** @var CashTransaction $transaction */
@@ -36,6 +47,15 @@ class CashTransactionPostingRule implements PostingRuleInterface
             if ($transaction->tax_amount > 0) {
                 $taxAccountId = $this->accounts->getAccountId('tax_payable');
                 $lines[] = ['account_id' => $taxAccountId, 'debit' => 0, 'credit' => $transaction->tax_amount];
+            }
+
+            foreach ($this->costOfSales as $row) {
+                $amount = round((float) $row['amount'], 2);
+                if ($amount <= 0) {
+                    continue;
+                }
+                $lines[] = ['account_id' => $row['cogs_account_id'] ?: $this->accounts->getAccountId('cogs_account'), 'debit' => $amount, 'credit' => 0, 'description' => 'Cost of goods sold'];
+                $lines[] = ['account_id' => $row['inventory_account_id'] ?: $this->accounts->getAccountId('inventory'), 'debit' => 0, 'credit' => $amount, 'description' => 'Inventory sold'];
             }
 
             return $lines;

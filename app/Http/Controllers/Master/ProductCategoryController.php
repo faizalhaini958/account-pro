@@ -52,7 +52,7 @@ class ProductCategoryController extends Controller
                     ->withoutTrashed()
             ],
             'description' => 'nullable|string',
-            'parent_id' => 'nullable|exists:product_categories,id',
+            'parent_id' => 'nullable|tenant_exists:product_categories,id',
             'is_active' => 'boolean',
         ]);
 
@@ -93,7 +93,7 @@ class ProductCategoryController extends Controller
                     ->withoutTrashed()
             ],
             'description' => 'nullable|string',
-            'parent_id' => 'nullable|exists:product_categories,id',
+            'parent_id' => 'nullable|tenant_exists:product_categories,id',
             'is_active' => 'boolean',
         ]);
 

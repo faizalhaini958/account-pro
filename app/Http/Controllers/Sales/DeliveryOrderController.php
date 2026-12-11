@@ -45,12 +45,12 @@ class DeliveryOrderController extends Controller
         $this->authorize('sales.create');
 
         $validated = $request->validate([
-            'customer_id' => 'required|exists:customers,id',
+            'customer_id' => 'required|tenant_exists:customers,id',
             'date' => 'required|date_format:Y-m-d',
             'delivered_at' => 'nullable|date_format:Y-m-d',
             'delivery_address' => 'nullable|string',
             'items' => 'required|array|min:1',
-            'items.*.product_id' => 'required|exists:products,id',
+            'items.*.product_id' => 'required|tenant_exists:products,id',
             'items.*.description' => 'required|string',
             'items.*.quantity' => 'required|numeric|min:1',
             'notes' => 'nullable|string',
@@ -98,12 +98,12 @@ class DeliveryOrderController extends Controller
         $this->authorize('sales.edit');
 
         $validated = $request->validate([
-            'customer_id' => 'required|exists:customers,id',
+            'customer_id' => 'required|tenant_exists:customers,id',
             'date' => 'required|date_format:Y-m-d',
             'delivered_at' => 'nullable|date_format:Y-m-d',
             'delivery_address' => 'nullable|string',
             'items' => 'required|array|min:1',
-            'items.*.product_id' => 'required|exists:products,id',
+            'items.*.product_id' => 'required|tenant_exists:products,id',
             'items.*.description' => 'required|string',
             'items.*.quantity' => 'required|numeric|min:1',
             'notes' => 'nullable|string',

@@ -32,7 +32,7 @@ class AssetCategoryController extends Controller
         $this->authorize('assets.create');
 
         $assetAccounts = ChartOfAccount::selectable()->where('type', 'asset')
-            ->where('subtype', 'fixed_assets')
+            ->where('subtype', 'fixed_asset')
             ->orderBy('code')
             ->get(['id', 'code', 'name']);
 
@@ -42,7 +42,7 @@ class AssetCategoryController extends Controller
 
         $liabilityAccounts = ChartOfAccount::selectable()->where('type', 'asset')
             ->where(function($q) {
-                $q->where('subtype', 'fixed_assets')
+                $q->where('subtype', 'fixed_asset')
                     ->orWhere('name', 'like', '%accumulated%depreciation%');
             })
             ->orderBy('code')
@@ -67,9 +67,9 @@ class AssetCategoryController extends Controller
             'useful_life_years' => 'nullable|integer|min:1|max:100',
             'depreciation_rate' => 'nullable|numeric|min:0|max:100',
             'salvage_value_percent' => 'nullable|numeric|min:0|max:100',
-            'asset_account_id' => 'nullable|exists:chart_of_accounts,id',
-            'depreciation_account_id' => 'nullable|exists:chart_of_accounts,id',
-            'accumulated_depreciation_account_id' => 'nullable|exists:chart_of_accounts,id',
+            'asset_account_id' => 'nullable|tenant_exists:chart_of_accounts,id',
+            'depreciation_account_id' => 'nullable|tenant_exists:chart_of_accounts,id',
+            'accumulated_depreciation_account_id' => 'nullable|tenant_exists:chart_of_accounts,id',
             'is_active' => 'boolean',
         ]);
 
@@ -90,7 +90,7 @@ class AssetCategoryController extends Controller
         $selectedAccountIds = [$category->asset_account_id, $category->depreciation_account_id, $category->accumulated_depreciation_account_id];
 
         $assetAccounts = ChartOfAccount::selectable(...$selectedAccountIds)->where('type', 'asset')
-            ->where('subtype', 'fixed_assets')
+            ->where('subtype', 'fixed_asset')
             ->orderBy('code')
             ->get(['id', 'code', 'name']);
 
@@ -100,7 +100,7 @@ class AssetCategoryController extends Controller
 
         $liabilityAccounts = ChartOfAccount::selectable(...$selectedAccountIds)->where('type', 'asset')
             ->where(function($q) {
-                $q->where('subtype', 'fixed_assets')
+                $q->where('subtype', 'fixed_asset')
                     ->orWhere('name', 'like', '%accumulated%depreciation%');
             })
             ->orderBy('code')
@@ -126,9 +126,9 @@ class AssetCategoryController extends Controller
             'useful_life_years' => 'nullable|integer|min:1|max:100',
             'depreciation_rate' => 'nullable|numeric|min:0|max:100',
             'salvage_value_percent' => 'nullable|numeric|min:0|max:100',
-            'asset_account_id' => 'nullable|exists:chart_of_accounts,id',
-            'depreciation_account_id' => 'nullable|exists:chart_of_accounts,id',
-            'accumulated_depreciation_account_id' => 'nullable|exists:chart_of_accounts,id',
+            'asset_account_id' => 'nullable|tenant_exists:chart_of_accounts,id',
+            'depreciation_account_id' => 'nullable|tenant_exists:chart_of_accounts,id',
+            'accumulated_depreciation_account_id' => 'nullable|tenant_exists:chart_of_accounts,id',
             'is_active' => 'boolean',
         ]);
 

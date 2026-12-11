@@ -17,7 +17,7 @@ class CashbookController extends Controller
         $this->authorize('accounting.view');
 
         $filters = $request->validate([
-            'account_id' => 'nullable|exists:chart_of_accounts,id',
+            'account_id' => 'nullable|tenant_exists:chart_of_accounts,id',
             'start_date' => 'nullable|date',
             'end_date' => 'nullable|date',
         ]);

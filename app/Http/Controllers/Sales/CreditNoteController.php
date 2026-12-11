@@ -65,11 +65,11 @@ class CreditNoteController extends Controller
         $this->authorize('sales.create');
 
         $validated = $request->validate([
-            'customer_id' => 'required|exists:customers,id',
+            'customer_id' => 'required|tenant_exists:customers,id',
             'date' => 'required|date_format:Y-m-d',
-            'invoice_id' => 'nullable|exists:invoices,id', // Optional linking
+            'invoice_id' => 'nullable|tenant_exists:invoices,id', // Optional linking
             'items' => 'required|array|min:1',
-            'items.*.product_id' => 'nullable|exists:products,id',
+            'items.*.product_id' => 'nullable|tenant_exists:products,id',
             'items.*.description' => 'required|string',
             'items.*.quantity' => 'required|numeric|min:0.01',
             'items.*.unit_price' => 'required|numeric|min:0',
@@ -168,11 +168,11 @@ class CreditNoteController extends Controller
         }
 
         $validated = $request->validate([
-            'customer_id' => 'required|exists:customers,id',
+            'customer_id' => 'required|tenant_exists:customers,id',
             'date' => 'required|date_format:Y-m-d',
-            'invoice_id' => 'nullable|exists:invoices,id',
+            'invoice_id' => 'nullable|tenant_exists:invoices,id',
             'items' => 'required|array|min:1',
-            'items.*.product_id' => 'nullable|exists:products,id',
+            'items.*.product_id' => 'nullable|tenant_exists:products,id',
             'items.*.description' => 'required|string',
             'items.*.quantity' => 'required|numeric|min:0.01',
             'items.*.unit_price' => 'required|numeric|min:0',

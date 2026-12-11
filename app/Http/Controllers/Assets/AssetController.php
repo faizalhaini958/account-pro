@@ -80,11 +80,12 @@ class AssetController extends Controller
         $categories = AssetCategory::active()->orderBy('name')->get();
         $locations = AssetLocation::active()->orderBy('name')->get();
         $suppliers = Supplier::orderBy('name')->get(['id', 'name']);
-        $users = User::orderBy('name')->get(['id', 'name']);
+        // Only this company's members (the old query listed every user in the system).
+        $users = User::whereHas('tenants', fn ($q) => $q->where('tenants.id', \App\Services\TenantContext::getTenantId()))->orderBy('name')->get(['id', 'name']);
 
         // Get relevant GL accounts
         $assetAccounts = ChartOfAccount::selectable()->where('type', 'asset')
-            ->where('subtype', 'fixed_assets')
+            ->where('subtype', 'fixed_asset')
             ->orderBy('code')
             ->get(['id', 'code', 'name']);
 
@@ -120,22 +121,22 @@ class AssetController extends Controller
             'model' => 'nullable|string|max:100',
             'manufacturer' => 'nullable|string|max:100',
             'barcode' => 'nullable|string|max:50',
-            'asset_category_id' => 'nullable|exists:asset_categories,id',
-            'asset_location_id' => 'nullable|exists:asset_locations,id',
+            'asset_category_id' => 'nullable|tenant_exists:asset_categories,id',
+            'asset_location_id' => 'nullable|tenant_exists:asset_locations,id',
             'purchase_date' => 'required|date',
             'in_service_date' => 'nullable|date',
             'purchase_cost' => 'required|numeric|min:0',
-            'supplier_id' => 'nullable|exists:suppliers,id',
+            'supplier_id' => 'nullable|tenant_exists:suppliers,id',
             'purchase_invoice_no' => 'nullable|string|max:50',
             'warranty_expiry' => 'nullable|string|max:50',
             'depreciation_method' => 'required|in:straight_line,declining_balance,sum_of_years,none',
             'useful_life_months' => 'required|integer|min:1',
             'salvage_value' => 'nullable|numeric|min:0',
             'depreciation_rate' => 'nullable|numeric|min:0|max:100',
-            'asset_account_id' => 'nullable|exists:chart_of_accounts,id',
-            'depreciation_account_id' => 'nullable|exists:chart_of_accounts,id',
-            'accumulated_depreciation_account_id' => 'nullable|exists:chart_of_accounts,id',
-            'assigned_to' => 'nullable|exists:users,id',
+            'asset_account_id' => 'nullable|tenant_exists:chart_of_accounts,id',
+            'depreciation_account_id' => 'nullable|tenant_exists:chart_of_accounts,id',
+            'accumulated_depreciation_account_id' => 'nullable|tenant_exists:chart_of_accounts,id',
+            'assigned_to' => 'nullable|tenant_member',
             'assigned_department' => 'nullable|string|max:100',
             'notes' => 'nullable|string',
         ]);
@@ -186,12 +187,13 @@ class AssetController extends Controller
         $categories = AssetCategory::active()->orderBy('name')->get();
         $locations = AssetLocation::active()->orderBy('name')->get();
         $suppliers = Supplier::orderBy('name')->get(['id', 'name']);
-        $users = User::orderBy('name')->get(['id', 'name']);
+        // Only this company's members (the old query listed every user in the system).
+        $users = User::whereHas('tenants', fn ($q) => $q->where('tenants.id', \App\Services\TenantContext::getTenantId()))->orderBy('name')->get(['id', 'name']);
 
         $selectedAccountIds = [$asset->asset_account_id, $asset->depreciation_account_id, $asset->accumulated_depreciation_account_id];
 
         $assetAccounts = ChartOfAccount::selectable(...$selectedAccountIds)->where('type', 'asset')
-            ->where('subtype', 'fixed_assets')
+            ->where('subtype', 'fixed_asset')
             ->orderBy('code')
             ->get(['id', 'code', 'name']);
 
@@ -222,22 +224,22 @@ class AssetController extends Controller
             'model' => 'nullable|string|max:100',
             'manufacturer' => 'nullable|string|max:100',
             'barcode' => 'nullable|string|max:50',
-            'asset_category_id' => 'nullable|exists:asset_categories,id',
-            'asset_location_id' => 'nullable|exists:asset_locations,id',
+            'asset_category_id' => 'nullable|tenant_exists:asset_categories,id',
+            'asset_location_id' => 'nullable|tenant_exists:asset_locations,id',
             'purchase_date' => 'required|date',
             'in_service_date' => 'nullable|date',
             'purchase_cost' => 'required|numeric|min:0',
-            'supplier_id' => 'nullable|exists:suppliers,id',
+            'supplier_id' => 'nullable|tenant_exists:suppliers,id',
             'purchase_invoice_no' => 'nullable|string|max:50',
             'warranty_expiry' => 'nullable|string|max:50',
             'depreciation_method' => 'required|in:straight_line,declining_balance,sum_of_years,none',
             'useful_life_months' => 'required|integer|min:1',
             'salvage_value' => 'nullable|numeric|min:0',
             'depreciation_rate' => 'nullable|numeric|min:0|max:100',
-            'asset_account_id' => 'nullable|exists:chart_of_accounts,id',
-            'depreciation_account_id' => 'nullable|exists:chart_of_accounts,id',
-            'accumulated_depreciation_account_id' => 'nullable|exists:chart_of_accounts,id',
-            'assigned_to' => 'nullable|exists:users,id',
+            'asset_account_id' => 'nullable|tenant_exists:chart_of_accounts,id',
+            'depreciation_account_id' => 'nullable|tenant_exists:chart_of_accounts,id',
+            'accumulated_depreciation_account_id' => 'nullable|tenant_exists:chart_of_accounts,id',
+            'assigned_to' => 'nullable|tenant_member',
             'assigned_department' => 'nullable|string|max:100',
             'status' => 'nullable|in:active,inactive',
             'notes' => 'nullable|string',

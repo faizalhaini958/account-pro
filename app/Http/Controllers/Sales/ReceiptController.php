@@ -60,8 +60,8 @@ class ReceiptController extends Controller
         $this->authorize('sales.create');
 
         $validated = $request->validate([
-            'customer_id' => 'required|exists:customers,id',
-            'bank_account_id' => 'required|exists:bank_accounts,id',
+            'customer_id' => 'required|tenant_exists:customers,id',
+            'bank_account_id' => 'required|tenant_exists:bank_accounts,id',
             'date' => 'required|date_format:Y-m-d',
             'reference_number' => 'nullable|string|max:50',
             'payment_method' => 'required|string',

@@ -103,7 +103,7 @@ class EInvoiceController extends Controller
 
         $request->validate([
             'document_ids' => 'required|array',
-            'document_ids.*' => 'exists:einvoice_documents,id',
+            'document_ids.*' => 'tenant_exists:einvoice_documents,id',
         ]);
 
         $documents = EInvoiceDocument::whereIn('id', $request->document_ids)

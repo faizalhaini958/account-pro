@@ -54,6 +54,30 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // `tenant_exists:table,column` — like `exists`, but the row must belong to the current
+        // tenant. Fails closed when there is no tenant context.
+        \Illuminate\Support\Facades\Validator::extend('tenant_exists', function ($attribute, $value, $parameters) {
+            $tenantId = \App\Services\TenantContext::getTenantId();
+            if ($tenantId === null || $value === null || $value === '') {
+                return $tenantId !== null;
+            }
+
+            return \Illuminate\Support\Facades\DB::table($parameters[0])
+                ->where($parameters[1] ?? 'id', $value)
+                ->where('tenant_id', $tenantId)
+                ->exists();
+        }, 'The selected :attribute is invalid.');
+
+        // `tenant_member` — the value is a user id that belongs to the current tenant.
+        \Illuminate\Support\Facades\Validator::extend('tenant_member', function ($attribute, $value) {
+            $tenantId = \App\Services\TenantContext::getTenantId();
+
+            return $tenantId !== null && \Illuminate\Support\Facades\DB::table('tenant_user')
+                ->where('tenant_id', $tenantId)
+                ->where('user_id', $value)
+                ->exists();
+        }, 'The selected :attribute is invalid.');
+
         // Load SMTP settings from database
         $this->configureMail();
 

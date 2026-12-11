@@ -170,7 +170,7 @@ class ExpensePostingTest extends TestCase
             'account_id' => ChartOfAccount::withoutGlobalScopes()->where('tenant_id', $other->id)->where('code', '1102')->value('id'),
         ]);
 
-        $this->storeExpense(['bank_account_id' => $foreign->id])->assertSessionHas('error');
+        $this->storeExpense(['bank_account_id' => $foreign->id])->assertSessionHasErrors('bank_account_id'); // rejected by tenant_exists before posting
 
         $this->assertSame(0, Expense::count());
         $this->assertSame(0, JournalEntry::count());

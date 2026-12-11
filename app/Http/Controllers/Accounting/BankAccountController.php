@@ -71,7 +71,7 @@ class BankAccountController extends Controller
             'name' => 'required|string|max:255',
             'account_number' => 'required|string|max:50',
             'bank_name' => 'required|string|max:255',
-            'chart_of_account_id' => 'required|exists:chart_of_accounts,id',
+            'chart_of_account_id' => 'required|tenant_exists:chart_of_accounts,id',
             'opening_balance' => 'nullable|numeric|between:-9999999999999.99,9999999999999.99',
             'is_active' => 'boolean',
         ]);
@@ -119,7 +119,7 @@ class BankAccountController extends Controller
             'name' => 'required|string|max:255',
             'account_number' => 'required|string|max:50',
             'bank_name' => 'required|string|max:255',
-            'chart_of_account_id' => 'required|exists:chart_of_accounts,id',
+            'chart_of_account_id' => 'required|tenant_exists:chart_of_accounts,id',
             'opening_balance' => 'nullable|numeric|between:-9999999999999.99,9999999999999.99',
             'is_active' => 'boolean',
         ]);

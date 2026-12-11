@@ -56,18 +56,18 @@ class AssetMaintenanceController extends Controller
         $this->authorize('assets.create');
 
         $validated = $request->validate([
-            'asset_id' => 'required|exists:assets,id',
+            'asset_id' => 'required|tenant_exists:assets,id',
             'maintenance_date' => 'required|date',
             'maintenance_type' => 'required|in:preventive,corrective,emergency,upgrade,inspection',
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
             'cost' => 'nullable|numeric|min:0',
-            'supplier_id' => 'nullable|exists:suppliers,id',
+            'supplier_id' => 'nullable|tenant_exists:suppliers,id',
             'invoice_reference' => 'nullable|string|max:100',
             'next_maintenance_date' => 'nullable|date',
             'maintenance_interval_days' => 'nullable|integer|min:1',
             'status' => 'required|in:scheduled,in_progress,completed,cancelled',
-            'performed_by' => 'nullable|exists:users,id',
+            'performed_by' => 'nullable|tenant_member',
             'capitalize_cost' => 'boolean',
             'notes' => 'nullable|string',
         ]);
@@ -106,12 +106,12 @@ class AssetMaintenanceController extends Controller
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
             'cost' => 'nullable|numeric|min:0',
-            'supplier_id' => 'nullable|exists:suppliers,id',
+            'supplier_id' => 'nullable|tenant_exists:suppliers,id',
             'invoice_reference' => 'nullable|string|max:100',
             'next_maintenance_date' => 'nullable|date',
             'maintenance_interval_days' => 'nullable|integer|min:1',
             'status' => 'required|in:scheduled,in_progress,completed,cancelled',
-            'performed_by' => 'nullable|exists:users,id',
+            'performed_by' => 'nullable|tenant_member',
             'notes' => 'nullable|string',
         ]);
 

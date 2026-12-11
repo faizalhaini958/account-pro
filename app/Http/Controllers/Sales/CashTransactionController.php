@@ -82,16 +82,17 @@ class CashTransactionController extends Controller
             'amount' => 'required|numeric|min:0.01',
             'tax_amount' => 'nullable|numeric|min:0',
             'payment_method' => 'required|in:cash,bank_transfer,cheque,credit_card,e_wallet',
-            'bank_account_id' => 'nullable|exists:bank_accounts,id',
+            'bank_account_id' => 'nullable|tenant_exists:bank_accounts,id',
             'reference_number' => 'nullable|string|max:100',
             'notes' => 'nullable|string',
             'receipt' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120', // 5MB max
             // For cash sales
-            'customer_id' => 'nullable|exists:customers,id',
-            'product_id' => 'nullable|exists:products,id',
+            'customer_id' => 'nullable|tenant_exists:customers,id',
+            'product_id' => 'nullable|tenant_exists:products,id',
+            'quantity' => 'nullable|numeric|min:0.01',
             // For cash expenses
-            'supplier_id' => 'nullable|exists:suppliers,id',
-            'expense_category_id' => 'nullable|exists:expense_categories,id',
+            'supplier_id' => 'nullable|tenant_exists:suppliers,id',
+            'expense_category_id' => 'nullable|tenant_exists:expense_categories,id',
         ]);
 
         $transaction = DB::transaction(function () use ($validated, $request) {
@@ -120,6 +121,7 @@ class CashTransactionController extends Controller
             if ($validated['type'] === 'cash_sale') {
                 $transactionData['customer_id'] = $validated['customer_id'] ?? null;
                 $transactionData['product_id'] = $validated['product_id'] ?? null;
+                $transactionData['quantity'] = ! empty($validated['product_id']) ? ($validated['quantity'] ?? 1) : null;
             } else {
                 $transactionData['supplier_id'] = $validated['supplier_id'] ?? null;
                 $transactionData['expense_category_id'] = $validated['expense_category_id'] ?? null;
@@ -196,14 +198,15 @@ class CashTransactionController extends Controller
             'amount' => 'required|numeric|min:0.01',
             'tax_amount' => 'nullable|numeric|min:0',
             'payment_method' => 'required|in:cash,bank_transfer,cheque,credit_card,e_wallet',
-            'bank_account_id' => 'nullable|exists:bank_accounts,id',
+            'bank_account_id' => 'nullable|tenant_exists:bank_accounts,id',
             'reference_number' => 'nullable|string|max:100',
             'notes' => 'nullable|string',
             'receipt' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
-            'customer_id' => 'nullable|exists:customers,id',
-            'product_id' => 'nullable|exists:products,id',
-            'supplier_id' => 'nullable|exists:suppliers,id',
-            'expense_category_id' => 'nullable|exists:expense_categories,id',
+            'customer_id' => 'nullable|tenant_exists:customers,id',
+            'product_id' => 'nullable|tenant_exists:products,id',
+            'quantity' => 'nullable|numeric|min:0.01',
+            'supplier_id' => 'nullable|tenant_exists:suppliers,id',
+            'expense_category_id' => 'nullable|tenant_exists:expense_categories,id',
         ]);
 
         DB::transaction(function () use ($validated, $request, $cashTransaction) {
@@ -222,6 +225,7 @@ class CashTransactionController extends Controller
                 'notes' => $validated['notes'] ?? null,
                 'customer_id' => $validated['customer_id'] ?? null,
                 'product_id' => $validated['product_id'] ?? null,
+                'quantity' => ! empty($validated['product_id']) ? ($validated['quantity'] ?? 1) : null,
                 'supplier_id' => $validated['supplier_id'] ?? null,
                 'expense_category_id' => $validated['expense_category_id'] ?? null,
             ]);
@@ -330,6 +334,25 @@ class CashTransactionController extends Controller
                 }
 
                 $transaction->load(['bankAccount', 'expenseCategory']);
+
+                // A cash sale of a stock product takes the units out of stock at FIFO cost
+                // and posts Dr COGS / Cr Inventory in the same entry (no negative stock, D8).
+                $product = $transaction->isCashSale() && $transaction->product_id
+                    ? \App\Models\Product::whereKey($transaction->product_id)->lockForUpdate()->first()
+                    : null;
+                if ($product && $product->type === 'product' && $product->track_inventory) {
+                    $qty = (float) ($transaction->quantity ?: 1);
+                    if ($qty > (float) $product->current_stock) {
+                        throw new \App\Exceptions\DocumentStateException("Stok tidak mencukupi untuk {$product->name}: baki stok {$product->current_stock}, diperlukan {$qty}.");
+                    }
+                    $out = app(\App\Services\InventoryService::class)->stockOut($product, $qty, 'Cash Sale #' . $transaction->number, 'sale', $transaction);
+                    $rule->withCostOfSales([[
+                        'cogs_account_id' => $product->cogs_account_id,
+                        'inventory_account_id' => $product->inventory_account_id,
+                        'amount' => (float) $out['cogs'],
+                    ]]);
+                }
+
                 $entry = $postingService->post($transaction, $rule);
                 $transaction->update(['status' => 'posted', 'journal_entry_id' => $entry->id]);
             });
@@ -356,6 +379,12 @@ class CashTransactionController extends Controller
 
                 if ($transaction->status === 'posted' && $transaction->journalEntry) {
                     $postingService->reverse($transaction->journalEntry, 'Cash transaction voided', false);
+                }
+                if ($transaction->status === 'posted') {
+                    $inventory = app(\App\Services\InventoryService::class);
+                    foreach ($inventory->movementsFor($transaction) as $movement) {
+                        $inventory->reverseMovement($movement, 'Void Cash Sale #' . $transaction->number);
+                    }
                 }
                 $transaction->update(['status' => 'void']);
             });

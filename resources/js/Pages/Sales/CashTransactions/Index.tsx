@@ -117,6 +117,7 @@ export default function Index({
         notes: "",
         customer_id: "",
         product_id: "",
+        quantity: 1,
         supplier_id: "",
         expense_category_id: "",
         receipt: null as File | null,
@@ -131,12 +132,14 @@ export default function Index({
         const product = products.find((p) => p.id.toString() === productId)
         if (product) {
             const taxRate = product.sst_applicable ? 8 : 0 // SST rate is 8%
+            const qty = Number(data.quantity) || 1
             setData({
                 ...data,
                 product_id: productId,
+                quantity: qty,
                 description: product.name,
-                amount: product.retail_price || 0,
-                tax_amount: ((product.retail_price || 0) * taxRate) / 100,
+                amount: (product.retail_price || 0) * qty,
+                tax_amount: ((product.retail_price || 0) * qty * taxRate) / 100,
             })
         } else {
             setData("product_id", productId)
@@ -164,7 +167,10 @@ export default function Index({
         if (data.notes) formData.append("notes", data.notes)
         if (data.type === "cash_sale") {
             if (data.customer_id) formData.append("customer_id", data.customer_id)
-            if (data.product_id) formData.append("product_id", data.product_id)
+            if (data.product_id) {
+                formData.append("product_id", data.product_id)
+                formData.append("quantity", String(Number(data.quantity) || 1))
+            }
         } else {
             if (data.supplier_id) formData.append("supplier_id", data.supplier_id)
             if (data.expense_category_id) formData.append("expense_category_id", data.expense_category_id)
@@ -315,6 +321,31 @@ export default function Index({
                                                     </SelectContent>
                                                 </Select>
                                             </div>
+                                            {data.product_id && (
+                                                <div className="space-y-2">
+                                                    {/* Cash sales of stock products reduce stock on confirmation. */}
+                                                    <Label>{t("common.quantity", "Quantity")}</Label>
+                                                    <Input
+                                                        type="number"
+                                                        min="0.01"
+                                                        step="any"
+                                                        value={data.quantity}
+                                                        onChange={(e) => {
+                                                            const qty = Number(e.target.value) || 0
+                                                            const product = products.find((p) => p.id.toString() === data.product_id)
+                                                            const taxRate = product?.sst_applicable ? 8 : 0
+                                                            setData({
+                                                                ...data,
+                                                                quantity: qty,
+                                                                ...(product ? {
+                                                                    amount: (product.retail_price || 0) * qty,
+                                                                    tax_amount: ((product.retail_price || 0) * qty * taxRate) / 100,
+                                                                } : {}),
+                                                            })
+                                                        }}
+                                                    />
+                                                </div>
+                                            )}
                                         </>
                                     ) : (
                                         <>
