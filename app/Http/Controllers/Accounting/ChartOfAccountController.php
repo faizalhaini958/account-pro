@@ -8,6 +8,7 @@ use App\Services\TenantContext;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ChartOfAccountController extends Controller
 {
@@ -67,8 +68,8 @@ class ChartOfAccountController extends Controller
                     ->where(fn ($query) => $query->where('tenant_id', $tenantId))
             ],
             'name' => 'required|string|max:255',
-            'type' => 'required|string',
-            'subtype' => 'nullable|string',
+            'type' => ['required', 'string', Rule::in(ChartOfAccount::TYPES)],
+            'subtype' => ['nullable', 'string', Rule::in(ChartOfAccount::SUBTYPES)],
             'parent_id' => 'nullable|exists:chart_of_accounts,id',
             'description' => 'nullable|string',
             'is_active' => 'boolean',
@@ -94,6 +95,8 @@ class ChartOfAccountController extends Controller
             'account' => $chartOfAccount,
             'parents' => $parents,
             'types' => $this->getAccountTypes(),
+            'hasTransactions' => $chartOfAccount->hasJournalLines(),
+            'glRoles' => $chartOfAccount->glRoles(),
         ]);
     }
 
@@ -113,18 +116,14 @@ class ChartOfAccountController extends Controller
                     ->where(fn ($query) => $query->where('tenant_id', $tenantId))
             ],
             'name' => 'required|string|max:255',
-            'type' => 'required|string',
-            'subtype' => 'nullable|string',
+            'type' => ['required', 'string', Rule::in(ChartOfAccount::TYPES)],
+            'subtype' => ['nullable', 'string', Rule::in(ChartOfAccount::SUBTYPES)],
             'parent_id' => 'nullable|exists:chart_of_accounts,id',
             'description' => 'nullable|string',
             'is_active' => 'boolean',
         ]);
 
-        // Prevent changing type of system accounts if needed, but allow for now with caution
-        if ($chartOfAccount->is_system && $chartOfAccount->code !== $validated['code']) {
-             // Optional: Block code change for system accounts to prevent breaking hardcoded lookups
-             // return back()->with('error', 'Cannot change code of system account.');
-        }
+        $this->guardLockedFields($chartOfAccount, $validated);
 
         $chartOfAccount->update($validated);
 
@@ -137,16 +136,103 @@ class ChartOfAccountController extends Controller
         $this->authorize('accounting.delete');
 
         if ($chartOfAccount->is_system) {
-            return back()->with('error', 'Cannot delete system account.');
+            return back()->with('error', 'Ini ialah akaun sistem dan tidak boleh dipadam. (This is a system account and cannot be deleted.)');
         }
 
-        // Check for transactions
-        // if ($chartOfAccount->journalLines()->exists()) { return back()->with('error', 'Cannot delete account with transactions.'); }
+        if ($roles = $chartOfAccount->glRoles()) {
+            return back()->with('error', $this->glRolesMessage($chartOfAccount, $roles, 'dipadam', 'deleted'));
+        }
+
+        if ($chartOfAccount->hasJournalLines()) {
+            return back()->with('error', 'Akaun ini sudah mempunyai transaksi dan tidak boleh dipadam. Nyahaktifkan akaun ini sebagai ganti. '
+                .'(This account has transactions and cannot be deleted. Deactivate it instead.)');
+        }
 
         $chartOfAccount->delete();
 
         return redirect()->route('accounting.coa.index')
             ->with('success', 'Account deleted successfully.');
+    }
+
+    /**
+     * Hide the account from pickers for new entries. Posted lines stay in every report.
+     */
+    public function deactivate(ChartOfAccount $chartOfAccount)
+    {
+        $this->authorize('accounting.edit');
+
+        if ($message = $this->deactivationBlocker($chartOfAccount)) {
+            return back()->with('error', $message);
+        }
+
+        $chartOfAccount->update(['is_active' => false]);
+
+        return back()->with('success', "Akaun {$chartOfAccount->code} telah dinyahaktifkan. (Account {$chartOfAccount->code} deactivated.)");
+    }
+
+    public function activate(ChartOfAccount $chartOfAccount)
+    {
+        $this->authorize('accounting.edit');
+
+        $chartOfAccount->update(['is_active' => true]);
+
+        return back()->with('success', "Akaun {$chartOfAccount->code} telah diaktifkan. (Account {$chartOfAccount->code} activated.)");
+    }
+
+    /**
+     * Code and type are fixed once the account has journal lines (changing them would
+     * move history between statements); the code is also fixed while settings.gl uses it.
+     *
+     * @throws ValidationException
+     */
+    private function guardLockedFields(ChartOfAccount $account, array $validated): void
+    {
+        $errors = [];
+        $codeChanged = (string) $validated['code'] !== (string) $account->code;
+        $hasLines = $account->hasJournalLines();
+
+        if ($hasLines && $codeChanged) {
+            $errors['code'] = 'Kod akaun tidak boleh diubah kerana akaun ini sudah mempunyai transaksi. '
+                .'(The account code cannot be changed because the account has transactions.)';
+        } elseif ($codeChanged && ($roles = $account->glRoles())) {
+            $errors['code'] = $this->glRolesMessage($account, $roles, 'ditukar kodnya', 'given a new code');
+        }
+
+        if ($hasLines && $validated['type'] !== $account->type) {
+            $errors['type'] = 'Jenis akaun tidak boleh diubah kerana akaun ini sudah mempunyai transaksi. '
+                .'(The account type cannot be changed because the account has transactions.)';
+        }
+
+        if ($account->is_active && array_key_exists('is_active', $validated) && ! $validated['is_active']
+            && ($message = $this->deactivationBlocker($account))) {
+            $errors['is_active'] = $message;
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
+    private function deactivationBlocker(ChartOfAccount $account): ?string
+    {
+        if ($account->is_system) {
+            return 'Akaun sistem tidak boleh dinyahaktifkan. (System accounts cannot be deactivated.)';
+        }
+
+        if ($roles = $account->glRoles()) {
+            return $this->glRolesMessage($account, $roles, 'dinyahaktifkan', 'deactivated');
+        }
+
+        return null;
+    }
+
+    private function glRolesMessage(ChartOfAccount $account, array $roles, string $actionMs, string $actionEn): string
+    {
+        $list = implode(', ', $roles);
+
+        return "Akaun {$account->code} digunakan dalam Tetapan Syarikat → Akaun GL ({$list}) dan tidak boleh {$actionMs}. "
+            ."Tukar tetapan Akaun GL dahulu. (Account {$account->code} is used in Company Settings → GL Accounts ({$list}) "
+            ."and cannot be {$actionEn}. Change the GL Accounts settings first.)";
     }
 
     public function seedDefaults()

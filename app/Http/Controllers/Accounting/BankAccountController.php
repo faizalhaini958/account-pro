@@ -36,7 +36,7 @@ class BankAccountController extends Controller
             ];
         });
 
-        $chartOfAccounts = ChartOfAccount::where('type', 'asset')
+        $chartOfAccounts = ChartOfAccount::selectable()->where('type', 'asset')
             ->where('code', 'like', '11%') // Bank accounts typically start with 11
             ->orderBy('code')
             ->get();
@@ -51,7 +51,7 @@ class BankAccountController extends Controller
     {
         $this->authorize('accounting.create');
 
-        $chartOfAccounts = ChartOfAccount::where('type', 'asset')
+        $chartOfAccounts = ChartOfAccount::selectable()->where('type', 'asset')
             ->where('code', 'like', '11%') // Bank accounts typically start with 11
             ->orderBy('code')
             ->get();
@@ -89,7 +89,7 @@ class BankAccountController extends Controller
     {
         $this->authorize('accounting.edit');
 
-        $chartOfAccounts = ChartOfAccount::where('type', 'asset')
+        $chartOfAccounts = ChartOfAccount::selectable($bankAccount->account_id)->where('type', 'asset')
             ->where('code', 'like', '11%')
             ->orderBy('code')
             ->get();

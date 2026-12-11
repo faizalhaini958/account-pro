@@ -120,6 +120,14 @@ export default function Index({ accounts, parents, types }: Props) {
         }
     }
 
+    const handleToggleActive = (account: Account) => {
+        router.post(
+            route(account.is_active ? 'accounting.coa.deactivate' : 'accounting.coa.activate', account.id),
+            {},
+            { preserveScroll: true },
+        )
+    }
+
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
         post(route('accounting.coa.store'), {
@@ -414,6 +422,9 @@ export default function Index({ accounts, parents, types }: Props) {
                                                                 </DropdownMenuItem>
                                                                 {!account.is_system && (
                                                                     <>
+                                                                        <DropdownMenuItem onClick={() => handleToggleActive(account)}>
+                                                                            {account.is_active ? 'Nyahaktifkan (Deactivate)' : 'Aktifkan (Activate)'}
+                                                                        </DropdownMenuItem>
                                                                         <DropdownMenuSeparator />
                                                                         <DropdownMenuItem
                                                                             onClick={() => handleDelete(account.id)}

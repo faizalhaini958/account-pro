@@ -22,7 +22,7 @@ class ExpenseCategoryController extends Controller
 
 
 
-        $accounts = ChartOfAccount::where('type', 'expense')
+        $accounts = ChartOfAccount::selectable()->where('type', 'expense')
             ->orderBy('code')
             ->get();
 
@@ -36,7 +36,7 @@ class ExpenseCategoryController extends Controller
     {
         $this->authorize('purchases.create');
 
-        $accounts = ChartOfAccount::where('type', 'expense')
+        $accounts = ChartOfAccount::selectable()->where('type', 'expense')
             ->orderBy('code')
             ->get();
 
@@ -68,7 +68,7 @@ class ExpenseCategoryController extends Controller
     {
         $this->authorize('purchases.edit');
 
-        $accounts = ChartOfAccount::where('type', 'expense')
+        $accounts = ChartOfAccount::selectable($expenseCategory->account_id)->where('type', 'expense')
             ->orderBy('code')
             ->get();
 

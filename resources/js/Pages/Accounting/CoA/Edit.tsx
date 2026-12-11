@@ -13,9 +13,13 @@ interface Props {
     account: any
     parents: any[]
     types: Record<string, string>
+    hasTransactions: boolean
+    glRoles: string[]
 }
 
-export default function Edit({ account, parents, types }: Props) {
+export default function Edit({ account, parents, types, hasTransactions, glRoles }: Props) {
+    const codeLocked = hasTransactions || glRoles.length > 0
+
     const { data, setData, put, processing, errors } = useForm({
         code: account.code,
         name: account.name,
@@ -59,16 +63,26 @@ export default function Edit({ account, parents, types }: Props) {
                                         id="code"
                                         value={data.code}
                                         onChange={e => setData("code", e.target.value)}
-                                    // Disable code edit for system accounts if strictness required, currently allowed but warned in backend
+                                        disabled={codeLocked}
                                     />
                                     {errors.code && <p className="text-sm text-red-500">{errors.code}</p>}
+                                    {hasTransactions && (
+                                        <p className="text-xs text-muted-foreground">
+                                            Akaun ini sudah mempunyai transaksi; kod dan jenis tidak boleh diubah. (This account has transactions; code and type cannot be changed.)
+                                        </p>
+                                    )}
+                                    {!hasTransactions && glRoles.length > 0 && (
+                                        <p className="text-xs text-muted-foreground">
+                                            Digunakan dalam Akaun GL ({glRoles.join(', ')}); kod tidak boleh diubah. (Used in GL Accounts settings; code cannot be changed.)
+                                        </p>
+                                    )}
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="type">Account Type *</Label>
                                     <Select
                                         value={data.type}
                                         onValueChange={val => setData("type", val)}
-                                        disabled={account.is_system}
+                                        disabled={account.is_system || hasTransactions}
                                     >
                                         <SelectTrigger>
                                             <SelectValue placeholder="Select type" />
@@ -135,6 +149,7 @@ export default function Edit({ account, parents, types }: Props) {
                                     onCheckedChange={val => setData("is_active", val)}
                                 />
                             </div>
+                            {errors.is_active && <p className="text-sm text-red-500">{errors.is_active}</p>}
 
                             <div className="flex justify-end space-x-4">
                                 <Button type="button" variant="outline" asChild>
