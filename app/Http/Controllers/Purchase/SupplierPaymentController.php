@@ -10,6 +10,10 @@ use App\Models\SupplierPayment;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use App\Services\NumberingService;
+use App\Exceptions\DocumentStateException;
+use App\Services\Posting\GLAccountResolver;
+use App\Services\Posting\Rules\PaymentPostingRule;
+use App\Services\PostingService;
 use Illuminate\Support\Facades\DB;
 
 class SupplierPaymentController extends Controller
@@ -51,7 +55,7 @@ class SupplierPaymentController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, PostingService $postingService, GLAccountResolver $glResolver)
     {
         $this->authorize('purchases.create');
 
@@ -64,50 +68,54 @@ class SupplierPaymentController extends Controller
             'notes' => 'nullable|string',
             'payment_method' => 'required|string',
             'allocations' => 'nullable|array',
-            'allocations.*.invoice_id' => 'required|exists:purchase_invoices,id',
+            'allocations.*.invoice_id' => ['required', \Illuminate\Validation\Rule::exists('purchase_invoices', 'id')->where('tenant_id', \App\Services\TenantContext::getTenantId())],
             'allocations.*.amount' => 'required|numeric|min:0.01',
         ]);
 
-        DB::transaction(function () use ($validated) {
-            // Create Payment
+        DB::transaction(function () use ($validated, $postingService, $glResolver) {
             $payment = SupplierPayment::create([
-                // 'tenant_id' => 1,
                 'number' => $this->numberingService->next('supplier_payment'),
                 'supplier_id' => $validated['supplier_id'],
                 'bank_account_id' => $validated['bank_account_id'],
                 'date' => $validated['date'],
                 'reference_number' => $validated['reference_number'],
                 'amount' => $validated['amount'],
-                'notes' => $validated['notes'],
+                'notes' => $validated['notes'] ?? null,
                 'payment_method' => $validated['payment_method'],
             ]);
 
-            // Process Allocations
-            if (!empty($validated['allocations'])) {
-                foreach ($validated['allocations'] as $allocation) {
-                    $invoice = PurchaseInvoice::find($allocation['invoice_id']);
+            // P2-10: same guards as customer receipts (P2-07).
+            $allocations = collect($validated['allocations'] ?? []);
+            $invoices = PurchaseInvoice::whereIn('id', $allocations->pluck('invoice_id')->unique())
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
-                    if ($invoice && $invoice->outstanding_amount > 0) {
-                        $allocatedAmount = min($allocation['amount'], $invoice->outstanding_amount);
+            $cents = fn ($v) => (int) round(((float) $v) * 100);
+            if ($allocations->sum(fn ($a) => $cents($a['amount'])) > $cents($payment->amount)) {
+                throw new DocumentStateException('Jumlah agihan melebihi jumlah bayaran. (Allocations exceed the payment amount.)');
+            }
 
-                        $payment->allocations()->create([
-                            'purchase_invoice_id' => $invoice->id,
-                            'amount' => $allocatedAmount,
-                        ]);
-
-                        $invoice->paid_amount += $allocatedAmount;
-                        $invoice->outstanding_amount -= $allocatedAmount;
-
-                        if ($invoice->outstanding_amount <= 0) {
-                            $invoice->status = 'paid';
-                        }
-
-                        $invoice->save();
-                    }
+            foreach ($allocations->groupBy('invoice_id') as $invoiceId => $rows) {
+                $invoice = $invoices->get($invoiceId) ?? throw new DocumentStateException('Bil tidak dijumpai. (Bill not found.)');
+                if (! in_array($invoice->status, ['posted', 'partial'], true)) {
+                    throw new DocumentStateException("Bil {$invoice->number} belum dipos, telah dibayar atau dibatalkan. (Bill is not open for payment.)");
+                }
+                if ((int) $invoice->supplier_id !== (int) $payment->supplier_id) {
+                    throw new DocumentStateException("Bil {$invoice->number} bukan milik pembekal ini. (Bill belongs to another supplier.)");
+                }
+                if ($rows->sum(fn ($a) => $cents($a['amount'])) > $cents($invoice->outstanding_amount)) {
+                    throw new DocumentStateException("Agihan untuk {$invoice->number} melebihi baki tertunggak. (Allocation exceeds the outstanding balance.)");
                 }
             }
 
-            // TODO: Create GL entries for Payment (Cr Bank, Dr Accounts Payable)
+            foreach ($allocations as $allocation) {
+                $payment->allocations()->create([
+                    'purchase_invoice_id' => $allocation['invoice_id'],
+                    'amount' => $allocation['amount'],
+                ]);
+            }
+
+            $postingService->post($payment, new PaymentPostingRule($glResolver));
+            $invoices->each->recalculateBalance();
         });
 
         return redirect()->route('purchase.payments.index')
@@ -125,28 +133,30 @@ class SupplierPaymentController extends Controller
          ]);
     }
 
-    public function destroy(SupplierPayment $supplierPayment)
+    public function destroy(SupplierPayment $supplierPayment, PostingService $postingService)
     {
         $this->authorize('purchases.delete');
 
-        DB::transaction(function() use ($supplierPayment) {
-            // Reverse allocations
-            foreach($supplierPayment->allocations as $allocation) {
-                $invoice = $allocation->purchaseInvoice;
-                if($invoice) {
-                    $invoice->paid_amount -= $allocation->amount;
-                    $invoice->outstanding_amount += $allocation->amount;
-                    if($invoice->status === 'paid' && $invoice->outstanding_amount > 0) {
-                        $invoice->status = 'posted'; // Revert to posted
-                    }
-                     $invoice->save();
-                }
+        DB::transaction(function () use ($supplierPayment, $postingService) {
+            $payment = SupplierPayment::whereKey($supplierPayment->id)->lockForUpdate()->firstOrFail();
+
+            $entry = \App\Models\JournalEntry::where('reference_type', SupplierPayment::class)
+                ->where('reference_id', $payment->id)
+                ->where('status', 'posted')
+                ->where('reference_number', 'not like', 'REV-%')
+                ->first();
+            if ($entry) {
+                $postingService->reverse($entry, 'Delete Payment #' . $payment->number, false);
             }
-            $supplierPayment->delete();
+
+            $invoiceIds = $payment->allocations()->pluck('purchase_invoice_id')->unique();
+            $payment->delete(); // soft delete: its allocations stop counting
+
+            PurchaseInvoice::whereIn('id', $invoiceIds)->orderBy('id')->lockForUpdate()->get()->each->recalculateBalance();
         });
 
         return redirect()->route('purchase.payments.index')
-             ->with('success', 'Payment deleted and allocations reversed.');
+            ->with('success', 'Payment deleted and allocations reversed.');
     }
 
     public function pdf(SupplierPayment $supplierPayment)

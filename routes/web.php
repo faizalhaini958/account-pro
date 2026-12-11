@@ -262,6 +262,7 @@ Route::middleware('auth')->group(function () {
 
         // Customer/Product management - part of sales/inventory
         Route::resource('customers', \App\Http\Controllers\Master\CustomerController::class)->middleware('permission:sales.view');
+        Route::post('products/{product}/adjust-stock', [\App\Http\Controllers\Master\ProductController::class, 'adjustStock'])->name('products.adjust-stock')->middleware('permission:inventory.view');
         Route::resource('products', \App\Http\Controllers\Master\ProductController::class)->middleware('permission:inventory.view');
         Route::resource('categories', \App\Http\Controllers\Master\ProductCategoryController::class)->parameters(['categories' => 'category'])->middleware('permission:inventory.view');
     });

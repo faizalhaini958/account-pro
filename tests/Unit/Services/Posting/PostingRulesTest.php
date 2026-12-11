@@ -71,40 +71,7 @@ class PostingRulesTest extends TestCase
         $this->assertEquals(6.00, $taxLine['credit']);
     }
 
-    public function test_purchase_invoice_rule_generates_correct_lines()
-    {
-        $invoice = Mockery::mock(PurchaseInvoice::class);
-        $supplier = Mockery::mock(Supplier::class);
-        $supplier->shouldReceive('getAttribute')->with('name')->andReturn('Test Supplier');
-        
-        $invoice->shouldReceive('getAttribute')->with('invoice_number')->andReturn('PINV-001');
-        $invoice->shouldReceive('getAttribute')->with('total_amount')->andReturn(106.00);
-        $invoice->shouldReceive('getAttribute')->with('subtotal')->andReturn(100.00);
-        $invoice->shouldReceive('getAttribute')->with('tax_amount')->andReturn(6.00);
-        $invoice->shouldReceive('getAttribute')->with('supplier')->andReturn($supplier);
-        // $invoice->supplier = $supplier; // Removed
-
-        $this->glResolver->shouldReceive('getAccountId')->with('inventory')->andReturn(10);
-        $this->glResolver->shouldReceive('getAccountId')->with('tax_input')->andReturn(11);
-        $this->glResolver->shouldReceive('getAccountId')->with('ap_account')->andReturn(12);
-
-        $rule = new PurchaseInvoicePostingRule($this->glResolver);
-        $lines = $rule->getJournalLines($invoice);
-
-        $this->assertCount(3, $lines);
-
-        // Check Inventory Debit
-        $invLine = collect($lines)->firstWhere('account_id', 10);
-        $this->assertEquals(100.00, $invLine['debit']);
-
-        // Check Tax Debit
-        $taxLine = collect($lines)->firstWhere('account_id', 11);
-        $this->assertEquals(6.00, $taxLine['debit']);
-
-        // Check AP Credit
-        $apLine = collect($lines)->firstWhere('account_id', 12);
-        $this->assertEquals(106.00, $apLine['credit']);
-    }
+    // Purchase invoice posting is covered end to end by tests/Feature/Purchase/PurchasePostingTest.php (P2-09).
 
     public function test_receipt_rule_generates_correct_lines()
     {
@@ -146,10 +113,9 @@ class PostingRulesTest extends TestCase
         $supplier->shouldReceive('getAttribute')->with('name')->andReturn('Test Supplier');
         
         $bankAccount = Mockery::mock(BankAccount::class);
-        $bankAccount->shouldReceive('getAttribute')->with('chart_of_account_id')->andReturn(99);
-        // $bankAccount->chart_of_account_id = 99; // Removed
+        $bankAccount->shouldReceive('getAttribute')->with('account_id')->andReturn(99);
 
-        $payment->shouldReceive('getAttribute')->with('reference_number')->andReturn('PAY-001');
+        $payment->shouldReceive('getAttribute')->with('number')->andReturn('PV-00001');
         $payment->shouldReceive('getAttribute')->with('amount')->andReturn(300.00);
         $payment->shouldReceive('getAttribute')->with('supplier')->andReturn($supplier);
         $payment->shouldReceive('getAttribute')->with('bankAccount')->andReturn($bankAccount);

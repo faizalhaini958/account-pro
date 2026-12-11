@@ -7,50 +7,57 @@ use App\Services\Posting\Contracts\PostingRuleInterface;
 use App\Services\Posting\GLAccountResolver;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * P2-09: a supplier bill.
+ *
+ *   Dr Inventory           tracked stock lines (product's inventory account, else the inventory role)
+ *   Dr Expense / COGS      other lines (line's expense account, else product's COGS account, else cogs role)
+ *   Cr Accounts Payable    total
+ *
+ * Decision D2: Malaysian SST on purchases cannot be claimed, so each line's SST is
+ * part of its cost (debited with the line), not a separate input-tax account.
+ */
 class PurchaseInvoicePostingRule implements PostingRuleInterface
 {
-    protected GLAccountResolver $glResolver;
-
-    public function __construct(GLAccountResolver $glResolver)
-    {
-        $this->glResolver = $glResolver;
-    }
+    public function __construct(protected GLAccountResolver $glResolver) {}
 
     public function getJournalLines(Model $transaction): array
     {
         /** @var PurchaseInvoice $transaction */
-        $lines = [];
+        $transaction->loadMissing('items.product', 'supplier');
 
-        // Dr: Inventory/Expense (simplified - using inventory for now)
-        $inventoryAccountId = $this->glResolver->getAccountId('inventory');
+        $debits = [];
+        foreach ($transaction->items as $item) {
+            $product = $item->product;
+            $isStock = $product && $product->type === 'product' && $product->track_inventory;
 
-        $lines[] = [
-            'account_id' => $inventoryAccountId,
-            'debit' => $transaction->subtotal,
-            'credit' => 0,
-            'description' => 'Inventory Purchase',
-        ];
+            $accountId = $isStock
+                ? ($product->inventory_account_id ?: $this->glResolver->getAccountId('inventory'))
+                : ($item->expense_account_id ?: $product?->cogs_account_id ?: $this->glResolver->getAccountId('cogs_account'));
 
-        // Dr: Tax Input (if applicable)
-        if ($transaction->tax_amount > 0) {
-            $taxInputAccountId = $this->glResolver->getAccountId('tax_input');
-
-            $lines[] = [
-                'account_id' => $taxInputAccountId,
-                'debit' => $transaction->tax_amount,
-                'credit' => 0,
-                'description' => 'SST Input Tax',
-            ];
+            $debits[$accountId] = ($debits[$accountId] ?? 0) + (float) $item->total; // total includes SST (D2)
         }
 
-        // Cr: Accounts Payable
-        $apAccountId = $this->glResolver->getAccountId('ap_account');
+        // Header-level differences (rounding, shipping) go to the first debit account.
+        $difference = round((float) $transaction->total - array_sum($debits), 2);
+        if ($debits === []) {
+            $debits[$this->glResolver->getAccountId('cogs_account')] = 0;
+        }
+        if ($difference != 0) {
+            $first = array_key_first($debits);
+            $debits[$first] += $difference;
+        }
+
+        $lines = [];
+        foreach ($debits as $accountId => $amount) {
+            $lines[] = ['account_id' => $accountId, 'debit' => round($amount, 2), 'credit' => 0, 'description' => 'Purchase - '.$transaction->supplier?->name];
+        }
 
         $lines[] = [
-            'account_id' => $apAccountId,
+            'account_id' => $this->glResolver->getAccountId('ap_account'),
             'debit' => 0,
-            'credit' => $transaction->total_amount,
-            'description' => 'Accounts Payable - ' . $transaction->supplier->name,
+            'credit' => round((float) $transaction->total, 2),
+            'description' => 'Accounts Payable - '.$transaction->supplier?->name,
         ];
 
         return $lines;
@@ -58,13 +65,11 @@ class PurchaseInvoicePostingRule implements PostingRuleInterface
 
     public function getDescription(Model $transaction): string
     {
-        /** @var PurchaseInvoice $transaction */
-        return "Purchase Invoice {$transaction->invoice_number} - {$transaction->supplier->name}";
+        return "Purchase Invoice {$transaction->number} - {$transaction->supplier?->name}";
     }
 
     public function getReference(Model $transaction): string
     {
-        /** @var PurchaseInvoice $transaction */
-        return $transaction->invoice_number;
+        return $transaction->number;
     }
 }

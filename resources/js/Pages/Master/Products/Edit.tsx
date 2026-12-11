@@ -53,6 +53,9 @@ export default function Edit({ product, categories }: Props) {
         }
     })
 
+    const [adjustQty, setAdjustQty] = useState('')
+    const [adjustReason, setAdjustReason] = useState('')
+
     const onSubmit = (data: ProductFormValues) => {
         setProcessing(true)
         router.put(route('master.products.update', product.id), data as any, {
@@ -143,16 +146,30 @@ export default function Edit({ product, categories }: Props) {
                             </div>}
 
                             {form.watch("type") === "product" && form.watch("track_inventory") && (
-                                <div className="space-y-2">
-                                    <Label>{t('products.currentStock')}</Label>
-                                    <Input
-                                        type="number"
-                                        step="1"
-                                        {...form.register("current_stock", { valueAsNumber: true })}
-                                    />
-                                    {form.formState.errors.current_stock && (
-                                        <p className="text-sm text-red-500">{form.formState.errors.current_stock.message}</p>
-                                    )}
+                                <div className="space-y-2 rounded-md border p-4">
+                                    {/* P2-12: stock changes only through movements (purchases, sales, adjustments). */}
+                                    <div className="flex justify-between">
+                                        <Label>{t('products.currentStock')}</Label>
+                                        <span className="font-semibold">{Number(product.current_stock || 0)}</span>
+                                    </div>
+                                    <p className="text-xs text-muted-foreground">
+                                        Laraskan stok dengan sebab; pelarasan direkod dalam lejar. (Adjust stock with a reason; the adjustment is posted to the ledger.)
+                                    </p>
+                                    <div className="grid grid-cols-3 gap-2">
+                                        <Input type="number" step="any" placeholder="+/- qty" value={adjustQty} onChange={(e) => setAdjustQty(e.target.value)} />
+                                        <Input placeholder="Reason / Sebab" value={adjustReason} onChange={(e) => setAdjustReason(e.target.value)} className="col-span-2" />
+                                    </div>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        disabled={!adjustQty || Number(adjustQty) === 0 || !adjustReason.trim()}
+                                        onClick={() => router.post(route('master.products.adjust-stock', product.id), { quantity: Number(adjustQty), reason: adjustReason.trim() }, {
+                                            preserveScroll: true,
+                                            onSuccess: () => { setAdjustQty(''); setAdjustReason('') },
+                                        })}
+                                    >
+                                        Laras stok / Adjust stock
+                                    </Button>
                                 </div>
                             )}
 

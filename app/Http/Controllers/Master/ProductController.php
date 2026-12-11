@@ -59,9 +59,21 @@ class ProductController extends Controller
             'purchase_cost' => $validated['purchase_cost'],
             'description' => $validated['description'] ?? null,
             'track_inventory' => $validated['type'] === 'product' && ($validated['track_inventory'] ?? false),
-            'current_stock' => $validated['type'] === 'product' ? ($validated['current_stock'] ?? 0) : 0,
+            'current_stock' => 0,
             'is_active' => $validated['is_active'] ?? true,
         ]);
+
+        // P2-12: initial stock is a real FIFO layer with a GL entry, not a bare number.
+        $opening = (float) ($validated['current_stock'] ?? 0);
+        if ($product->type === 'product' && $product->track_inventory && $opening > 0) {
+            \DB::transaction(function () use ($product, $opening) {
+                $movement = app(\App\Services\InventoryService::class)->stockIn(
+                    $product, $opening, (float) $product->purchase_cost, 'Opening stock', 'opening_balance', $product
+                );
+                $this->postStockValue($movement, $product, 'opening');
+            });
+            $product->refresh();
+        }
 
         // Return JSON if requested via AJAX (for modal forms)
         if ($request->wantsJson()) {
@@ -106,12 +118,73 @@ class ProductController extends Controller
             'purchase_cost' => $validated['purchase_cost'],
             'description' => $validated['description'] ?? null,
             'track_inventory' => $validated['type'] === 'product' && ($validated['track_inventory'] ?? false),
-            'current_stock' => $validated['type'] === 'product' ? ($validated['current_stock'] ?? 0) : 0,
+            // P2-12: stock never changes from this form; use "Adjust stock" (a movement + GL entry).
+            // Services cannot hold stock, so converting to a service clears it.
+            ...($validated['type'] === 'service' ? ['current_stock' => 0] : []),
             'is_active' => $validated['is_active'] ?? true,
         ]);
 
         return redirect()->route('master.products.index')
             ->with('success', 'Product updated successfully.');
+    }
+
+    /**
+     * P2-12: explicit stock adjustment with a reason, a stock movement and a GL entry
+     * (Dr/Cr Inventory against COGS). Stock may not go below zero (D8).
+     */
+    public function adjustStock(Request $request, Product $product)
+    {
+        $this->authorize('inventory.edit');
+
+        $validated = $request->validate([
+            'quantity' => ['required', 'numeric', 'not_in:0'],
+            'unit_cost' => 'nullable|numeric|min:0',
+            'reason' => 'required|string|max:255',
+        ]);
+
+        \DB::transaction(function () use ($product, $validated) {
+            $product = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
+
+            if ($product->type !== 'product' || ! $product->track_inventory) {
+                throw new \App\Exceptions\DocumentStateException('Produk ini tidak menjejak stok. (This product does not track stock.)');
+            }
+
+            $qty = (float) $validated['quantity'];
+            if ($qty < 0 && abs($qty) > (float) $product->current_stock) {
+                throw new \App\Exceptions\DocumentStateException(
+                    "Stok tidak mencukupi: baki {$product->current_stock}. (Not enough stock to remove.)"
+                );
+            }
+
+            $inventory = app(\App\Services\InventoryService::class);
+            $reference = 'Adjustment: ' . $validated['reason'];
+            $movement = $qty > 0
+                ? $inventory->stockIn($product, $qty, (float) ($validated['unit_cost'] ?? $product->purchase_cost), $reference, 'adjustment_in', $product)
+                : $inventory->stockOut($product, abs($qty), $reference, 'adjustment_out', $product)['movement'];
+
+            $this->postStockValue($movement, $product, 'adjustment');
+        });
+
+        return back()->with('success', 'Stok dilaraskan. (Stock adjusted.)');
+    }
+
+    /** GL entry for a manual stock movement: against 3900 for opening stock, COGS for adjustments. */
+    private function postStockValue(\App\Models\StockMovement $movement, Product $product, string $kind): void
+    {
+        if (round(abs((float) $movement->total_cost), 2) == 0) {
+            return;
+        }
+
+        $resolver = app(\App\Services\Posting\GLAccountResolver::class);
+        $inventoryId = $product->inventory_account_id ?: $resolver->getAccountId('inventory');
+        $contraId = $kind === 'opening'
+            ? ($resolver->getAccount('3900')?->id ?? throw new \App\Exceptions\MissingGlAccountException('opening_balance_equity'))
+            : ($product->cogs_account_id ?: $resolver->getAccountId('cogs_account'));
+
+        app(\App\Services\PostingService::class)->post(
+            $movement->setRelation('product', $product),
+            new \App\Services\Posting\Rules\InventoryAdjustmentPostingRule($inventoryId, $contraId)
+        );
     }
 
     public function destroy(Product $product, Request $request)

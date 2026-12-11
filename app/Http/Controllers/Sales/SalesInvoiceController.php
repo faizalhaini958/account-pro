@@ -299,20 +299,28 @@ class SalesInvoiceController extends Controller
             ]);
             $invoice->recalculateBalance();
 
-            $rule = new SalesInvoicePostingRule($this->glResolver);
-            $this->postingService->post($invoice, $rule);
-
+            // Stock out first: its FIFO cost becomes the COGS lines of the same entry (P2-12).
+            $costOfSales = [];
             foreach ($invoice->items as $item) {
                 $product = $item->product_id ? $products->get($item->product_id) : null;
                 if ($product && $product->type === 'product' && $product->track_inventory) {
-                    $this->inventoryService->stockOut(
+                    $out = $this->inventoryService->stockOut(
                         $product,
                         $item->quantity,
                         'Sales Invoice #' . $invoice->number,
-                        'sale'
+                        'sale',
+                        $invoice,
                     );
+                    $costOfSales[] = [
+                        'cogs_account_id' => $product->cogs_account_id,
+                        'inventory_account_id' => $product->inventory_account_id,
+                        'amount' => (float) $out['cogs'],
+                    ];
                 }
             }
+
+            $rule = (new SalesInvoicePostingRule($this->glResolver))->withCostOfSales($costOfSales);
+            $this->postingService->post($invoice, $rule);
         });
 
         return back()->with('success', 'Invoice posted successfully.');
@@ -349,20 +357,10 @@ class SalesInvoiceController extends Controller
                 $this->postingService->reverse($journalEntry, 'Void Invoice #' . $invoice->number, false);
             }
 
-            // Reverse inventory updates using InventoryService
-            foreach ($invoice->items as $item) {
-                if ($item->product_id) {
-                    $product = Product::find($item->product_id);
-                    if ($product && $product->type === 'product' && $product->track_inventory) {
-                        $this->inventoryService->stockIn(
-                            $product,
-                            $item->quantity,
-                            $item->unit_price, // Use selling price as cost for reversal
-                            'Void Invoice #' . $invoice->number,
-                            'sale_return'
-                        );
-                    }
-                }
+            // Put the stock back at the cost it was sold at, not the selling price (P2-12).
+            $legacy = ['Sales Invoice #' . $invoice->number, 'Sales Invoice #' . $invoice->reference_number];
+            foreach ($this->inventoryService->movementsFor($invoice, $legacy) as $movement) {
+                $this->inventoryService->reverseMovement($movement, 'Void Invoice #' . $invoice->number);
             }
         });
 

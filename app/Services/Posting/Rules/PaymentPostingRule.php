@@ -32,9 +32,10 @@ class PaymentPostingRule implements PostingRuleInterface
         ];
 
         // Cr: Bank/Cash Account
-        $bankAccountId = $transaction->bankAccount->chart_of_account_id;
-        if (!$bankAccountId) {
-            throw new \Exception('Bank account not linked to chart of accounts');
+        // Same link the receipt rule uses: bank_accounts.account_id -> chart_of_accounts.
+        $bankAccountId = $transaction->bankAccount?->account_id;
+        if (! $bankAccountId) {
+            throw new \App\Exceptions\DocumentStateException('Pilih akaun bank yang dipautkan ke carta akaun. (Select a bank account linked to the chart of accounts.)');
         }
 
         $lines[] = [
@@ -50,12 +51,12 @@ class PaymentPostingRule implements PostingRuleInterface
     public function getDescription(Model $transaction): string
     {
         /** @var SupplierPayment $transaction */
-        return "Payment {$transaction->reference_number} to {$transaction->supplier->name}";
+        return "Payment {$transaction->number} to {$transaction->supplier->name}";
     }
 
     public function getReference(Model $transaction): string
     {
         /** @var SupplierPayment $transaction */
-        return $transaction->reference_number;
+        return $transaction->number;
     }
 }

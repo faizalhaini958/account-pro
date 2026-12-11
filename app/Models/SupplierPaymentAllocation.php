@@ -16,7 +16,7 @@ class SupplierPaymentAllocation extends Model
 
     public function payment(): BelongsTo
     {
-        return $this->belongsTo(SupplierPayment::class);
+        return $this->belongsTo(SupplierPayment::class, 'supplier_payment_id');
     }
 
     public function purchaseInvoice(): BelongsTo

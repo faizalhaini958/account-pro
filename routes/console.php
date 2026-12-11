@@ -13,3 +13,6 @@ Schedule::command('subscriptions:trial-reminders')->dailyAt('09:00');
 
 // Schedule payment reminders - daily at 10 AM
 Schedule::command('invoices:payment-reminders')->dailyAt('10:00');
+
+// P2-12: nightly stock integrity check (reports drift, changes nothing).
+Schedule::command('inventory:verify')->dailyAt('02:30');

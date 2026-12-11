@@ -10,6 +10,10 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\DB;
 use App\Services\InventoryService;
+use App\Exceptions\DocumentStateException;
+use App\Services\Posting\GLAccountResolver;
+use App\Services\Posting\Rules\PurchaseInvoicePostingRule;
+use App\Services\PostingService;
 
 class PurchaseInvoiceController extends Controller
 {
@@ -255,76 +259,71 @@ class PurchaseInvoiceController extends Controller
             ->with('success', 'Purchase Invoice deleted successfully.');
     }
 
-    public function markAsPosted(PurchaseInvoice $purchaseInvoice)
+    public function markAsPosted(PurchaseInvoice $purchaseInvoice, PostingService $postingService, GLAccountResolver $glResolver)
     {
         $this->authorize('purchases.approve');
 
-         if ($purchaseInvoice->status !== 'draft') {
-            return redirect()->back()->with('error', 'Invoice is not in draft status.');
-        }
+        // P2-09: one transaction, lock and re-check, GL + stock + status together.
+        DB::transaction(function () use ($purchaseInvoice, $postingService, $glResolver) {
+            $invoice = PurchaseInvoice::whereKey($purchaseInvoice->id)->lockForUpdate()->firstOrFail();
 
-        $purchaseInvoice->update([
-            'status' => 'posted',
-            'posted_at' => now(),
-        ]);
+            if ($invoice->status !== 'draft') {
+                throw new DocumentStateException('Hanya bil draf boleh dipos. (Only draft purchase invoices can be posted.)');
+            }
 
-        // TODO: Trigger GL Posting
-        DB::transaction(function () use ($purchaseInvoice) {
-            $purchaseInvoice->update([
-                'status' => 'posted',
-                'posted_at' => now(),
-            ]);
-
-            // Trigger Inventory Updates using InventoryService (Increase stock)
-            foreach ($purchaseInvoice->items as $item) {
-                if ($item->product_id) {
-                    $product = \App\Models\Product::find($item->product_id);
-                    if ($product && $product->type === 'product' && $product->track_inventory) {
-                        $this->inventoryService->stockIn(
-                            $product,
-                            $item->quantity,
-                            $item->unit_price,
-                            'Purchase Invoice #' . $purchaseInvoice->invoice_number,
-                            'purchase'
-                        );
-                    }
+            $invoice->load('items.product');
+            foreach ($invoice->items as $item) {
+                $product = $item->product;
+                if ($product && $product->type === 'product' && $product->track_inventory && (float) $item->quantity > 0) {
+                    // D2: non-claimable SST is part of the unit cost.
+                    $this->inventoryService->stockIn(
+                        $product,
+                        (float) $item->quantity,
+                        (float) $item->total / (float) $item->quantity,
+                        'Purchase Invoice #' . $invoice->number,
+                        'purchase',
+                        $invoice,
+                    );
                 }
             }
+
+            $invoice->update(['status' => 'posted', 'posted_at' => now()]);
+            $postingService->post($invoice, new PurchaseInvoicePostingRule($glResolver));
+            $invoice->recalculateBalance();
         });
 
         return redirect()->back()->with('success', 'Purchase Invoice posted successfully.');
     }
 
-     public function markAsVoid(PurchaseInvoice $purchaseInvoice)
+    public function markAsVoid(PurchaseInvoice $purchaseInvoice, PostingService $postingService)
     {
         $this->authorize('purchases.approve');
 
-        if ($purchaseInvoice->status === 'paid' || $purchaseInvoice->paid_amount > 0) {
-             return redirect()->back()->with('error', 'Cannot void an invoice that has payments.');
-        }
+        DB::transaction(function () use ($purchaseInvoice, $postingService) {
+            $invoice = PurchaseInvoice::whereKey($purchaseInvoice->id)->lockForUpdate()->firstOrFail();
 
-        $purchaseInvoice->update([
-            'status' => 'void',
-            'outstanding_amount' => 0,
-        ]);
-
-        // TODO: Reverse GL Posting
-        // TODO: Reverse Inventory Updates
-        DB::transaction(function () use ($purchaseInvoice) {
-            $purchaseInvoice->update([
-                'status' => 'void',
-                'outstanding_amount' => 0,
-            ]);
-
-            // Reverse Inventory Updates (Decrease stock)
-            foreach ($purchaseInvoice->items as $item) {
-                if ($item->product_id) {
-                    $product = \App\Models\Product::find($item->product_id);
-                    if ($product && $product->type === 'product' && $product->track_inventory) {
-                        $product->decrement('current_stock', $item->quantity);
-                    }
-                }
+            if ($invoice->status !== 'posted' || (float) $invoice->paid_amount > 0) {
+                throw new DocumentStateException(
+                    'Hanya bil yang dipos tanpa bayaran boleh dibatalkan. (Only posted purchase invoices without payments can be voided.)'
+                );
             }
+
+            // Stock first: refuses (D8) if the units were already sold.
+            foreach ($this->inventoryService->movementsFor($invoice, ['Purchase Invoice #' . $invoice->number]) as $movement) {
+                $this->inventoryService->reverseMovement($movement, 'Void Purchase Invoice #' . $invoice->number);
+            }
+
+            $entry = \App\Models\JournalEntry::where('reference_type', PurchaseInvoice::class)
+                ->where('reference_id', $invoice->id)
+                ->where('status', 'posted')
+                ->where('reference_number', 'not like', 'REV-%')
+                ->first();
+            if ($entry) {
+                $postingService->reverse($entry, 'Void Purchase Invoice #' . $invoice->number, false);
+            }
+
+            $invoice->update(['status' => 'void']);
+            $invoice->recalculateBalance();
         });
 
         return redirect()->back()->with('success', 'Purchase Invoice voided successfully.');

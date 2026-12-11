@@ -5,39 +5,32 @@ namespace App\Services;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Services\TenantContext;
+use App\Exceptions\DocumentStateException;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 class InventoryService
 {
     /**
-     * Record stock in (purchase)
-     * 
-     * @param Product $product
-     * @param float $quantity
-     * @param float $unitCost
-     * @param string $reference
-     * @param string $type
-     * @return StockMovement
+     * Record stock in (purchase, opening balance, adjustment). Creates a FIFO layer.
      */
-    public function stockIn(Product $product, float $quantity, float $unitCost, string $reference, string $type = 'purchase'): StockMovement
+    public function stockIn(Product $product, float $quantity, float $unitCost, string $reference, string $type = 'purchase', ?Model $source = null): StockMovement
     {
-        return DB::transaction(function () use ($product, $quantity, $unitCost, $reference, $type) {
-            // Create stock movement record
+        return DB::transaction(function () use ($product, $quantity, $unitCost, $reference, $type, $source) {
             $movement = StockMovement::create([
                 'product_id' => $product->id,
                 'type' => $type,
                 'quantity' => $quantity,
                 'unit_cost' => $unitCost,
-                'total_cost' => $quantity * $unitCost,
+                'total_cost' => round($quantity * $unitCost, 2),
                 'reference' => $reference,
+                'source_type' => $source?->getMorphClass(),
+                'source_id' => $source?->getKey(),
                 'date' => now(),
-                'balance_quantity' => $quantity, // For FIFO tracking
+                'balance_quantity' => in_array($type, StockMovement::LAYER_TYPES, true) ? $quantity : 0,
             ]);
 
-            // Update product stock
             $product->increment('current_stock', $quantity);
-
-            // Recalculate average cost
             $this->updateAverageCost($product);
 
             return $movement;
@@ -45,86 +38,180 @@ class InventoryService
     }
 
     /**
-     * Record stock out (sale)
-     * 
-     * @param Product $product
-     * @param float $quantity
-     * @param string $reference
-     * @param string $type
-     * @return array ['movement' => StockMovement, 'cogs' => float]
+     * Record stock out (sale). Consumes FIFO layers and records which ones, so the
+     * movement can later be reversed at the original cost (P2-12).
+     *
+     * @return array{movement: StockMovement, cogs: float}
      */
-    public function stockOut(Product $product, float $quantity, string $reference, string $type = 'sale'): array
+    public function stockOut(Product $product, float $quantity, string $reference, string $type = 'sale', ?Model $source = null): array
     {
-        return DB::transaction(function () use ($product, $quantity, $reference, $type) {
-            // Calculate COGS using FIFO
-            $cogs = $this->calculateFIFOCost($product, $quantity);
+        return DB::transaction(function () use ($product, $quantity, $reference, $type, $source) {
+            [$cogs, $breakdown] = $this->consumeFifo($product, $quantity);
 
-            // Create stock movement record
             $movement = StockMovement::create([
                 'product_id' => $product->id,
                 'type' => $type,
-                'quantity' => -$quantity, // Negative for stock out
-                'unit_cost' => $cogs / $quantity, // Average cost of items sold
-                'total_cost' => -$cogs, // Negative for stock out
+                'quantity' => -$quantity,
+                'unit_cost' => $quantity > 0 ? $cogs / $quantity : 0,
+                'total_cost' => -$cogs,
                 'reference' => $reference,
+                'source_type' => $source?->getMorphClass(),
+                'source_id' => $source?->getKey(),
+                'cost_breakdown' => $breakdown,
                 'date' => now(),
             ]);
 
-            // Update product stock
             $product->decrement('current_stock', $quantity);
-
-            // Recalculate average cost
             $this->updateAverageCost($product);
 
-            return [
-                'movement' => $movement,
-                'cogs' => $cogs,
-            ];
+            return ['movement' => $movement, 'cogs' => $cogs];
         });
     }
 
     /**
-     * Calculate COGS using FIFO method
-     * 
-     * @param Product $product
-     * @param float $quantity
-     * @return float Total cost of goods sold
+     * Undo a movement exactly once (P2-12).
+     *
+     * - Stock in: refused if any of its units were already consumed (no negative stock, D8).
+     * - Stock out: the consumed layers get their quantities back at the original cost.
      */
-    protected function calculateFIFOCost(Product $product, float $quantity): float
+    public function reverseMovement(StockMovement $movement, string $reference): StockMovement
     {
-        $remainingQty = $quantity;
-        $totalCost = 0;
+        return DB::transaction(function () use ($movement, $reference) {
+            $movement = StockMovement::whereKey($movement->id)->lockForUpdate()->firstOrFail();
+            if ($movement->reversed_at) {
+                throw new DocumentStateException('Pergerakan stok ini telah diterbalikkan. (This stock movement was already reversed.)');
+            }
 
-        // Get stock in movements with remaining balance, ordered by date (FIFO)
-        $stockLayers = StockMovement::where('product_id', $product->id)
-            ->whereIn('type', ['purchase', 'adjustment_in', 'opening_balance'])
+            $product = Product::whereKey($movement->product_id)->lockForUpdate()->firstOrFail();
+            $qty = abs((float) $movement->quantity);
+
+            if ((float) $movement->quantity > 0) {
+                if (in_array($movement->type, StockMovement::LAYER_TYPES, true) && round((float) $movement->balance_quantity, 2) < round($qty, 2)) {
+                    throw new DocumentStateException(
+                        "Stok {$product->name} daripada dokumen ini telah dijual; tidak boleh dibatalkan. "
+                        . '(Units from this document were already sold; it cannot be voided.)'
+                    );
+                }
+
+                $movement->balance_quantity = 0;
+                $reversal = StockMovement::create([
+                    'product_id' => $product->id,
+                    'type' => $movement->type === 'purchase' ? 'purchase_return' : 'adjustment_out',
+                    'quantity' => -$qty,
+                    'unit_cost' => $movement->unit_cost,
+                    'total_cost' => -abs((float) $movement->total_cost),
+                    'reference' => $reference,
+                    'source_type' => $movement->source_type,
+                    'source_id' => $movement->source_id,
+                    'date' => now(),
+                ]);
+                $product->decrement('current_stock', $qty);
+            } else {
+                // Put consumed quantities back on their layers; anything without a layer
+                // (older data, or stock sold below zero) becomes a new layer at its cost.
+                $breakdown = $movement->cost_breakdown ?: [['layer_id' => null, 'quantity' => $qty, 'unit_cost' => (float) $movement->unit_cost]];
+                foreach ($breakdown as $part) {
+                    $layer = $part['layer_id'] ? StockMovement::whereKey($part['layer_id'])->lockForUpdate()->first() : null;
+                    if ($layer) {
+                        $layer->increment('balance_quantity', $part['quantity']);
+                    } else {
+                        StockMovement::create([
+                            'product_id' => $product->id,
+                            'type' => 'adjustment_in',
+                            'quantity' => 0,
+                            'unit_cost' => $part['unit_cost'],
+                            'total_cost' => 0,
+                            'balance_quantity' => $part['quantity'],
+                            'reference' => $reference . ' (restored layer)',
+                            'source_type' => $movement->source_type,
+                            'source_id' => $movement->source_id,
+                            'date' => now(),
+                        ]);
+                    }
+                }
+
+                $reversal = StockMovement::create([
+                    'product_id' => $product->id,
+                    'type' => 'sale_return',
+                    'quantity' => $qty,
+                    'unit_cost' => $movement->unit_cost,
+                    'total_cost' => abs((float) $movement->total_cost),
+                    'reference' => $reference,
+                    'source_type' => $movement->source_type,
+                    'source_id' => $movement->source_id,
+                    'date' => now(),
+                ]);
+                $product->increment('current_stock', $qty);
+            }
+
+            $movement->reversed_at = now();
+            $movement->save();
+            $this->updateAverageCost($product);
+
+            return $reversal;
+        });
+    }
+
+    /** Unreversed movements caused by a document (new data links by source; older data by reference text). */
+    public function movementsFor(Model $source, array $legacyReferences = []): \Illuminate\Support\Collection
+    {
+        $linked = StockMovement::where('source_type', $source->getMorphClass())
+            ->where('source_id', $source->getKey())
+            ->whereNull('reversed_at')
+            ->whereNotIn('type', ['purchase_return', 'sale_return', 'adjustment_out'])
+            ->orderBy('id')
+            ->get();
+
+        if ($linked->isNotEmpty() || $legacyReferences === []) {
+            return $linked;
+        }
+
+        return StockMovement::whereNull('source_type')
+            ->whereIn('reference', $legacyReferences)
+            ->whereNull('reversed_at')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * Consume FIFO layers for a stock out.
+     *
+     * @return array{0: float, 1: list<array{layer_id: int|null, quantity: float, unit_cost: float}>}
+     */
+    protected function consumeFifo(Product $product, float $quantity): array
+    {
+        $remaining = $quantity;
+        $total = 0.0;
+        $breakdown = [];
+
+        $layers = StockMovement::where('product_id', $product->id)
+            ->whereIn('type', StockMovement::LAYER_TYPES)
             ->where('balance_quantity', '>', 0)
             ->orderBy('date')
             ->orderBy('id')
             ->lockForUpdate()
             ->get();
 
-        foreach ($stockLayers as $layer) {
-            if ($remainingQty <= 0) {
+        foreach ($layers as $layer) {
+            if ($remaining <= 0) {
                 break;
             }
 
-            $qtyFromThisLayer = min($remainingQty, $layer->balance_quantity);
-            $costFromThisLayer = $qtyFromThisLayer * $layer->unit_cost;
-
-            $totalCost += $costFromThisLayer;
-            $remainingQty -= $qtyFromThisLayer;
-
-            // Update balance quantity in this layer
-            $layer->decrement('balance_quantity', $qtyFromThisLayer);
+            $take = min($remaining, (float) $layer->balance_quantity);
+            $total += $take * (float) $layer->unit_cost;
+            $remaining -= $take;
+            $layer->decrement('balance_quantity', $take);
+            $breakdown[] = ['layer_id' => $layer->id, 'quantity' => $take, 'unit_cost' => (float) $layer->unit_cost];
         }
 
-        // If we still have remaining quantity, use the product's purchase cost as fallback
-        if ($remainingQty > 0) {
-            $totalCost += $remainingQty * ($product->purchase_cost ?? 0);
+        // No layers left (older data without layers): fall back to the product's cost.
+        if ($remaining > 0) {
+            $unit = (float) ($product->purchase_cost ?? 0);
+            $total += $remaining * $unit;
+            $breakdown[] = ['layer_id' => null, 'quantity' => $remaining, 'unit_cost' => $unit];
         }
 
-        return $totalCost;
+        return [round($total, 2), $breakdown];
     }
 
     /**
@@ -137,7 +224,7 @@ class InventoryService
     {
         // Get all stock layers with remaining balance
         $stockLayers = StockMovement::where('product_id', $product->id)
-            ->whereIn('type', ['purchase', 'adjustment_in', 'opening_balance'])
+            ->whereIn('type', StockMovement::LAYER_TYPES)
             ->where('balance_quantity', '>', 0)
             ->get();
 
@@ -182,7 +269,7 @@ class InventoryService
     public function getValuation(Product $product): array
     {
         $stockLayers = StockMovement::where('product_id', $product->id)
-            ->whereIn('type', ['purchase', 'adjustment_in', 'opening_balance'])
+            ->whereIn('type', StockMovement::LAYER_TYPES)
             ->where('balance_quantity', '>', 0)
             ->get();
 

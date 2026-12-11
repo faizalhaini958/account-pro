@@ -33,6 +33,37 @@ class PurchaseInvoice extends Model
         return $this->belongsTo(Supplier::class);
     }
 
+    public function allocations(): HasMany
+    {
+        return $this->hasMany(SupplierPaymentAllocation::class);
+    }
+
+    /**
+     * P2-10: the single place a bill's balance is computed. Allocations of deleted
+     * supplier payments do not count. Drafts and void bills owe nothing.
+     */
+    public function recalculateBalance(): void
+    {
+        $paid = round((float) SupplierPaymentAllocation::where('purchase_invoice_id', $this->id)
+            ->whereHas('payment')
+            ->sum('amount'), 2);
+
+        $this->paid_amount = $paid;
+
+        if ($this->status === 'draft' || $this->status === 'void') {
+            $this->outstanding_amount = 0;
+        } else {
+            $this->outstanding_amount = max(0, round((float) $this->total - $paid, 2));
+            $this->status = match (true) {
+                $this->outstanding_amount <= 0 => 'paid',
+                $paid > 0 => 'partial',
+                default => 'posted',
+            };
+        }
+
+        $this->save();
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(PurchaseInvoiceItem::class);
