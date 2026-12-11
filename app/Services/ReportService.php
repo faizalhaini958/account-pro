@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\ChartOfAccount;
-use App\Models\Expense;
 use App\Models\JournalLine;
 use App\Services\TenantContext;
 use Illuminate\Support\Facades\DB;
@@ -26,11 +25,10 @@ class ReportService
     {
         $accounts = $this->accounts();
         $balances = $this->balances($startDate->toDateString(), $endDate->toDateString());
-        $directExpenses = $this->directExpenses($startDate->toDateString(), $endDate->toDateString());
 
         $income = $this->section($accounts->where('type', 'income'), $balances);
         $costOfSales = $this->section($accounts->where('type', 'cogs'), $balances);
-        $expenses = $this->section($accounts->where('type', 'expense'), $balances, $directExpenses);
+        $expenses = $this->section($accounts->where('type', 'expense'), $balances);
 
         $grossProfit = round($income['total'] - $costOfSales['total'], 2);
 
@@ -60,7 +58,7 @@ class ReportService
         $liabilities = $this->section($accounts->where('type', 'liability'), $balances);
         $equity = $this->section($accounts->where('type', 'equity'), $balances);
 
-        $retainedEarnings = $this->profitFromBalances($accounts, $balances, $this->directExpenses(null, $asOfDate->toDateString()));
+        $retainedEarnings = $this->profitFromBalances($accounts, $balances);
         if (round($retainedEarnings, 2) != 0) {
             $equity['accounts'][] = [
                 'account_code' => 'RE',
@@ -80,7 +78,7 @@ class ReportService
             'equity' => $equity,
             'retained_earnings' => $retainedEarnings,
             'total_liabilities_and_equity' => $liabilitiesAndEquity,
-            // Must be 0. Non-zero means something posts outside the ledger (e.g. direct expenses before P2-11).
+            // Must be 0. Non-zero means the ledger itself is out of balance.
             'difference' => $difference,
             'balanced' => $difference == 0,
         ];
@@ -172,16 +170,13 @@ class ReportService
             : round((float) $row->cr - (float) $row->dr, 2);
     }
 
-    /**
-     * @param  Collection<int, float>|null  $extra  amounts per account id added on top (direct expenses)
-     */
-    private function section(Collection $accounts, Collection $balances, ?Collection $extra = null): array
+    private function section(Collection $accounts, Collection $balances): array
     {
         $rows = [];
         $total = 0.0;
 
         foreach ($accounts as $account) {
-            $amount = round($this->natural($account, $balances->get($account->id)) + (float) ($extra?->get($account->id) ?? 0), 2);
+            $amount = $this->natural($account, $balances->get($account->id));
             if ($amount == 0) {
                 continue;
             }
@@ -189,49 +184,15 @@ class ReportService
             $total += $amount;
         }
 
-        // Direct expenses whose category has no (expense) account mapping.
-        if ($extra) {
-            $known = $accounts->pluck('id')->map(fn ($id) => (string) $id)->all();
-            $unmapped = round($extra->reject(fn ($amount, $accountId) => in_array((string) $accountId, $known, true))->sum(), 2);
-            if ($unmapped != 0) {
-                $rows[] = ['account_code' => 'UNMAPPED', 'account_name' => 'Expenses without an account mapping', 'amount' => $unmapped];
-                $total += $unmapped;
-            }
-        }
-
         return ['accounts' => $rows, 'total' => round($total, 2)];
     }
 
-    /** Income − cost of sales − expenses (incl. direct expenses), all from one balance set. */
-    private function profitFromBalances(Collection $accounts, Collection $balances, Collection $directExpenses): float
+    /** Income − cost of sales − expenses, all from one balance set (the GL only; P2-11). */
+    private function profitFromBalances(Collection $accounts, Collection $balances): float
     {
         $sum = fn (string $type) => $accounts->where('type', $type)->sum(fn ($a) => $this->natural($a, $balances->get($a->id)));
 
-        return round($sum('income') - $sum('cogs') - $sum('expense') - (float) $directExpenses->sum(), 2);
-    }
-
-    /**
-     * Expenses saved as "posted" without a journal entry (pre-P2-11 data), per account id.
-     * Counted in the P&L AND in retained earnings so both agree. Remove once the
-     * expense backfill (P2-11) has run.
-     *
-     * @return Collection<int|string, float>
-     */
-    private function directExpenses(?string $from, string $to): Collection
-    {
-        return Expense::query()
-            ->leftJoin('expense_categories', function ($join) {
-                $join->on('expense_categories.id', '=', 'expenses.expense_category_id')
-                    ->on('expense_categories.tenant_id', '=', 'expenses.tenant_id');
-            })
-            ->where('expenses.status', 'posted')
-            ->whereNull('expenses.journal_entry_id')
-            ->when($from, fn ($q) => $q->where('expenses.date', '>=', $from))
-            ->where('expenses.date', '<=', $to)
-            ->selectRaw('expense_categories.account_id as account_id, SUM(expenses.amount) as total')
-            ->groupBy('expense_categories.account_id')
-            ->pluck('total', 'account_id')
-            ->map(fn ($v) => (float) $v);
+        return round($sum('income') - $sum('cogs') - $sum('expense'), 2);
     }
 
     /**

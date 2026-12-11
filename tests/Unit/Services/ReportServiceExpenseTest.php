@@ -14,7 +14,12 @@ class ReportServiceExpenseTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_profit_and_loss_includes_direct_expenses_without_double_counting_linked_journals(): void
+    /**
+     * P2-11: the P&L reads only the GL. A posted expense counts through its journal
+     * entry exactly once; an expense without one (pre-backfill data) is not read from
+     * the expenses table any more, and drafts never count.
+     */
+    public function test_profit_and_loss_counts_expenses_only_through_their_journal_entry(): void
     {
         $tenant = Tenant::factory()->create();
         $tid = $tenant->id;
@@ -32,8 +37,11 @@ class ReportServiceExpenseTest extends TestCase
 
             $report = (new ReportService())->profitAndLoss(Carbon::parse('2026-12-01'), Carbon::parse('2026-12-31'));
 
-            $this->assertEquals(800, $report['expenses']['total']);
-            $this->assertEquals(-800, $report['net_profit']);
+            $this->assertEquals(300, $report['expenses']['total']);
+            $this->assertEquals(-300, $report['net_profit']);
+
+            $balanceSheet = (new ReportService())->balanceSheet(Carbon::parse('2026-12-31'));
+            $this->assertEquals(-300, $balanceSheet['retained_earnings'], 'P&L and retained earnings agree');
         } finally {
             TenantContext::clear();
         }

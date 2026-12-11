@@ -83,6 +83,15 @@ export const getColumns = (t: any): ColumnDef<Expense>[] => [
         cell: ({ row }) => <Badge variant="secondary">{row.original.category?.name ?? '-'}</Badge>
     },
     {
+        accessorKey: "status",
+        header: () => "Status",
+        cell: ({ row }) => row.original.status === 'void'
+            ? <Badge variant="destructive">Batal / Void</Badge>
+            : row.original.status === 'draft'
+                ? <Badge variant="outline">Draft</Badge>
+                : <Badge variant="secondary">Posted</Badge>,
+    },
+    {
         accessorKey: "amount",
         header: ({ column }) => {
             return (
@@ -116,8 +125,11 @@ const ActionCell = ({ expense }: { expense: Expense }) => {
     const { delete: destroy } = useInertiaForm({})
     const { t } = useTranslation()
 
-    const handleDelete = () => {
-        if (confirm(t('expenses.deleteConfirmation'))) {
+    const isVoid = expense.status === 'void'
+
+    // D7: expenses are voided (kept, GL reversed), never deleted.
+    const handleVoid = () => {
+        if (confirm(t('expenses.voidConfirmation'))) {
             destroy(route("purchase.expenses.destroy", expense.id))
         }
     }
@@ -133,13 +145,17 @@ const ActionCell = ({ expense }: { expense: Expense }) => {
             <DropdownMenuContent align="end">
                 <DropdownMenuLabel>Actions</DropdownMenuLabel>
                 {expense.attachment && <DropdownMenuItem asChild><a href={route('purchase.expenses.attachment', expense.id)}>Download attachment</a></DropdownMenuItem>}
-                <DropdownMenuItem asChild>
-                    <Link href={route('purchase.expenses.edit', expense.id)}>{t('common.edit')}</Link>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={handleDelete} className="text-red-600 focus:text-red-600">
-                    {t('common.delete')}
-                </DropdownMenuItem>
+                {!isVoid && (
+                    <>
+                        <DropdownMenuItem asChild>
+                            <Link href={route('purchase.expenses.edit', expense.id)}>{t('common.edit')}</Link>
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onClick={handleVoid} className="text-red-600 focus:text-red-600">
+                            Batal / Void
+                        </DropdownMenuItem>
+                    </>
+                )}
             </DropdownMenuContent>
         </DropdownMenu>
     )
