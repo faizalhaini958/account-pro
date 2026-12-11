@@ -57,6 +57,7 @@ export default function BankAccountsIndex({ bankAccounts, chartOfAccounts }: Ban
         account_number: '',
         bank_name: '',
         chart_of_account_id: '',
+        opening_balance: '',
         is_active: true,
     })
 
@@ -241,6 +242,22 @@ export default function BankAccountsIndex({ bankAccounts, chartOfAccounts }: Ban
                                             </SelectContent>
                                         </Select>
                                         {errors.chart_of_account_id && <p className="text-sm text-red-600 mt-1">{errors.chart_of_account_id}</p>}
+                                    </div>
+
+                                    <div>
+                                        <Label htmlFor="opening_balance">Opening Balance</Label>
+                                        <Input
+                                            id="opening_balance"
+                                            type="number"
+                                            step="0.01"
+                                            value={data.opening_balance}
+                                            onChange={(e) => setData('opening_balance', e.target.value)}
+                                            placeholder="0.00"
+                                        />
+                                        <p className="text-xs text-muted-foreground mt-1">
+                                            Negatif untuk overdraf. (Negative for an overdraft.)
+                                        </p>
+                                        {errors.opening_balance && <p className="text-sm text-red-600 mt-1">{errors.opening_balance}</p>}
                                     </div>
 
                                     <div className="col-span-2 flex items-center space-x-2">

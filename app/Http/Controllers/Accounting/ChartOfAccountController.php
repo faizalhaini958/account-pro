@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Accounting;
 
 use App\Http\Controllers\Controller;
+use App\Models\BankAccount;
 use App\Models\ChartOfAccount;
+use App\Services\OpeningBalanceService;
 use App\Services\TenantContext;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -73,11 +75,17 @@ class ChartOfAccountController extends Controller
             'parent_id' => 'nullable|exists:chart_of_accounts,id',
             'description' => 'nullable|string',
             'is_active' => 'boolean',
+            ...$this->openingBalanceRules(),
         ]);
 
         $validated['is_system'] = false;
+        $this->prepareOpeningBalance($validated);
 
-        ChartOfAccount::create($validated);
+        app(OpeningBalanceService::class)->rebuildAfter(function () use ($validated) {
+            $account = ChartOfAccount::create($validated);
+
+            return ! OpeningBalanceService::isZero($account->opening_balance);
+        });
 
         return redirect()->route('accounting.coa.index')
             ->with('success', 'Account created successfully.');
@@ -121,11 +129,18 @@ class ChartOfAccountController extends Controller
             'parent_id' => 'nullable|exists:chart_of_accounts,id',
             'description' => 'nullable|string',
             'is_active' => 'boolean',
+            ...$this->openingBalanceRules(),
         ]);
 
         $this->guardLockedFields($chartOfAccount, $validated);
+        $this->prepareOpeningBalance($validated, $chartOfAccount);
 
-        $chartOfAccount->update($validated);
+        app(OpeningBalanceService::class)->rebuildAfter(function () use ($chartOfAccount, $validated) {
+            $account = ChartOfAccount::lockForUpdate()->findOrFail($chartOfAccount->id);
+            $account->update($validated);
+
+            return $account->wasChanged(['opening_balance', 'opening_balance_type']);
+        });
 
         return redirect()->route('accounting.coa.index')
             ->with('success', 'Account updated successfully.');
@@ -210,6 +225,60 @@ class ChartOfAccountController extends Controller
 
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
+        }
+    }
+
+    private function openingBalanceRules(): array
+    {
+        return [
+            'opening_balance' => 'nullable|numeric|min:0|max:9999999999999.99',
+            'opening_balance_type' => 'nullable|in:debit,credit',
+        ];
+    }
+
+    /**
+     * P2-14: normalise the opening balance fields and check they may be set. Requests
+     * without the field keep the stored value. The side defaults to the account's natural side.
+     *
+     * @throws ValidationException
+     */
+    private function prepareOpeningBalance(array &$validated, ?ChartOfAccount $account = null): void
+    {
+        if (! array_key_exists('opening_balance', $validated)) {
+            unset($validated['opening_balance_type']);
+
+            return;
+        }
+
+        $validated['opening_balance'] = $validated['opening_balance'] ?? 0;
+        $validated['opening_balance_type'] = $validated['opening_balance_type']
+            ?? app(OpeningBalanceService::class)->naturalSide($validated['type']);
+
+        if (OpeningBalanceService::isZero($validated['opening_balance'])) {
+            return;
+        }
+
+        // Unchanged legacy values do not block saving the rest of the form.
+        if ($account
+            && OpeningBalanceService::cents($validated['opening_balance']) === OpeningBalanceService::cents($account->opening_balance)
+            && $validated['opening_balance_type'] === $account->opening_balance_type) {
+            return;
+        }
+
+        $error = null;
+        if ((string) $validated['code'] === OpeningBalanceService::EQUITY_CODE) {
+            $error = 'Akaun 3900 ialah akaun pengimbang baki pembukaan dan tidak boleh mempunyai baki pembukaan sendiri. '
+                .'(3900 balances the opening entry and cannot have an opening balance of its own.)';
+        } elseif (! in_array($validated['type'], ['asset', 'liability', 'equity'], true)) {
+            $error = 'Baki pembukaan hanya untuk akaun aset, liabiliti atau ekuiti. Untung terdahulu dimasukkan ke Pendapatan Tertahan (3200). '
+                .'(Opening balances are for asset, liability or equity accounts only. Put prior profit in Retained Earnings, 3200.)';
+        } elseif ($account && BankAccount::where('account_id', $account->id)->where('opening_balance', '!=', 0)->exists()) {
+            $error = "Akaun {$account->code} dipautkan kepada akaun bank yang mempunyai baki pembukaan. Tetapkan baki pada akaun bank itu. "
+                ."(Account {$account->code} is linked to a bank account that has an opening balance. Set the balance on the bank account.)";
+        }
+
+        if ($error) {
+            throw ValidationException::withMessages(['opening_balance' => $error]);
         }
     }
 
