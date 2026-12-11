@@ -4,25 +4,40 @@
 #
 #   bash scripts/runcloud-deploy.sh
 #
-# PHP_BIN picks the PHP CLI if `php` is not 8.2+ on the server, e.g.
-#   PHP_BIN=/RunCloud/Packages/php83rc/bin/php bash scripts/runcloud-deploy.sh
+# PHP: PHP_BIN if set, else `php` if it is 8.2+, else RunCloud's newest PHP 8.2+ build.
+# Node: nvm's default Node if nvm is installed for this user, else `node` on PATH.
 set -euo pipefail
-
-PHP="${PHP_BIN:-php}"
 cd "$(dirname "$0")/.."
 
-echo "== PHP $($PHP -r 'echo PHP_VERSION;'), Node $(node -v)"
+php_ok() { "$1" -r 'exit(PHP_VERSION_ID >= 80200 ? 0 : 1);' 2>/dev/null; }
+
+PHP="${PHP_BIN:-}"
+if [ -z "$PHP" ]; then
+  for candidate in php /RunCloud/Packages/php84rc/bin/php /RunCloud/Packages/php83rc/bin/php /RunCloud/Packages/php82rc/bin/php; do
+    if command -v "$candidate" >/dev/null 2>&1 && php_ok "$candidate"; then PHP="$candidate"; break; fi
+  done
+fi
+if [ -z "$PHP" ] || ! php_ok "$PHP"; then
+  echo "No PHP 8.2+ CLI found (php is $(php -r 'echo PHP_VERSION;' 2>/dev/null || echo missing)). Install PHP 8.2+ in RunCloud or set PHP_BIN." >&2
+  exit 1
+fi
+
+if [ -s "$HOME/.nvm/nvm.sh" ]; then
+  set +u; . "$HOME/.nvm/nvm.sh"; nvm use --silent default >/dev/null 2>&1 || true; set -u
+fi
+
+echo "== PHP $($PHP -r 'echo PHP_VERSION;') ($PHP), Node $(node -v)"
 # Vite 7 and laravel-vite-plugin 2 need Node ^20.19.0 || >=22.12.0.
 node -e '
 const [major, minor] = process.versions.node.split(".").map(Number);
 const ok = (major === 20 && minor >= 19) || (major === 22 && minor >= 12) || major > 22;
 if (!ok) {
-  console.error(`Node ${process.versions.node} is too old: the frontend build (Vite 7) needs Node 20.19+ or 22.12+.`);
+  console.error(`Node ${process.versions.node} is too old: the frontend build (Vite 7) needs Node 20.19+ or 22.12+. See DEPLOYMENT_RUNCLOUD.md.`);
   process.exit(1);
 }'
 
 echo "== PHP dependencies"
-composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+$PHP "$(command -v composer)" install --no-dev --no-interaction --prefer-dist --optimize-autoloader
 
 echo "== Frontend"
 npm ci --no-audit --no-fund

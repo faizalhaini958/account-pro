@@ -12,12 +12,20 @@ does not need them.
 
 ## Server requirements
 
-- PHP 8.2 or later (CLI and FPM), with the usual Laravel extensions.
-- Composer.
-- Node.js 20.19+ or 22.12+ (Vite 7's requirement). The deployment script stops with the
-  version it found if Node is older. To upgrade on the server (as root), e.g. Node 22:
-  `curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && apt-get install -y nodejs`.
-- MySQL / MariaDB.
+- **PHP 8.2 or later** for the web app: RunCloud → Web Application → Settings → PHP
+  version. The deployment script uses `php` if it is 8.2+, otherwise RunCloud's newest
+  PHP 8.2+ build (`/RunCloud/Packages/php8xrc/bin/php`), so the server's default CLI can
+  stay older. Composer runs on that same PHP.
+- **Node.js 20.19+ or 22.12+** (Vite 7's requirement). The script stops with the version
+  it found if Node is older. Install Node 22 for the web app's user with nvm (no root
+  needed): log in over SSH as that user and run
+  ```
+  curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
+  source ~/.nvm/nvm.sh && nvm install 22 && nvm alias default 22
+  ```
+  The deployment script loads nvm's default Node by itself. (Or, as root, for every user:
+  `curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && apt-get install -y nodejs`.)
+- Composer and MySQL / MariaDB.
 
 ## Web application settings
 
@@ -28,7 +36,9 @@ does not need them.
 | Public path | `public` |
 | Deployment script | `bash scripts/runcloud-deploy.sh` |
 
-If `php` on the server's command line is not 8.2+, name the right one:
+Put only that one line in RunCloud's Deployment Script box. Don't paste the file's
+contents: the script lives in the repo so that each deploy runs the version it was
+committed with. To force a PHP build, use
 `PHP_BIN=/RunCloud/Packages/php83rc/bin/php bash scripts/runcloud-deploy.sh`.
 
 [scripts/runcloud-deploy.sh](scripts/runcloud-deploy.sh) runs, in order:
@@ -62,8 +72,11 @@ picks it up.
 RunCloud → Cron Jobs → add one job, **run as the web app's user**, every minute:
 
 ```
-* * * * * php /home/<user>/webapps/<app>/artisan schedule:run
+* * * * * /RunCloud/Packages/php83rc/bin/php /home/<user>/webapps/<app>/artisan schedule:run
 ```
+
+Use the PHP 8.2+ binary of the web app's PHP version (php82rc / php83rc / php84rc): the
+server's plain `php` may be older (8.0 on this server) and would fail every minute.
 
 That single entry runs everything in `routes/console.php`, including the queue worker
 (`queue:work --stop-when-empty` every minute), so no Supervisor worker is needed.
