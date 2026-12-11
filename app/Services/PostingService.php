@@ -130,37 +130,24 @@ class PostingService
      */
     protected function validateDoubleEntry(array $lines): void
     {
-        $totalDebit = collect($lines)->sum('debit');
-        $totalCredit = collect($lines)->sum('credit');
+        // Compare in integer cents: float sums of money must not be compared directly.
+        $cents = fn ($v) => (int) round(((float) ($v ?? 0)) * 100);
+        $debitCents = collect($lines)->sum(fn ($l) => $cents($l['debit'] ?? 0));
+        $creditCents = collect($lines)->sum(fn ($l) => $cents($l['credit'] ?? 0));
+        $totalDebit = $debitCents / 100;
+        $totalCredit = $creditCents / 100;
 
-        if (abs($totalDebit - $totalCredit) > 0.01) {
+        if ($debitCents !== $creditCents) {
             throw new \Exception("Journal entry is not balanced. Debits: {$totalDebit}, Credits: {$totalCredit}");
         }
     }
 
     /**
-     * Generate next entry number
-     * 
-     * @return string
+     * Next JE- number from the locked, per-tenant sequence (P2-01).
      */
     protected function generateEntryNumber(): string
     {
-        $tenant = TenantContext::getTenant();
-        $prefix = 'JE-';
-        
-        $lastEntry = JournalEntry::where('tenant_id', $tenant->id)
-            ->where('number', 'like', $prefix . '%')
-            ->orderBy('id', 'desc')
-            ->first();
-
-        if ($lastEntry) {
-            $lastNumber = (int) str_replace($prefix, '', $lastEntry->number);
-            $nextNumber = $lastNumber + 1;
-        } else {
-            $nextNumber = 1;
-        }
-
-        return $prefix . str_pad($nextNumber, 5, '0', STR_PAD_LEFT);
+        return app(NumberingService::class)->next('journal');
     }
 
     /**

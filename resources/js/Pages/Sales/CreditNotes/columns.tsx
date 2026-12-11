@@ -161,6 +161,12 @@ const ActionCell = ({ creditNote }: { creditNote: CreditNote }) => {
         }
     }
 
+    const handleVoid = () => {
+        if (confirm("Batalkan nota kredit ini? Catatan lejar akan diterbalikkan dan baki invois dipulihkan. (Void this credit note?)")) {
+            post(route("sales.credit-notes.void", creditNote.id))
+        }
+    }
+
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -196,6 +202,11 @@ const ActionCell = ({ creditNote }: { creditNote: CreditNote }) => {
                             Delete
                         </DropdownMenuItem>
                     </>
+                )}
+                {creditNote.status === 'posted' && (
+                    <DropdownMenuItem onClick={handleVoid} className="text-red-600 focus:text-red-600">
+                        Batal / Void
+                    </DropdownMenuItem>
                 )}
             </DropdownMenuContent>
         </DropdownMenu>

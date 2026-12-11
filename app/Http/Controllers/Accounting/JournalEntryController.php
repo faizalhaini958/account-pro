@@ -181,9 +181,7 @@ class JournalEntryController extends Controller
 
     private function nextNumber(): string
     {
-        $last = JournalEntry::withTrashed()->where('tenant_id', auth()->user()->current_tenant_id)
-            ->where('number', 'like', 'JE-%')->orderByDesc('id')->value('number');
-        $next = $last ? (int) substr($last, 3) + 1 : 1;
-        return 'JE-' . str_pad($next, 5, '0', STR_PAD_LEFT);
+        // Shares the JE- sequence with system postings (P2-01).
+        return app(\App\Services\NumberingService::class)->next('journal');
     }
 }

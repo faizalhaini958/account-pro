@@ -46,6 +46,7 @@ class GlAccountResolutionTest extends TestCase
             'tax_payable' => '2110',
             'inventory' => '1120',
             'cogs_account' => '5100',
+            'sales_returns_account' => '4900',
         ], $this->tenant->fresh()->settings['gl']);
     }
 

@@ -46,7 +46,7 @@ interface Company {
     gl_settings: Record<GlRole, string>;
 }
 
-type GlRole = 'ar_account' | 'ap_account' | 'sales_account' | 'tax_payable' | 'inventory' | 'cogs_account';
+type GlRole = 'ar_account' | 'ap_account' | 'sales_account' | 'tax_payable' | 'inventory' | 'cogs_account' | 'sales_returns_account';
 
 interface CompanyEditProps {
     company: Company;
@@ -91,6 +91,7 @@ export default function CompanyEdit({ company, coa_assets, coa_income, coa_liabi
             tax_payable: company.gl_settings?.tax_payable || '',
             inventory: company.gl_settings?.inventory || '',
             cogs_account: company.gl_settings?.cogs_account || '',
+            sales_returns_account: company.gl_settings?.sales_returns_account || '',
         } as Record<GlRole, string>,
         _method: 'PATCH',
     });
@@ -526,6 +527,7 @@ export default function CompanyEdit({ company, coa_assets, coa_income, coa_liabi
                                                     ['ap_account', 'Accounts Payable (Creditors)', coa_liabilities],
                                                     ['inventory', 'Inventory', coa_assets],
                                                     ['cogs_account', 'Cost of Goods Sold', coa_cogs],
+                                                    ['sales_returns_account', 'Sales Returns & Allowances', coa_income],
                                                 ] as [GlRole, string, ChartOfAccount[]][]).map(([role, label, accounts]) => (
                                                     <div className="space-y-2" key={role}>
                                                         <Label htmlFor={role}>{label}</Label>

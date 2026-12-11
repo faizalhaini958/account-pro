@@ -99,9 +99,7 @@ class CashTransactionController extends Controller
             $total = $validated['amount'] + $taxAmount;
 
             // Generate transaction number
-            $prefix = $validated['type'] === 'cash_sale' ? 'CS' : 'CE';
-            $count = CashTransaction::withTrashed()->where('type', $validated['type'])->count() + 1;
-            $number = $prefix . '-' . date('Ymd') . '-' . str_pad($count, 4, '0', STR_PAD_LEFT);
+            $number = app(\App\Services\NumberingService::class)->next($validated['type']); // cash_sale | cash_expense
 
             $transactionData = [
                 'number' => $number,

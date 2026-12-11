@@ -235,6 +235,7 @@ const resources = {
             'settings.apAccount': 'Accounts Payable (Creditors)',
             'settings.inventoryAccount': 'Inventory',
             'settings.cogsAccount': 'Cost of Goods Sold',
+            'settings.salesReturnsAccount': 'Sales Returns & Allowances',
             'settings.selectAccount': 'Select Account',
             'settings.save': 'Save Settings',
 
@@ -1280,6 +1281,7 @@ const resources = {
             'settings.apAccount': 'Akaun Belum Bayar (Pemiutang)',
             'settings.inventoryAccount': 'Inventori',
             'settings.cogsAccount': 'Kos Barang Dijual',
+            'settings.salesReturnsAccount': 'Pulangan & Elaun Jualan',
             'settings.selectAccount': 'Pilih Akaun',
             'settings.save': 'Simpan Tetapan',
 

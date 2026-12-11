@@ -72,7 +72,7 @@ class SupplierPaymentController extends Controller
             // Create Payment
             $payment = SupplierPayment::create([
                 // 'tenant_id' => 1,
-                'number' => $this->numberingService->generate('payment', 'PV-'),
+                'number' => $this->numberingService->next('supplier_payment'),
                 'supplier_id' => $validated['supplier_id'],
                 'bank_account_id' => $validated['bank_account_id'],
                 'date' => $validated['date'],

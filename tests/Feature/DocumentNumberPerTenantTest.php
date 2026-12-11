@@ -25,10 +25,10 @@ class DocumentNumberPerTenantTest extends TestCase
             $numbering = app(NumberingService::class);
 
             $row = [
-                'expenses' => $numbering->generate('expense', 'EXP-'),
-                'purchase_invoices' => $numbering->generate('purchase_invoice', 'BILL-'),
-                'supplier_payments' => $numbering->generate('payment', 'PV-'),
-                'cash_transactions' => 'CS-'.now()->format('Ymd').'-0001',
+                'expenses' => $numbering->next('expense'),
+                'purchase_invoices' => $numbering->next('purchase_invoice'),
+                'supplier_payments' => $numbering->next('supplier_payment'),
+                'cash_transactions' => $numbering->next('cash_sale'),
                 'payment_vouchers' => 'PV-00001',
             ];
 

@@ -85,6 +85,7 @@ Route::middleware('auth')->group(function () {
 
         Route::get('credit-notes/{creditNote}/pdf', [\App\Http\Controllers\Sales\CreditNoteController::class, 'pdf'])->name('credit-notes.pdf');
         Route::post('credit-notes/{creditNote}/post', [\App\Http\Controllers\Sales\CreditNoteController::class, 'post'])->name('credit-notes.post');
+        Route::post('credit-notes/{creditNote}/void', [\App\Http\Controllers\Sales\CreditNoteController::class, 'void'])->name('credit-notes.void');
         Route::get('delivery-orders/{deliveryOrder}/pdf', [\App\Http\Controllers\Sales\DeliveryOrderController::class, 'pdf'])->name('delivery-orders.pdf');
         Route::resource('credit-notes', \App\Http\Controllers\Sales\CreditNoteController::class);
 

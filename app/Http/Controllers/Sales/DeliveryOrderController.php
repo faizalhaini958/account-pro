@@ -57,8 +57,7 @@ class DeliveryOrderController extends Controller
         ]);
 
         return \DB::transaction(function () use ($validated) {
-            $count = \App\Models\DeliveryOrder::count() + 1;
-            $number = 'DO-' . date('Y') . '-' . str_pad($count, 4, '0', STR_PAD_LEFT);
+            $number = app(\App\Services\NumberingService::class)->next('delivery_order');
 
             $do = \App\Models\DeliveryOrder::create([
                 // 'tenant_id' => 1, // Handled automatically by TenantScoped trait

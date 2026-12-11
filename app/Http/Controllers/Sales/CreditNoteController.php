@@ -2,8 +2,16 @@
 
 namespace App\Http\Controllers\Sales;
 
-use App\Http\Controllers\Controller;
+use App\Exceptions\DocumentStateException;
 use App\Models\CreditNote;
+use App\Models\Invoice;
+use App\Models\JournalEntry;
+use App\Services\Posting\GLAccountResolver;
+use App\Services\Posting\Rules\CreditNotePostingRule;
+use App\Services\PostingService;
+use Illuminate\Support\Facades\DB;
+
+use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -61,7 +69,7 @@ class CreditNoteController extends Controller
             'date' => 'required|date_format:Y-m-d',
             'invoice_id' => 'nullable|exists:invoices,id', // Optional linking
             'items' => 'required|array|min:1',
-            'items.*.product_id' => 'required|exists:products,id',
+            'items.*.product_id' => 'nullable|exists:products,id',
             'items.*.description' => 'required|string',
             'items.*.quantity' => 'required|numeric|min:0.01',
             'items.*.unit_price' => 'required|numeric|min:0',
@@ -72,8 +80,7 @@ class CreditNoteController extends Controller
         ]);
 
         return \DB::transaction(function () use ($validated) {
-            $count = \App\Models\CreditNote::count() + 1;
-            $number = 'CN-' . date('Y') . '-' . str_pad($count, 4, '0', STR_PAD_LEFT);
+            $number = app(\App\Services\NumberingService::class)->next('credit_note');
 
             $subtotal = 0;
             $taxAmount = 0;
@@ -165,7 +172,7 @@ class CreditNoteController extends Controller
             'date' => 'required|date_format:Y-m-d',
             'invoice_id' => 'nullable|exists:invoices,id',
             'items' => 'required|array|min:1',
-            'items.*.product_id' => 'required|exists:products,id',
+            'items.*.product_id' => 'nullable|exists:products,id',
             'items.*.description' => 'required|string',
             'items.*.quantity' => 'required|numeric|min:0.01',
             'items.*.unit_price' => 'required|numeric|min:0',
@@ -244,35 +251,69 @@ class CreditNoteController extends Controller
             ->with('success', 'Credit Note deleted successfully.');
     }
 
-    public function post(CreditNote $creditNote)
+    public function post(CreditNote $creditNote, PostingService $postingService, GLAccountResolver $glResolver)
     {
         $this->authorize('sales.approve');
 
-        if ($creditNote->status !== 'draft') {
-            return back()->with('error', 'Only draft credit notes can be posted.');
-        }
+        DB::transaction(function () use ($creditNote, $postingService, $glResolver) {
+            $creditNote = CreditNote::whereKey($creditNote->id)->lockForUpdate()->firstOrFail();
 
-        \DB::transaction(function () use ($creditNote) {
-            $creditNote->update(['status' => 'posted']);
-
-            // If linked to an invoice, reduce its outstanding amount
-            if ($creditNote->invoice_id) {
-                $invoice = $creditNote->invoice;
-                $invoice->outstanding_amount = max(0, $invoice->outstanding_amount - $creditNote->total);
-                
-                // If outstanding becomes 0, mark invoice as paid if it wasn't already? 
-                // Creating a CN doesn't necessarily mean "Paid", but it settles the debt. 
-                // Let's keep status as is or maybe check if 0 set to 'paid'?
-                // For now just reducing outstanding is the key accounting action.
-                if ($invoice->outstanding_amount == 0 && $invoice->status != 'paid') {
-                     $invoice->status = 'paid';
-                }
-                
-                $invoice->save();
+            if ($creditNote->status !== 'draft') {
+                throw new DocumentStateException('Hanya nota kredit draf boleh dipos. (Only draft credit notes can be posted.)');
             }
+
+            $invoice = null;
+            if ($creditNote->invoice_id) {
+                $invoice = Invoice::whereKey($creditNote->invoice_id)->lockForUpdate()->first()
+                    ?? throw new DocumentStateException('Invois berkaitan tidak dijumpai. (Linked invoice not found.)');
+
+                if (! in_array($invoice->status, Invoice::ISSUED_STATUSES, true)) {
+                    throw new DocumentStateException("Invois {$invoice->number} belum dipos atau telah dibatalkan. (Invoice is not issued.)");
+                }
+                if ((int) $invoice->customer_id !== (int) $creditNote->customer_id) {
+                    throw new DocumentStateException("Invois {$invoice->number} bukan milik pelanggan ini. (Invoice belongs to another customer.)");
+                }
+                if ((int) round($creditNote->total * 100) > (int) round($invoice->outstanding_amount * 100)) {
+                    throw new DocumentStateException("Nota kredit melebihi baki tertunggak invois {$invoice->number}. (Credit note exceeds the invoice balance.)");
+                }
+            }
+
+            $creditNote->update(['status' => 'posted']);
+            $postingService->post($creditNote, new CreditNotePostingRule($glResolver));
+            $invoice?->recalculateBalance();
         });
 
         return back()->with('success', 'Credit Note posted successfully.');
+    }
+
+    /** Void a posted credit note: reverse its GL entry and give the invoice its balance back. */
+    public function void(CreditNote $creditNote, PostingService $postingService)
+    {
+        $this->authorize('sales.approve');
+
+        DB::transaction(function () use ($creditNote, $postingService) {
+            $creditNote = CreditNote::whereKey($creditNote->id)->lockForUpdate()->firstOrFail();
+
+            if ($creditNote->status !== 'posted') {
+                throw new DocumentStateException('Hanya nota kredit yang dipos boleh dibatalkan. (Only posted credit notes can be voided.)');
+            }
+
+            $invoice = $creditNote->invoice_id ? Invoice::whereKey($creditNote->invoice_id)->lockForUpdate()->first() : null;
+
+            $entry = JournalEntry::where('reference_type', CreditNote::class)
+                ->where('reference_id', $creditNote->id)
+                ->where('status', 'posted')
+                ->where('reference_number', 'not like', 'REV-%')
+                ->first();
+            if ($entry) {
+                $postingService->reverse($entry, 'Void Credit Note #' . $creditNote->number, false);
+            }
+
+            $creditNote->update(['status' => 'void']);
+            $invoice?->recalculateBalance();
+        });
+
+        return back()->with('success', 'Credit Note voided successfully.');
     }
 
     public function pdf(CreditNote $creditNote)

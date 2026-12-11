@@ -16,6 +16,7 @@ class TenantObserver
         'tax_payable' => '2110',
         'inventory' => '1120',
         'cogs_account' => '5100',
+        'sales_returns_account' => '4900',
     ];
 
     /**
@@ -86,6 +87,7 @@ class TenantObserver
             ['code' => '4300', 'name' => 'Other Income', 'type' => 'income', 'subtype' => 'other', 'is_system' => false],
             ['code' => '4301', 'name' => 'Interest Income', 'type' => 'income', 'subtype' => 'interest', 'is_system' => false],
             ['code' => '4302', 'name' => 'Discount Received', 'type' => 'income', 'subtype' => 'discount', 'is_system' => false],
+            ['code' => '4900', 'name' => 'Sales Returns & Allowances', 'type' => 'income', 'subtype' => 'discount', 'is_system' => false],
 
             // COST OF GOODS SOLD (5000-5999)
             ['code' => '5000', 'name' => 'COST OF GOODS SOLD', 'type' => 'cogs', 'subtype' => null, 'is_system' => true],
@@ -126,6 +128,7 @@ class TenantObserver
                 'is_system' => $account['is_system'],
                 'is_active' => true,
                 'tenant_id' => $tenant->id, // Explicitly set the new tenant's ID
+                ...($account['code'] === '4900' ? ['normal_balance' => 'debit'] : []),
                 ...($account['code'] === '3900' ? [
                     'normal_balance' => 'credit',
                     'opening_balance_type' => 'credit',

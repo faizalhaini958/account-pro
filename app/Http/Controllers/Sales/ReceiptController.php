@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use App\Services\PostingService;
 use App\Services\Posting\Rules\ReceiptPostingRule;
 use App\Services\Posting\GLAccountResolver;
+use App\Exceptions\DocumentStateException;
 
 class ReceiptController extends Controller
 {
@@ -68,7 +69,7 @@ class ReceiptController extends Controller
             'notes' => 'nullable|string',
             'evidence' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
             'allocations' => 'array',
-            'allocations.*.invoice_id' => 'required|exists:invoices,id',
+            'allocations.*.invoice_id' => ['required', \Illuminate\Validation\Rule::exists('invoices', 'id')->where('tenant_id', \App\Services\TenantContext::getTenantId())],
             'allocations.*.amount' => 'required|numeric|min:0.01',
         ]);
 
@@ -85,47 +86,51 @@ class ReceiptController extends Controller
                 'customer_id' => $validated['customer_id'],
                 'bank_account_id' => $validated['bank_account_id'],
                 'date' => $validated['date'],
-                'number' => 'REC-' . date('Ymd') . '-' . str_pad((Receipt::withTrashed()->count() + 1), 4, '0', STR_PAD_LEFT),
+                'number' => app(\App\Services\NumberingService::class)->next('receipt'),
                 'reference_number' => $validated['reference_number'] ?? null,
                 'payment_method' => strtolower(str_replace(' ', '_', $validated['payment_method'])),
                 'amount' => $validated['amount'],
                 'notes' => $validated['notes'] ?? null,
             ]);
 
-            if ($request->hasFile('evidence')) {
-                $receipt->update(['evidence_path' => $request->file('evidence')->store('receipts/' . $receipt->id, 'local')]);
+            // P2-07: lock the invoices, check every allocation, then recompute balances (P2-06).
+            $allocations = collect($validated['allocations'] ?? []);
+            $invoices = Invoice::whereIn('id', $allocations->pluck('invoice_id')->unique())
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+
+            $cents = fn ($v) => (int) round(((float) $v) * 100);
+            if ($allocations->sum(fn ($a) => $cents($a['amount'])) > $cents($receipt->amount)) {
+                throw new DocumentStateException('Jumlah agihan melebihi jumlah resit. (Allocations exceed the receipt amount.)');
             }
 
-            // Handle Allocations
-            if (!empty($validated['allocations'])) {
-                foreach ($validated['allocations'] as $allocation) {
-                    $amount = $allocation['amount'];
-                    $invoice = Invoice::lockForUpdate()->find($allocation['invoice_id']);
+            $perInvoice = $allocations->groupBy('invoice_id')->map(fn ($rows) => $rows->sum(fn ($a) => $cents($a['amount'])));
+            foreach ($perInvoice as $invoiceId => $amountCents) {
+                $invoice = $invoices->get($invoiceId) ?? throw new DocumentStateException('Invois tidak dijumpai. (Invoice not found.)');
 
-                    if ($invoice) {
-                        ReceiptAllocation::create([
-                            'receipt_id' => $receipt->id,
-                            'invoice_id' => $invoice->id,
-                            'amount' => $amount,
-                        ]);
-
-                        // Update Invoice Status
-                        $newPaidAmount = $invoice->paid_amount + $amount;
-                        $newOutstanding = $invoice->total - $newPaidAmount;
-
-                        $status = 'partial';
-                        if ($newOutstanding <= 0) {
-                            $status = 'paid';
-                            $newOutstanding = 0; // Prevent negative checks
-                        }
-
-                        $invoice->update([
-                            'paid_amount' => $newPaidAmount,
-                            'outstanding_amount' => $newOutstanding,
-                            'status' => $status,
-                        ]);
-                    }
+                if (! in_array($invoice->status, ['posted', 'partial'], true)) {
+                    throw new DocumentStateException("Invois {$invoice->number} belum dipos, telah dibayar atau telah dibatalkan. (Invoice is not open for payment.)");
                 }
+                if ((int) $invoice->customer_id !== (int) $receipt->customer_id) {
+                    throw new DocumentStateException("Invois {$invoice->number} bukan milik pelanggan ini. (Invoice belongs to another customer.)");
+                }
+                if ($amountCents > $cents($invoice->outstanding_amount)) {
+                    throw new DocumentStateException("Agihan untuk {$invoice->number} melebihi baki tertunggak. (Allocation exceeds the outstanding balance.)");
+                }
+            }
+
+            foreach ($allocations as $allocation) {
+                ReceiptAllocation::create([
+                    'receipt_id' => $receipt->id,
+                    'invoice_id' => $allocation['invoice_id'],
+                    'amount' => $allocation['amount'],
+                ]);
+            }
+
+            $invoices->each->recalculateBalance();
+
+            // Store the evidence only once every check has passed.
+            if ($request->hasFile('evidence')) {
+                $receipt->update(['evidence_path' => $request->file('evidence')->store('receipts/' . $receipt->id, 'local')]);
             }
 
             // GL Posting using PostingService
@@ -190,28 +195,6 @@ class ReceiptController extends Controller
                 ]);
             }
 
-            // Give the money back to each allocated invoice.
-            foreach ($receipt->allocations as $allocation) {
-                $invoice = Invoice::lockForUpdate()->find($allocation->invoice_id);
-                if (! $invoice) {
-                    continue;
-                }
-
-                $paid = max(0, round((float) $invoice->paid_amount - (float) $allocation->amount, 2));
-                $outstanding = max(0, round((float) $invoice->total - $paid, 2));
-
-                $invoice->update([
-                    'paid_amount' => $paid,
-                    'outstanding_amount' => $outstanding,
-                    'status' => match (true) {
-                        $invoice->status === 'void' => 'void',
-                        $outstanding <= 0 => 'paid',
-                        $paid <= 0 => 'posted',
-                        default => 'partial',
-                    },
-                ]);
-            }
-
             // Reverse the receipt's GL posting (keep the original posted; the reversal cancels it).
             $journalEntry = \App\Models\JournalEntry::where('reference_type', Receipt::class)
                 ->where('reference_id', $receipt->id)
@@ -230,6 +213,11 @@ class ReceiptController extends Controller
                 'voided_by' => auth()->id(),
                 'void_reason' => $validated['reason'],
             ]);
+
+            // Give the money back to each allocated invoice (P2-06: void receipts no longer count).
+            Invoice::whereIn('id', $receipt->allocations->pluck('invoice_id')->unique())
+                ->orderBy('id')->lockForUpdate()->get()
+                ->each->recalculateBalance();
         });
 
         return back()->with('success', 'Resit telah dibatalkan. (Receipt voided.)');

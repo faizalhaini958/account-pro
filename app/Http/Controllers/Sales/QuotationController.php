@@ -68,8 +68,7 @@ class QuotationController extends Controller
 
         return \DB::transaction(function () use ($validated, $numberingService, $request) {
             // Generate number
-            $prefix = 'QT-' . date('Y') . '-';
-            $number = $numberingService->generate('quotation', $prefix, 4);
+            $number = $numberingService->next('quotation');
 
             // Calculate totals
             $subtotal = 0;
@@ -288,8 +287,7 @@ class QuotationController extends Controller
 
         return \DB::transaction(function () use ($quotation) {
             // Generate Invoice Number
-            $count = \App\Models\Invoice::count() + 1;
-            $invoiceNumber = 'INV-' . date('Y') . '-' . str_pad($count, 4, '0', STR_PAD_LEFT);
+            $invoiceNumber = app(\App\Services\NumberingService::class)->next('invoice');
 
             // Create Invoice
             $invoice = \App\Models\Invoice::create([

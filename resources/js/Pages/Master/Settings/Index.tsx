@@ -12,7 +12,7 @@ import { useRef, useState } from "react"
 import { Loader2, Camera, PenTool, Trash2, Upload, FileSignature } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/Components/ui/avatar"
 
-type GlRole = 'ar_account' | 'ap_account' | 'sales_account' | 'tax_payable' | 'inventory' | 'cogs_account'
+type GlRole = 'ar_account' | 'ap_account' | 'sales_account' | 'tax_payable' | 'inventory' | 'cogs_account' | 'sales_returns_account'
 
 interface Props {
     tenant: any
@@ -67,6 +67,7 @@ export default function Index({ tenant, coa_assets, coa_income, coa_liabilities,
             tax_payable: gl_settings?.tax_payable ?? '',
             inventory: gl_settings?.inventory ?? '',
             cogs_account: gl_settings?.cogs_account ?? '',
+            sales_returns_account: gl_settings?.sales_returns_account ?? '',
         } as Record<GlRole, string>,
     })
 
@@ -337,6 +338,7 @@ export default function Index({ tenant, coa_assets, coa_income, coa_liabilities,
                                                     ['ap_account', 'settings.apAccount', coa_liabilities],
                                                     ['inventory', 'settings.inventoryAccount', coa_assets],
                                                     ['cogs_account', 'settings.cogsAccount', coa_cogs],
+                                                    ['sales_returns_account', 'settings.salesReturnsAccount', coa_income],
                                                 ] as [GlRole, string, any[]][]).map(([role, label, accounts]) => (
                                                     <div className="space-y-2" key={role}>
                                                         <Label>{t(label)}</Label>

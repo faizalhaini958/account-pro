@@ -18,6 +18,7 @@ class MissingGlAccountException extends RuntimeException
         'tax_input' => 'Cukai Input',
         'inventory' => 'Inventori',
         'cogs_account' => 'Kos Barang Dijual (COGS)',
+        'sales_returns_account' => 'Pulangan Jualan',
     ];
 
     public function __construct(public readonly string $role, public readonly ?int $tenantId = null)

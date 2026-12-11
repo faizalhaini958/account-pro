@@ -28,7 +28,7 @@ class GLAccountResolver
 
     /** Roles that can be configured in Company Settings → GL Accounts. */
     public const CONFIGURABLE_ROLES = [
-        'ar_account', 'ap_account', 'sales_account', 'tax_payable', 'inventory', 'cogs_account',
+        'ar_account', 'ap_account', 'sales_account', 'tax_payable', 'inventory', 'cogs_account', 'sales_returns_account',
     ];
 
     /**

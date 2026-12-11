@@ -2,184 +2,130 @@
 
 namespace App\Services;
 
-use App\Services\TenantContext;
+use App\Models\DocumentNumbering;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+use RuntimeException;
 
+/**
+ * P2-01: the only way to get a document number.
+ *
+ * One counter row per tenant and document type in `document_numbering`, locked
+ * with SELECT … FOR UPDATE. Call next() inside the transaction that inserts the
+ * document: concurrent requests queue on the lock, and a failed insert rolls the
+ * counter back, so numbers are neither duplicated nor skipped.
+ *
+ * Formats keep the numbers users already have. On first use the counter starts
+ * after the highest number in the table, soft-deleted rows included.
+ * Tokens: {Y} year, {Ymd} date, {n} the zero-padded sequence.
+ */
 class NumberingService
 {
-    /**
-     * Generate next number for a document type
-     * 
-     * @param string $type (invoice, receipt, payment, journal, etc.)
-     * @param string|null $prefix Custom prefix (optional)
-     * @param int $padding Number of digits to pad
-     * @return string
-     */
-    public function generate(string $type, ?string $prefix = null, int $padding = 5): string
-    {
-        $tenant = TenantContext::getTenant();
-        
-        if (!$tenant) {
-            throw new \Exception('No active tenant');
-        }
+    /** type => [table, format, padding, extra where] */
+    private const TYPES = [
+        'invoice' => ['invoices', 'INV-{Ymd}-{n}', 4, []],
+        'quotation' => ['quotations', 'QT-{Y}-{n}', 4, []],
+        'receipt' => ['receipts', 'REC-{Ymd}-{n}', 4, []],
+        'delivery_order' => ['delivery_orders', 'DO-{Y}-{n}', 4, []],
+        'credit_note' => ['credit_notes', 'CN-{Y}-{n}', 4, []],
+        'purchase_invoice' => ['purchase_invoices', 'BILL-{n}', 5, []],
+        'supplier_payment' => ['supplier_payments', 'PV-{n}', 5, []],
+        'expense' => ['expenses', 'EXP-{n}', 5, []],
+        'cash_sale' => ['cash_transactions', 'CS-{Ymd}-{n}', 4, ['type' => 'cash_sale']],
+        'cash_expense' => ['cash_transactions', 'CE-{Ymd}-{n}', 4, ['type' => 'cash_expense']],
+        // Shared by system postings (PostingService) and manual journals.
+        'journal' => ['journal_entries', 'JE-{n}', 5, []],
+    ];
 
-        // Get prefix from settings or use default
-        $prefix = $prefix ?? $this->getDefaultPrefix($type);
-        
-        // Get last number for this type and tenant
-        $nextNumber = $this->getLastNumber($type, $prefix);
-        
-        // Generate and verify uniqueness
-        do {
-            $nextNumber++;
-            $formattedNumber = $prefix . str_pad($nextNumber, $padding, '0', STR_PAD_LEFT);
-        } while ($this->exists($type, $formattedNumber));
-        
-        return $formattedNumber;
+    public function next(string $type): string
+    {
+        $config = self::TYPES[$type] ?? throw new InvalidArgumentException("Unknown document type [{$type}].");
+        $tenantId = TenantContext::getTenantId() ?? throw new RuntimeException('Numbering requires a tenant context.');
+
+        return DB::transaction(function () use ($type, $config, $tenantId) {
+            [$table, $format, $padding] = $config;
+
+            // Create the counter once, starting after the highest existing number.
+            // insertOrIgnore + UNIQUE(tenant_id, document_type) makes this safe under concurrency.
+            DB::table('document_numbering')->insertOrIgnore([
+                'tenant_id' => $tenantId,
+                'document_type' => $type,
+                'prefix' => strstr($format, '{', true) ?: null,
+                'format' => $format,
+                'padding' => $padding,
+                'next_number' => $this->highestExisting($tenantId, $config) + 1,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $row = DocumentNumbering::withoutGlobalScopes()
+                ->where('tenant_id', $tenantId)
+                ->where('document_type', $type)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $sequence = (int) $row->next_number;
+            $number = $this->format($row->format ?: $format, $sequence, (int) ($row->padding ?: $padding));
+
+            // A number typed by hand or left by an old generator must never be reused.
+            while ($this->exists($tenantId, $config, $number)) {
+                $sequence++;
+                $number = $this->format($row->format ?: $format, $sequence, (int) ($row->padding ?: $padding));
+            }
+
+            $row->forceFill(['next_number' => $sequence + 1])->save();
+
+            return $number;
+        });
     }
 
-    /**
-     * Check if a number already exists
-     */
-    protected function exists(string $type, string $number): bool
+    private function format(string $format, int $sequence, int $padding): string
     {
-         $tableName = $this->getTableName($type);
-         $columnName = $this->getColumnName($type);
-         $tenant = TenantContext::getTenant();
-
-         return DB::table($tableName)
-            ->where('tenant_id', $tenant->id)
-            ->where($columnName, $number)
-            ->exists();
+        return strtr($format, [
+            '{Ymd}' => now()->format('Ymd'),
+            '{Y}' => now()->format('Y'),
+            '{n}' => str_pad((string) $sequence, $padding, '0', STR_PAD_LEFT),
+            // Legacy tokens of the document_numbering table default.
+            '{year}' => now()->format('Y'),
+            '{number}' => str_pad((string) $sequence, $padding, '0', STR_PAD_LEFT),
+            '{prefix}' => '',
+        ]);
     }
 
-    /**
-     * Get the last number used for a document type
-     * 
-     * @param string $type
-     * @param string $prefix
-     * @return int
-     */
-    protected function getLastNumber(string $type, string $prefix): int
+    /** Highest sequence already used for this type (any date/year, including soft-deleted rows). */
+    private function highestExisting(int $tenantId, array $config): int
     {
-        $tenant = TenantContext::getTenant();
-        
-        // Query the appropriate table based on type
-        $tableName = $this->getTableName($type);
-        $columnName = $this->getColumnName($type);
-        
-        $lastRecord = DB::table($tableName)
-            ->where('tenant_id', $tenant->id)
-            ->where($columnName, 'like', $prefix . '%')
-            ->orderByRaw("LENGTH($columnName) DESC")
-            ->orderBy($columnName, 'desc')
-            ->first();
+        [$table, $format, , $where] = $config;
 
-        if (!$lastRecord) {
-            return 0;
-        }
+        $literalPrefix = strstr($format, '{', true) ?: '';
+        $pattern = '/^'.strtr(preg_quote($format, '/'), [
+            '\{Ymd\}' => '\d{8}',
+            '\{Y\}' => '\d{4}',
+            '\{n\}' => '(\d+)',
+        ]).'$/';
 
-        // Extract number from the last record
-        $lastValue = $lastRecord->{$columnName};
-        $numberPart = str_replace($prefix, '', $lastValue);
-        
-        return (int) $numberPart;
+        $max = 0;
+        DB::table($table)
+            ->where('tenant_id', $tenantId)
+            ->where($where)
+            ->where('number', 'like', $literalPrefix.'%')
+            ->orderBy('id')
+            ->select('id', 'number')
+            ->chunk(1000, function ($rows) use ($pattern, &$max) {
+                foreach ($rows as $row) {
+                    if (preg_match($pattern, (string) $row->number, $m)) {
+                        $max = max($max, (int) $m[1]);
+                    }
+                }
+            });
+
+        return $max;
     }
 
-    /**
-     * Get default prefix for document type
-     * 
-     * @param string $type
-     * @return string
-     */
-    protected function getDefaultPrefix(string $type): string
+    private function exists(int $tenantId, array $config, string $number): bool
     {
-        $prefixes = [
-            'sales_invoice' => 'INV-',
-            'purchase_invoice' => 'BILL-',
-            'receipt' => 'REC-',
-            'payment' => 'PAY-',
-            'journal' => 'JE-',
-            'quotation' => 'QT-',
-            'delivery_order' => 'DO-',
-            'credit_note' => 'CN-',
-            'expense' => 'EXP-',
-        ];
+        [$table] = $config;
 
-        return $prefixes[$type] ?? 'DOC-';
-    }
-
-    /**
-     * Get table name for document type
-     * 
-     * @param string $type
-     * @return string
-     */
-    protected function getTableName(string $type): string
-    {
-        $tables = [
-            'sales_invoice' => 'invoices',
-            'invoice' => 'invoices', // Alias
-            'purchase_invoice' => 'purchase_invoices',
-            'receipt' => 'receipts',
-            'payment' => 'supplier_payments',
-            'journal' => 'journal_entries',
-            'quotation' => 'quotations',
-            'delivery_order' => 'delivery_orders',
-            'credit_note' => 'credit_notes',
-            'expense' => 'expenses',
-        ];
-
-        return $tables[$type] ?? 'documents';
-    }
-
-    /**
-     * Get column name for document number
-     * 
-     * @param string $type
-     * @return string
-     */
-    protected function getColumnName(string $type): string
-    {
-        $columns = [
-            'sales_invoice' => 'number', // Changed from reference_number to number
-            'invoice' => 'number',       // Alias
-            'purchase_invoice' => 'number', // Verified in migration: 'number' is the unique system ID
-            'receipt' => 'number',
-            'payment' => 'number',         // Corrected from voucher_number to number checked in migration
-            'journal' => 'entry_number',   // Standard journal column
-            'quotation' => 'number',
-            'delivery_order' => 'do_number', 
-            'credit_note' => 'credit_note_number',
-            'expense' => 'number',
-        ];
-
-        return $columns[$type] ?? 'number'; // Default to 'number' instead of 'document_number' if safer
-
-        return $columns[$type] ?? 'document_number';
-    }
-
-    /**
-     * Validate a document number format
-     * 
-     * @param string $number
-     * @param string $type
-     * @return bool
-     */
-    public function validate(string $number, string $type): bool
-    {
-        $prefix = $this->getDefaultPrefix($type);
-        return str_starts_with($number, $prefix);
-    }
-
-    /**
-     * Get next preview number (without saving)
-     * 
-     * @param string $type
-     * @return string
-     */
-    public function preview(string $type): string
-    {
-        return $this->generate($type);
+        return DB::table($table)->where('tenant_id', $tenantId)->where('number', $number)->exists();
     }
 }

@@ -17,6 +17,7 @@ use App\Services\Posting\GLAccountResolver;
 use App\Services\InventoryService;
 use App\Services\SubscriptionLimitService;
 use App\Services\TenantContext;
+use App\Exceptions\DocumentStateException;
 
 class SalesInvoiceController extends Controller
 {
@@ -117,7 +118,7 @@ class SalesInvoiceController extends Controller
 
             $total = $subtotal + $taxAmount;
 
-            $invoiceNumber = 'INV-' . date('Ymd') . '-' . str_pad((Invoice::withTrashed()->count() + 1), 4, '0', STR_PAD_LEFT);
+            $invoiceNumber = app(\App\Services\NumberingService::class)->next('invoice');
 
             $invoice = Invoice::create([
                 // 'tenant_id' => 1,
@@ -273,41 +274,43 @@ class SalesInvoiceController extends Controller
     {
         $this->authorize('sales.approve');
 
-        if ($invoice->status !== 'draft') {
-            return back()->with('error', 'Only draft invoices can be posted.');
-        }
-
-        // Do not allow posting more than what is in stock.
-        $requested = $invoice->items->whereNotNull('product_id')->groupBy('product_id')->map(fn ($rows) => $rows->sum('quantity'));
-        foreach ($requested as $productId => $qty) {
-            $product = Product::find($productId);
-            if ($product && $product->type === 'product' && $product->track_inventory && $qty > $product->current_stock) {
-                return back()->with('error', "Stok tidak mencukupi untuk {$product->name}: baki stok {$product->current_stock}, diperlukan {$qty}.");
-            }
-        }
-
+        // P2-02: lock, then re-check, so a double click or two users cannot post twice or oversell.
         DB::transaction(function () use ($invoice) {
+            $invoice = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+
+            if ($invoice->status !== 'draft') {
+                throw new DocumentStateException('Hanya invois draf boleh dipos. (Only draft invoices can be posted.)');
+            }
+
+            // Lock the products in id order (avoids deadlocks), then check stock on the locked rows.
+            $requested = $invoice->items->whereNotNull('product_id')->groupBy('product_id')->map(fn ($rows) => $rows->sum('quantity'));
+            $products = Product::whereIn('id', $requested->keys())->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+
+            foreach ($requested as $productId => $qty) {
+                $product = $products->get($productId);
+                if ($product && $product->type === 'product' && $product->track_inventory && $qty > $product->current_stock) {
+                    throw new DocumentStateException("Stok tidak mencukupi untuk {$product->name}: baki stok {$product->current_stock}, diperlukan {$qty}.");
+                }
+            }
+
             $invoice->update([
                 'status' => 'posted',
                 'posted_at' => now(),
             ]);
+            $invoice->recalculateBalance();
 
-            // Post to GL using PostingService
             $rule = new SalesInvoicePostingRule($this->glResolver);
             $this->postingService->post($invoice, $rule);
 
-            // Trigger Inventory Updates using InventoryService
             foreach ($invoice->items as $item) {
-                if ($item->product_id) {
-                    $product = Product::find($item->product_id);
-                    if ($product && $product->type === 'product' && $product->track_inventory) {
-                        $this->inventoryService->stockOut(
-                            $product,
-                            $item->quantity,
-                            'Sales Invoice #' . $invoice->reference_number,
-                            'sale'
-                        );
-                    }
+                $product = $item->product_id ? $products->get($item->product_id) : null;
+                if ($product && $product->type === 'product' && $product->track_inventory) {
+                    $this->inventoryService->stockOut(
+                        $product,
+                        $item->quantity,
+                        'Sales Invoice #' . $invoice->number,
+                        'sale'
+                    );
                 }
             }
         });
@@ -319,20 +322,25 @@ class SalesInvoiceController extends Controller
     {
         $this->authorize('sales.approve');
 
-        if ($invoice->status !== 'posted') {
-            return back()->with('error', 'Only posted invoices can be voided.');
-        }
-
         DB::transaction(function () use ($invoice) {
+            $invoice = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+
+            if ($invoice->status !== 'posted') {
+                throw new DocumentStateException(
+                    'Hanya invois yang dipos tanpa bayaran boleh dibatalkan; batalkan resit atau nota kredit dahulu. '
+                    . '(Only posted invoices without payments can be voided; void receipts or credit notes first.)'
+                );
+            }
+
             $invoice->update([
                 'status' => 'void',
                 'outstanding_amount' => 0,
             ]);
 
-            // Reverse GL entry using PostingService
             $journalEntry = \App\Models\JournalEntry::where('reference_type', \App\Models\Invoice::class)
                 ->where('reference_id', $invoice->id)
                 ->where('status', 'posted')
+                ->where('reference_number', 'not like', 'REV-%')
                 ->first();
 
             if ($journalEntry) {
@@ -360,8 +368,6 @@ class SalesInvoiceController extends Controller
 
         return back()->with('success', 'Invoice voided successfully.');
     }
-
-
 
     public function show(Invoice $invoice)
     {

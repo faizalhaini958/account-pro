@@ -96,7 +96,7 @@ class ExpenseController extends Controller
         $expense = Expense::create([
             // 'tenant_id' => 1, // Fallback
             ...$validated,
-            'number' => $this->numberingService->generate('expense', 'EXP-'),
+            'number' => $this->numberingService->next('expense'),
             'status' => 'posted', // Auto-post for now
         ]);
 

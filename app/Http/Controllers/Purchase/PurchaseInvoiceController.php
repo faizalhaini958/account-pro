@@ -103,7 +103,7 @@ class PurchaseInvoiceController extends Controller
                 'supplier_id' => $validated['supplier_id'],
                 'date' => $validated['date'],
                 'due_date' => $validated['due_date'],
-                'number' => $this->numberingService->generate('purchase_invoice', 'BILL-'),
+                'number' => $this->numberingService->next('purchase_invoice'),
                 'supplier_invoice_number' => $validated['reference_number'],
                 'notes' => $validated['notes'] ?? null,
                 'terms' => $validated['terms'] ?? null,

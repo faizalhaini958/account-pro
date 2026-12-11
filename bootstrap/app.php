@@ -33,4 +33,13 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return back()->withInput()->with('error', $e->getMessage());
         });
+
+        // Guard failures found after locking a document (P2-02, P2-06/07/08).
+        $exceptions->render(function (\App\Exceptions\DocumentStateException $e, \Illuminate\Http\Request $request) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $e->getMessage()], 422);
+            }
+
+            return back()->withInput()->with('error', $e->getMessage());
+        });
     })->create();
