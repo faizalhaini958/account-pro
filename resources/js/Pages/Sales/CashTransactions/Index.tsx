@@ -107,7 +107,7 @@ export default function Index({
     const [transactionType, setTransactionType] = useState<"cash_sale" | "cash_expense">("cash_sale")
     const [receiptFile, setReceiptFile] = useState<File | null>(null)
 
-    const { data, setData, post, processing, errors, reset, progress } = useForm({
+    const { data, setData, post, processing, errors, reset, progress, transform } = useForm({
         type: "cash_sale" as "cash_sale" | "cash_expense",
         date: new Date(),
         description: "",
@@ -156,30 +156,37 @@ export default function Index({
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
+        if (processing) return
 
-        const formData = new FormData()
-        formData.append("type", data.type)
-        formData.append("date", format(data.date, "yyyy-MM-dd"))
-        formData.append("description", data.description)
-        formData.append("amount", data.amount.toString())
-        formData.append("tax_amount", data.tax_amount.toString())
-        formData.append("payment_method", data.payment_method)
-        if (data.bank_account_id) formData.append("bank_account_id", data.bank_account_id)
-        if (data.reference_number) formData.append("reference_number", data.reference_number)
-        if (data.notes) formData.append("notes", data.notes)
-        if (data.type === "cash_sale") {
-            if (data.customer_id) formData.append("customer_id", data.customer_id)
-            if (data.product_id) {
-                formData.append("product_id", data.product_id)
-                formData.append("quantity", String(Number(data.quantity) || 1))
+        // P4-01: useForm's post (not router.post) so validation errors reach `errors` and
+        // `processing` blocks a double submit. transform() sends only the fields for this type.
+        transform((d) => {
+            const payload: Record<string, unknown> = {
+                type: d.type,
+                date: format(d.date, "yyyy-MM-dd"),
+                description: d.description,
+                amount: d.amount,
+                tax_amount: d.tax_amount,
+                payment_method: d.payment_method,
             }
-        } else {
-            if (data.supplier_id) formData.append("supplier_id", data.supplier_id)
-            if (data.expense_category_id) formData.append("expense_category_id", data.expense_category_id)
-        }
-        if (receiptFile) formData.append("receipt", receiptFile)
+            if (d.bank_account_id) payload.bank_account_id = d.bank_account_id
+            if (d.reference_number) payload.reference_number = d.reference_number
+            if (d.notes) payload.notes = d.notes
+            if (d.type === "cash_sale") {
+                if (d.customer_id) payload.customer_id = d.customer_id
+                if (d.product_id) {
+                    payload.product_id = d.product_id
+                    payload.quantity = Number(d.quantity) || 1
+                }
+            } else {
+                if (d.supplier_id) payload.supplier_id = d.supplier_id
+                if (d.expense_category_id) payload.expense_category_id = d.expense_category_id
+            }
+            if (receiptFile) payload.receipt = receiptFile
+            return payload as typeof d
+        })
 
-        router.post(route("sales.cash-transactions.store"), formData, {
+        post(route("sales.cash-transactions.store"), {
             forceFormData: true,
             onSuccess: () => {
                 setOpen(false)
@@ -188,6 +195,10 @@ export default function Index({
             },
         })
     }
+
+    // Errors for fields that have no message under them in the form.
+    const shownInline = ["date", "description", "amount"]
+    const otherErrors = Object.entries(errors as Record<string, string>).filter(([key]) => !shownInline.includes(key))
 
     const handleFilterChange = (type: string) => {
         router.get(route("sales.cash-transactions.index"), { type: type || undefined }, { preserveState: true })
@@ -224,6 +235,13 @@ export default function Index({
                                 </DialogDescription>
                             </DialogHeader>
                             <form onSubmit={handleSubmit} className="space-y-6">
+                                {otherErrors.length > 0 && (
+                                    <div className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+                                        <ul className="list-disc pl-4 space-y-1">
+                                            {otherErrors.map(([key, message]) => <li key={key}>{message}</li>)}
+                                        </ul>
+                                    </div>
+                                )}
                                 {/* Transaction Type Toggle */}
                                 <div className="flex gap-2">
                                     <Button

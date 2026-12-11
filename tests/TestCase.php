@@ -11,5 +11,7 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
         TenantContext::clear();
+        // Tests must not depend on the last `npm run build`; RouteSmokeTest checks page files exist.
+        $this->withoutVite();
     }
 }

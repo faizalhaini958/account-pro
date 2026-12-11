@@ -1,7 +1,7 @@
 import DashboardLayout from "@/Layouts/DashboardLayout"
 import { Head, Link } from "@inertiajs/react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/Components/ui/card"
-import { FileText, TrendingUp, Scale, Clock, DollarSign } from "lucide-react"
+import { FileText, TrendingUp, Scale, Clock, DollarSign, Truck, Package, History } from "lucide-react"
 
 export default function ReportsIndex() {
     const reports = [
@@ -32,6 +32,27 @@ export default function ReportsIndex() {
             icon: Clock,
             href: route('reports.ar-aging'),
             color: "text-orange-600",
+        },
+        {
+            name: "AP Aging",
+            description: "Accounts payable aging report",
+            icon: Truck,
+            href: route('reports.ap-aging'),
+            color: "text-amber-600",
+        },
+        {
+            name: "Inventory Valuation",
+            description: "Stock on hand at FIFO cost",
+            icon: Package,
+            href: route('reports.inventory-valuation'),
+            color: "text-teal-600",
+        },
+        {
+            name: "Audit Trail",
+            description: "Documents created in a period, and by whom",
+            icon: History,
+            href: route('reports.audit-trail'),
+            color: "text-slate-600",
         },
         {
             name: "SST Summary",

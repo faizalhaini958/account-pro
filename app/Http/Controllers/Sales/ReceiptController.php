@@ -147,7 +147,7 @@ class ReceiptController extends Controller
         $this->authorize('sales.view');
 
         return Inertia::render('Sales/Receipts/Show', [
-            'receipt' => $receipt->load(['customer', 'bankAccount', 'allocations.invoice', 'voidedByUser:id,name']),
+            'receipt' => $receipt->load(['customer', 'bankAccount', 'allocations.invoice', 'voidedByUser:id,name', 'creator:id,name']),
         ]);
     }
 

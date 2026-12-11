@@ -16,8 +16,8 @@ interface Props {
 export default function Show({ receipt }: Props) {
     const { t } = useTranslation()
     return (
-        <DashboardLayout header={`${t('receipts.single')} ${receipt.reference_number}`}>
-            <Head title={`${t('receipts.single')} ${receipt.reference_number}`} />
+        <DashboardLayout header={`${t('receipts.single')} ${receipt.number}`}>
+            <Head title={`${t('receipts.single')} ${receipt.number}`} />
 
             <div className="max-w-4xl mx-auto py-6 space-y-6">
                 <div className="flex items-center space-x-2 mb-4">
@@ -48,9 +48,15 @@ export default function Show({ receipt }: Props) {
                         </CardHeader>
                         <CardContent className="space-y-4">
                             <div className="flex justify-between">
-                                <span className="text-muted-foreground">{t('receipts.reference')}</span>
-                                <span className="font-medium">{receipt.reference_number}</span>
+                                <span className="text-muted-foreground">{t('receipts.number')}</span>
+                                <span className="font-medium">{receipt.number}</span>
                             </div>
+                            {receipt.reference_number && (
+                                <div className="flex justify-between">
+                                    <span className="text-muted-foreground">{t('receipts.reference')}</span>
+                                    <span>{receipt.reference_number}</span>
+                                </div>
+                            )}
                             <div className="flex justify-between">
                                 <span className="text-muted-foreground">{t('sales.date')}</span>
                                 <span>{format(new Date(receipt.date), "dd/MM/yyyy")}</span>

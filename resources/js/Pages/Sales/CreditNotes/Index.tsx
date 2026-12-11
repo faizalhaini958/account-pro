@@ -6,7 +6,7 @@ import { DataTable } from "@/Components/ui/data-table"
 import { columns } from "./columns"
 import { Button } from "@/Components/ui/button"
 import { Plus, CalendarIcon, Loader2, Trash2, Check, ChevronsUpDown } from "lucide-react"
-import { useState } from "react"
+import { Fragment, useState } from "react"
 import {
     Dialog,
     DialogContent,
@@ -129,6 +129,12 @@ export default function Index({ creditNotes, customers, products, invoices = [] 
     }
 
     const totals = calculateTotals()
+
+    // P4-01: show line errors (items.N.field) under the line instead of failing silently.
+    const lineErrors = (index: number) =>
+        Object.entries(errors as Record<string, string>)
+            .filter(([key]) => key.startsWith(`items.${index}.`))
+            .map(([, message]) => message)
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
@@ -324,7 +330,8 @@ export default function Index({ creditNotes, customers, products, invoices = [] 
                                             </TableHeader>
                                             <TableBody>
                                                 {data.items.map((item, index) => (
-                                                    <TableRow key={index}>
+                                                    <Fragment key={index}>
+                                                    <TableRow>
                                                         <TableCell>
                                                             <Select
                                                                 value={item.product_id}
@@ -395,6 +402,12 @@ export default function Index({ creditNotes, customers, products, invoices = [] 
                                                             </Button>
                                                         </TableCell>
                                                     </TableRow>
+                                                    {lineErrors(index).length > 0 && (
+                                                        <TableRow>
+                                                            <TableCell colSpan={7} className="pt-0 text-sm text-red-500">{lineErrors(index).join(' ')}</TableCell>
+                                                        </TableRow>
+                                                    )}
+                                                </Fragment>
                                                 ))}
                                             </TableBody>
                                         </Table>

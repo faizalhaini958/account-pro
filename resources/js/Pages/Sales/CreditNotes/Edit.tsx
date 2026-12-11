@@ -29,7 +29,8 @@ const creditNoteSchema = z.object({
     reason: z.string().optional().nullable(),
     notes: z.string().optional().nullable(),
     items: z.array(z.object({
-        product_id: z.string().min(1, "Product is required"),
+        // P4-01: a line may have no product (e.g. a service or price adjustment).
+        product_id: z.string().optional().nullable(),
         description: z.string().min(1, "Description is required"),
         quantity: z.number().min(0.01, "Quantity must be greater than 0"),
         unit_price: z.number().min(0, "Price must be positive"),
@@ -100,7 +101,14 @@ export default function Edit({ creditNote, customers, products }: Props) {
 
     const onSubmit = (values: CreditNoteFormValues) => {
         import('@inertiajs/react').then(({ router }) => {
-            router.put(route('sales.credit-notes.update', creditNote.id), { ...values, date: toYmd(values.date) } as any)
+            router.put(route('sales.credit-notes.update', creditNote.id), { ...values, date: toYmd(values.date) } as any, {
+                // P4-01: show server-side validation errors on the fields (items.N.field included).
+                onError: (errors) => {
+                    Object.entries(errors).forEach(([key, message]) => {
+                        form.setError(key as any, { type: 'server', message: String(message) })
+                    })
+                },
+            })
         })
     }
 
@@ -219,7 +227,7 @@ export default function Edit({ creditNote, customers, products }: Props) {
                                                     render={({ field }) => (
                                                         <FormItem>
                                                             <Label>Product</Label>
-                                                            <Select onValueChange={(val) => handleProductChange(index, val)} defaultValue={field.value}>
+                                                            <Select onValueChange={(val) => handleProductChange(index, val)} defaultValue={field.value ?? undefined}>
                                                                 <FormControl>
                                                                     <SelectTrigger>
                                                                         <SelectValue placeholder="Select Product" />

@@ -144,13 +144,34 @@ class BankReconciliationService
                   ->whereBetween('date', [$startDate, $endDate]);
             })
             ->with('journalEntry')
-            ->orderBy('created_at')
-            ->get();
-        
+            ->get()
+            // Statement order: by entry date, then the order the entries were made.
+            ->sortBy(fn ($line) => [$line->journalEntry->date->format('Y-m-d'), $line->journal_entry_id, $line->id])
+            ->values();
+
         $totalDeposits = $transactions->where('type', 'debit')->sum('amount');
         $totalWithdrawals = $transactions->where('type', 'credit')->sum('amount');
         $closingBalance = $openingBalance + $totalDeposits - $totalWithdrawals;
-        
+
+        // P4-01: the lines with a running balance, for the Statement page.
+        $running = (float) $openingBalance;
+        $lines = $transactions->map(function ($line) use (&$running) {
+            $deposit = $line->type === 'debit' ? (float) $line->amount : 0.0;
+            $withdrawal = $line->type === 'credit' ? (float) $line->amount : 0.0;
+            $running = round($running + $deposit - $withdrawal, 2);
+
+            return [
+                'id' => $line->id,
+                'date' => $line->journalEntry->date->format('Y-m-d'),
+                'number' => $line->journalEntry->number,
+                'reference' => $line->journalEntry->reference_number,
+                'description' => $line->description ?: $line->journalEntry->description,
+                'deposit' => $deposit,
+                'withdrawal' => $withdrawal,
+                'balance' => $running,
+            ];
+        })->all();
+
         return [
             'period' => [
                 'start' => $startDate->format('Y-m-d'),
@@ -161,6 +182,7 @@ class BankReconciliationService
             'total_withdrawals' => $totalWithdrawals,
             'closing_balance' => $closingBalance,
             'transaction_count' => $transactions->count(),
+            'lines' => $lines,
         ];
     }
 }
