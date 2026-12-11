@@ -1,6 +1,7 @@
 import DashboardLayout from "@/Layouts/DashboardLayout"
 import { Head, Link, useForm } from "@inertiajs/react"
 import { useTranslation } from "react-i18next"
+import AcquisitionCard from "./AcquisitionCard"
 import { Button } from "@/Components/ui/button"
 import { Input } from "@/Components/ui/input"
 import { Label } from "@/Components/ui/label"
@@ -28,6 +29,8 @@ interface Props {
         salvage_value: number
         depreciation_rate?: number
         asset_account_id?: number
+        acquisition_method?: string | null
+        acquisition_account_id?: number | null
         depreciation_account_id?: number
         accumulated_depreciation_account_id?: number
         assigned_to?: number
@@ -40,9 +43,11 @@ interface Props {
     users: { id: number; name: string }[]
     assetAccounts: { id: number; code: string; name: string }[]
     expenseAccounts: { id: number; code: string; name: string }[]
+    fundingAccounts: { id: number; code: string; name: string }[]
+    ledgerLocked: boolean
 }
 
-export default function Edit({ asset, categories, locations, suppliers, users, assetAccounts, expenseAccounts }: Props) {
+export default function Edit({ asset, categories, locations, suppliers, users, assetAccounts, expenseAccounts, fundingAccounts, ledgerLocked }: Props) {
     const { t } = useTranslation()
 
     const { data, setData, patch, processing, errors } = useForm({
@@ -66,6 +71,9 @@ export default function Edit({ asset, categories, locations, suppliers, users, a
         salvage_value: asset.salvage_value.toString(),
         depreciation_rate: asset.depreciation_rate?.toString() || '',
         asset_account_id: asset.asset_account_id?.toString() || '',
+        // Assets saved before purchases were posted have no method: nothing was posted for them.
+        acquisition_method: asset.acquisition_method || 'recorded',
+        acquisition_account_id: asset.acquisition_account_id?.toString() || '',
         depreciation_account_id: asset.depreciation_account_id?.toString() || '',
         accumulated_depreciation_account_id: asset.accumulated_depreciation_account_id?.toString() || '',
         assigned_to: asset.assigned_to?.toString() || '',
@@ -267,6 +275,16 @@ export default function Edit({ asset, categories, locations, suppliers, users, a
                                 </div>
                             </CardContent>
                         </Card>
+
+                        <AcquisitionCard
+                            method={data.acquisition_method}
+                            accountId={data.acquisition_account_id}
+                            accounts={fundingAccounts}
+                            onMethodChange={(val) => setData('acquisition_method', val)}
+                            onAccountChange={(val) => setData('acquisition_account_id', val)}
+                            errors={errors}
+                            locked={ledgerLocked}
+                        />
 
                         {/* Depreciation Settings */}
                         <Card className="lg:col-span-2">

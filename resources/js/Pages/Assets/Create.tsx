@@ -1,6 +1,7 @@
 import DashboardLayout from "@/Layouts/DashboardLayout"
 import { Head, Link, useForm, router } from "@inertiajs/react"
 import { useTranslation } from "react-i18next"
+import AcquisitionCard from "./AcquisitionCard"
 import { Button } from "@/Components/ui/button"
 import { Input } from "@/Components/ui/input"
 import { Label } from "@/Components/ui/label"
@@ -18,10 +19,11 @@ interface Props {
     users: { id: number; name: string }[]
     assetAccounts: { id: number; code: string; name: string }[]
     expenseAccounts: { id: number; code: string; name: string }[]
+    fundingAccounts: { id: number; code: string; name: string }[]
     suggestedCode: string
 }
 
-export default function Create({ categories, locations, suppliers, users, assetAccounts, expenseAccounts, suggestedCode }: Props) {
+export default function Create({ categories, locations, suppliers, users, assetAccounts, expenseAccounts, fundingAccounts, suggestedCode }: Props) {
     const { t } = useTranslation()
 
     const { data, setData, post, processing, errors } = useForm({
@@ -45,6 +47,8 @@ export default function Create({ categories, locations, suppliers, users, assetA
         salvage_value: '0',
         depreciation_rate: '',
         asset_account_id: '',
+        acquisition_method: 'paid',
+        acquisition_account_id: '',
         depreciation_account_id: '',
         accumulated_depreciation_account_id: '',
         assigned_to: '',
@@ -268,6 +272,15 @@ export default function Create({ categories, locations, suppliers, users, assetA
                                 </div>
                             </CardContent>
                         </Card>
+
+                        <AcquisitionCard
+                            method={data.acquisition_method}
+                            accountId={data.acquisition_account_id}
+                            accounts={fundingAccounts}
+                            onMethodChange={(val) => setData('acquisition_method', val)}
+                            onAccountChange={(val) => setData('acquisition_account_id', val)}
+                            errors={errors}
+                        />
 
                         {/* Depreciation Settings */}
                         <Card className="lg:col-span-2">
