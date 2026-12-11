@@ -19,6 +19,7 @@ import { Calendar } from "@/Components/ui/calendar"
 import { CalendarIcon } from "lucide-react"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
+import { parseYmd } from "@/lib/date"
 
 const invoiceSchema = z.object({
     customer_id: z.string().min(1, "Customer is required"),
@@ -51,8 +52,8 @@ export default function Edit({ invoice, customers, products }: Props) {
         resolver: zodResolver(invoiceSchema),
         defaultValues: {
             customer_id: invoice.customer_id.toString(),
-            date: new Date(invoice.date),
-            due_date: new Date(invoice.due_date),
+            date: parseYmd(invoice.date) ?? new Date(),
+            due_date: parseYmd(invoice.due_date) ?? new Date(),
             reference_number: invoice.reference_number,
             notes: invoice.notes,
             items: invoice.items.map((item: any) => ({

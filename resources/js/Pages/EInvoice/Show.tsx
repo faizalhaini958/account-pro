@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/Com
 import { Badge } from "@/Components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/Components/ui/table"
 import { ArrowLeft, CheckCircle, Clock, FileText, XCircle, AlertCircle } from "lucide-react"
+import EInvoiceComingSoonBanner, { useEInvoiceSubmissionEnabled } from "@/Components/EInvoiceComingSoonBanner"
 
 interface Props {
     document: any
@@ -12,6 +13,7 @@ interface Props {
 
 export default function Show({ document }: Props) {
     const invoice = document.invoice
+    const submissionEnabled = useEInvoiceSubmissionEnabled()
     const statusIcon: Record<string, any> = {
         prepared: FileText,
         submitted: Clock,
@@ -41,10 +43,12 @@ export default function Show({ document }: Props) {
                         </Link>
                     </Button>
                     <div className="flex gap-2">
-                        {document.status === "prepared" && <Button onClick={submit}>Submit</Button>}
-                        {document.uuid && <Button variant="outline" onClick={checkStatus}>Check Status</Button>}
+                        {submissionEnabled && document.status === "prepared" && <Button onClick={submit}>Submit</Button>}
+                        {submissionEnabled && document.uuid && <Button variant="outline" onClick={checkStatus}>Check Status</Button>}
                     </div>
                 </div>
+
+                <EInvoiceComingSoonBanner />
 
                 <div className="grid gap-4 md:grid-cols-3">
                     <Card>

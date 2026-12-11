@@ -22,10 +22,7 @@ class SalesInvoicePostingRule implements PostingRuleInterface
         $lines = [];
 
         // Dr: Accounts Receivable
-        $arAccountId = $this->glResolver->getAccountId('ar_account', '1200');
-        if (!$arAccountId) {
-            throw new \Exception('AR account not configured');
-        }
+        $arAccountId = $this->glResolver->getAccountId('ar_account');
 
         $lines[] = [
             'account_id' => $arAccountId,
@@ -35,10 +32,7 @@ class SalesInvoicePostingRule implements PostingRuleInterface
         ];
 
         // Cr: Sales Revenue
-        $salesAccountId = $this->glResolver->getAccountId('sales_account', '4100');
-        if (!$salesAccountId) {
-            throw new \Exception('Sales account not configured');
-        }
+        $salesAccountId = $this->glResolver->getAccountId('sales_account');
 
         $lines[] = [
             'account_id' => $salesAccountId,
@@ -49,10 +43,7 @@ class SalesInvoicePostingRule implements PostingRuleInterface
 
         // Cr: Tax Payable (if applicable)
         if ($transaction->tax_amount > 0) {
-            $taxAccountId = $this->glResolver->getAccountId('tax_payable', '2102');
-            if (!$taxAccountId) {
-                throw new \Exception('Tax payable account not configured');
-            }
+            $taxAccountId = $this->glResolver->getAccountId('tax_payable');
 
             $lines[] = [
                 'account_id' => $taxAccountId,

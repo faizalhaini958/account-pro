@@ -22,10 +22,7 @@ class PaymentPostingRule implements PostingRuleInterface
         $lines = [];
 
         // Dr: Accounts Payable
-        $apAccountId = $this->glResolver->getAccountId('ap_account', '2100');
-        if (!$apAccountId) {
-            throw new \Exception('AP account not configured');
-        }
+        $apAccountId = $this->glResolver->getAccountId('ap_account');
 
         $lines[] = [
             'account_id' => $apAccountId,

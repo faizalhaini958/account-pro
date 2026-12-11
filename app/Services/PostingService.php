@@ -45,6 +45,7 @@ class PostingService
                 'reference_type' => $transaction->getMorphClass(), // Map source_type -> reference_type
                 'reference_id' => $transaction->getKey(), // Map source_id -> reference_id
                 'status' => 'posted',
+                'is_system_generated' => true,
                 'posted_at' => now(),
             ]);
 
@@ -97,6 +98,7 @@ class PostingService
                 'description' => $reason . ' - ' . $entry->description,
                 'reference_number' => 'REV-' . $entry->number,
                 'status' => 'posted',
+                'is_system_generated' => (bool) $entry->is_system_generated,
                 'posted_at' => now(),
                 'reference_type' => $entry->reference_type,
                 'reference_id' => $entry->reference_id,

@@ -35,12 +35,16 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'auth' => [
                 'user' => $user,
-                'current_tenant' => $user ? $user->currentTenant : null,
+                // Whitelist: the full model would expose credentials and settings to every member.
+                'current_tenant' => $user?->currentTenant?->only(['id', 'name', 'slug', 'logo_url']),
                 'tenants' => $user ? $user->tenants()->select('tenants.id', 'tenants.name')->get() : [],
                 'role' => $user ? $user->getCurrentRole()?->only(['id', 'name', 'slug']) : null,
                 'permissions' => $user ? $user->getPermissions() : [],
                 'is_super_admin' => $user ? $user->isSuperAdmin() : false,
                 'subscription' => $user ? $user->subscription : null,
+            ],
+            'features' => [
+                'einvoice_submission' => (bool) config('features.einvoice_submission'),
             ],
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),

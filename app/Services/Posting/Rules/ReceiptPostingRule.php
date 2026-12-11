@@ -35,10 +35,7 @@ class ReceiptPostingRule implements PostingRuleInterface
         ];
 
         // Cr: Accounts Receivable
-        $arAccountId = $this->glResolver->getAccountId('ar_account', '1200');
-        if (!$arAccountId) {
-            throw new \Exception('AR account not configured');
-        }
+        $arAccountId = $this->glResolver->getAccountId('ar_account');
 
         $lines[] = [
             'account_id' => $arAccountId,

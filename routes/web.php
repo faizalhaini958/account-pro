@@ -110,7 +110,9 @@ Route::middleware('auth')->group(function () {
         Route::delete('invoices/{invoice}/signature', [\App\Http\Controllers\Sales\SalesInvoiceController::class, 'removeSignature'])->name('invoices.signature.remove');
 
         Route::resource('invoices', \App\Http\Controllers\Sales\SalesInvoiceController::class);
-        Route::resource('receipts', \App\Http\Controllers\Sales\ReceiptController::class);
+        // D4: receipts are voided, never deleted (keeps the audit trail).
+        Route::post('receipts/{receipt}/void', [\App\Http\Controllers\Sales\ReceiptController::class, 'void'])->name('receipts.void');
+        Route::resource('receipts', \App\Http\Controllers\Sales\ReceiptController::class)->except(['destroy']);
 
         // Cash Transactions
         Route::get('cash-transactions/{cashTransaction}/receipt', [\App\Http\Controllers\Sales\CashTransactionController::class, 'receipt'])->name('cash-transactions.receipt');
@@ -131,8 +133,11 @@ Route::middleware('auth')->group(function () {
 
         Route::post('invoices/{purchaseInvoice}/post', [\App\Http\Controllers\Purchase\PurchaseInvoiceController::class, 'markAsPosted'])->name('invoices.post');
         Route::post('invoices/{purchaseInvoice}/void', [\App\Http\Controllers\Purchase\PurchaseInvoiceController::class, 'markAsVoid'])->name('invoices.void');
-        Route::resource('invoices', \App\Http\Controllers\Purchase\PurchaseInvoiceController::class);
-        Route::resource('payments', \App\Http\Controllers\Purchase\SupplierPaymentController::class);
+        // Parameter names must match the controllers' $purchaseInvoice / $supplierPayment, or Laravel injects an empty model.
+        Route::resource('invoices', \App\Http\Controllers\Purchase\PurchaseInvoiceController::class)
+            ->parameters(['invoices' => 'purchaseInvoice']);
+        Route::resource('payments', \App\Http\Controllers\Purchase\SupplierPaymentController::class)
+            ->parameters(['payments' => 'supplierPayment']);
     });
 
     // Accounting Module

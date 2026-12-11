@@ -40,6 +40,7 @@ import { Card, CardContent } from "@/Components/ui/card"
 import { cn } from "@/lib/utils"
 import { CalendarIcon, Trash2, PlusCircle } from "lucide-react"
 import { format } from "date-fns"
+import { toYmd, parseYmd } from "@/lib/date"
 
 // Types
 interface Customer {
@@ -113,8 +114,8 @@ export default function Edit({ quotation, customers, products }: EditProps) {
     const { t } = useTranslation()
     const { setData, post, processing } = useInertiaForm({
         customer_id: quotation.customer_id.toString(),
-        date: new Date(quotation.date),
-        valid_until: quotation.valid_until ? new Date(quotation.valid_until) : undefined,
+        date: parseYmd(quotation.date) ?? new Date(),
+        valid_until: parseYmd(quotation.valid_until),
         items: quotation.items.map(item => ({
             ...item,
             product_id: item.product_id?.toString() || ""
@@ -128,8 +129,8 @@ export default function Edit({ quotation, customers, products }: EditProps) {
         resolver: zodResolver(quotationFormSchema) as any,
         defaultValues: {
             customer_id: quotation.customer_id.toString(),
-            date: new Date(quotation.date),
-            valid_until: quotation.valid_until ? new Date(quotation.valid_until) : undefined,
+            date: parseYmd(quotation.date) ?? new Date(),
+            valid_until: parseYmd(quotation.valid_until),
             items: quotation.items.map(item => ({
                 product_id: item.product_id?.toString() || "",
                 description: item.description,
@@ -182,7 +183,8 @@ export default function Edit({ quotation, customers, products }: EditProps) {
         import('@inertiajs/react').then(({ router }) => {
             router.put(route('sales.quotations.update', quotation.id), {
                 ...values,
-                valid_until: values.valid_until
+                date: toYmd(values.date),
+                valid_until: toYmd(values.valid_until),
             } as any)
         })
     }

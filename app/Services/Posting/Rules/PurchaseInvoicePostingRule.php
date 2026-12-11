@@ -22,10 +22,7 @@ class PurchaseInvoicePostingRule implements PostingRuleInterface
         $lines = [];
 
         // Dr: Inventory/Expense (simplified - using inventory for now)
-        $inventoryAccountId = $this->glResolver->getAccountId('inventory', '1400');
-        if (!$inventoryAccountId) {
-            throw new \Exception('Inventory account not configured');
-        }
+        $inventoryAccountId = $this->glResolver->getAccountId('inventory');
 
         $lines[] = [
             'account_id' => $inventoryAccountId,
@@ -36,10 +33,7 @@ class PurchaseInvoicePostingRule implements PostingRuleInterface
 
         // Dr: Tax Input (if applicable)
         if ($transaction->tax_amount > 0) {
-            $taxInputAccountId = $this->glResolver->getAccountId('tax_input', '1302');
-            if (!$taxInputAccountId) {
-                throw new \Exception('Tax input account not configured');
-            }
+            $taxInputAccountId = $this->glResolver->getAccountId('tax_input');
 
             $lines[] = [
                 'account_id' => $taxInputAccountId,
@@ -50,10 +44,7 @@ class PurchaseInvoicePostingRule implements PostingRuleInterface
         }
 
         // Cr: Accounts Payable
-        $apAccountId = $this->glResolver->getAccountId('ap_account', '2100');
-        if (!$apAccountId) {
-            throw new \Exception('AP account not configured');
-        }
+        $apAccountId = $this->glResolver->getAccountId('ap_account');
 
         $lines[] = [
             'account_id' => $apAccountId,

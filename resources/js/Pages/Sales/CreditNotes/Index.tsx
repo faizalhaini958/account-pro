@@ -34,6 +34,7 @@ import {
     CommandItem,
     CommandList,
 } from "@/Components/ui/command"
+import { toYmd } from "@/lib/date"
 
 interface IndexProps {
     creditNotes: any
@@ -55,7 +56,7 @@ export default function Index({ creditNotes, customers, products, invoices = [] 
     const { t } = useTranslation()
     const [open, setOpen] = useState(false)
     const [invoiceOpen, setInvoiceOpen] = useState(false)
-    const { data, setData, post, processing, errors, reset } = useForm({
+    const { data, setData, post, transform, processing, errors, reset } = useForm({
         customer_id: "",
         invoice_id: "",
         date: new Date(),
@@ -129,6 +130,8 @@ export default function Index({ creditNotes, customers, products, invoices = [] 
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
+        // Send local calendar dates; Date objects serialise as UTC (a day early before 08:00 MYT).
+        transform((d) => ({ ...d, date: toYmd(d.date) }))
         post(route('sales.credit-notes.store'), {
             onSuccess: () => {
                 setOpen(false)

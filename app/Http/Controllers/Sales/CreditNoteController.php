@@ -58,7 +58,7 @@ class CreditNoteController extends Controller
 
         $validated = $request->validate([
             'customer_id' => 'required|exists:customers,id',
-            'date' => 'required|date',
+            'date' => 'required|date_format:Y-m-d',
             'invoice_id' => 'nullable|exists:invoices,id', // Optional linking
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
@@ -162,7 +162,7 @@ class CreditNoteController extends Controller
 
         $validated = $request->validate([
             'customer_id' => 'required|exists:customers,id',
-            'date' => 'required|date',
+            'date' => 'required|date_format:Y-m-d',
             'invoice_id' => 'nullable|exists:invoices,id',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',

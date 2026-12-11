@@ -28,6 +28,7 @@ import {
 } from "@/Components/ui/dropdown-menu"
 import { formatCurrency, formatDate } from "@/lib/format"
 import { useState } from "react"
+import { todayYmd } from "@/lib/date"
 
 interface Maintenance {
     id: number
@@ -92,7 +93,7 @@ export default function Index({ maintenances, assets, overdueCount, filters }: P
 
     const { data, setData, post, patch, processing, errors, reset } = useForm({
         asset_id: '',
-        maintenance_date: new Date().toISOString().split('T')[0],
+        maintenance_date: todayYmd(),
         maintenance_type: 'preventive',
         title: '',
         description: '',

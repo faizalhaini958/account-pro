@@ -3,6 +3,12 @@
 @section('title', 'Receipt ' . $receipt->number)
 
 @section('content')
+    @if($receipt->isVoid())
+        {{-- D4: voided receipts stay on file; make that unmistakable on paper. --}}
+        <div style="border: 2px solid #dc2626; color: #dc2626; padding: 8px 12px; margin-bottom: 16px; font-weight: bold; text-align: center;">
+            BATAL / VOID — {{ $receipt->voided_at?->format('d/m/Y') }}{{ $receipt->void_reason ? ': ' . $receipt->void_reason : '' }}
+        </div>
+    @endif
     {{-- Header Section: Logo & Document Info --}}
     <table class="header-table">
         <tr>

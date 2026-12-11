@@ -26,6 +26,7 @@ import axios from "axios"
 import { formatCurrency } from "@/lib/format"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/Components/ui/table"
 import { useTranslation } from "react-i18next";
+import { toYmd } from "@/lib/date"
 
 type Invoice = {
     id: number
@@ -49,7 +50,7 @@ export default function Index({ payments, suppliers, bankAccounts }: IndexProps)
     const [isLoadingInvoices, setIsLoadingInvoices] = useState(false)
 
     const { t } = useTranslation()
-    const { data, setData, post, processing, errors, reset } = useForm({
+    const { data, setData, post, transform, processing, errors, reset } = useForm({
         supplier_id: "",
         bank_account_id: "",
         date: new Date(),
@@ -107,6 +108,8 @@ export default function Index({ payments, suppliers, bankAccounts }: IndexProps)
 
         data.allocations = allocationsArray;
 
+        // Send local calendar dates; Date objects serialise as UTC (a day early before 08:00 MYT).
+        transform((d) => ({ ...d, date: toYmd(d.date) }))
         post(route('purchase.payments.store'), {
             onSuccess: () => {
                 setOpen(false)

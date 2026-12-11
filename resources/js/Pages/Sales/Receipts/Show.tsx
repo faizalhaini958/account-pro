@@ -29,6 +29,18 @@ export default function Show({ receipt }: Props) {
                     </Button>
                 </div>
 
+                {receipt.status === 'void' && (
+                    <div className="rounded-md border border-red-300 bg-red-50 p-4 text-red-800">
+                        <p className="font-semibold">Resit ini telah dibatalkan (Void)</p>
+                        <p className="text-sm">
+                            {receipt.voided_at && format(new Date(receipt.voided_at), "dd/MM/yyyy HH:mm")}
+                            {receipt.voided_by_user?.name && ` · ${receipt.voided_by_user.name}`}
+                            {receipt.void_reason && ` · ${receipt.void_reason}`}
+                        </p>
+                        <p className="text-sm">Catatan lejar telah diterbalikkan dan baki invois telah dipulihkan. (GL entry reversed; invoice balances restored.)</p>
+                    </div>
+                )}
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <Card>
                         <CardHeader>

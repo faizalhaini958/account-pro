@@ -232,6 +232,9 @@ const resources = {
             'settings.arAccount': 'Accounts Receivable (Debtors)',
             'settings.salesAccount': 'Sales / Revenue',
             'settings.taxAccount': 'Tax Payable (SST Output)',
+            'settings.apAccount': 'Accounts Payable (Creditors)',
+            'settings.inventoryAccount': 'Inventory',
+            'settings.cogsAccount': 'Cost of Goods Sold',
             'settings.selectAccount': 'Select Account',
             'settings.save': 'Save Settings',
 
@@ -1274,6 +1277,9 @@ const resources = {
             'settings.arAccount': 'Akaun Belum Terima (Penghutang)',
             'settings.salesAccount': 'Jualan / Hasil',
             'settings.taxAccount': 'Cukai Belum Bayar (Output SST)',
+            'settings.apAccount': 'Akaun Belum Bayar (Pemiutang)',
+            'settings.inventoryAccount': 'Inventori',
+            'settings.cogsAccount': 'Kos Barang Dijual',
             'settings.selectAccount': 'Pilih Akaun',
             'settings.save': 'Simpan Tetapan',
 

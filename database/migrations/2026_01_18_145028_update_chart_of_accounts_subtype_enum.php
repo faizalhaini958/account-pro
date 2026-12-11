@@ -12,6 +12,10 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (DB::getDriverName() !== 'mysql') {
+            return; // SQLite stores enums as TEXT + CHECK; nothing to widen
+        }
+
         // Add all the missing subtype values used in TenantObserver
         DB::statement("ALTER TABLE chart_of_accounts MODIFY COLUMN subtype ENUM(
             'current_asset', 'fixed_asset', 'other_asset',
@@ -35,6 +39,10 @@ return new class extends Migration
      */
     public function down(): void
     {
+        if (DB::getDriverName() !== 'mysql') {
+            return;
+        }
+
         // Revert to original enum values
         DB::statement("ALTER TABLE chart_of_accounts MODIFY COLUMN subtype ENUM(
             'current_asset', 'fixed_asset', 'other_asset',

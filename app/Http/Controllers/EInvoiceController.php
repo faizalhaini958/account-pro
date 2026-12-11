@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\EInvoiceDocument;
 use App\Models\Invoice;
 use App\Services\EInvoiceService;
-use App\Services\MyInvoisGatewayService;
+use App\Contracts\MyInvoisGateway;
 use App\Jobs\SubmitEInvoiceJob;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -14,9 +14,9 @@ use App\Services\TenantContext;
 class EInvoiceController extends Controller
 {
     protected EInvoiceService $einvoiceService;
-    protected MyInvoisGatewayService $gateway;
+    protected MyInvoisGateway $gateway;
 
-    public function __construct(EInvoiceService $einvoiceService, MyInvoisGatewayService $gateway)
+    public function __construct(EInvoiceService $einvoiceService, MyInvoisGateway $gateway)
     {
         $this->einvoiceService = $einvoiceService;
         $this->gateway = $gateway;
@@ -82,6 +82,8 @@ class EInvoiceController extends Controller
      */
     public function submit(EInvoiceDocument $document)
     {
+        $this->ensureSubmissionEnabled();
+
         if ($document->status !== 'prepared') {
             return redirect()->back()->with('error', 'Only prepared documents can be submitted');
         }
@@ -97,6 +99,8 @@ class EInvoiceController extends Controller
      */
     public function batchSubmit(Request $request)
     {
+        $this->ensureSubmissionEnabled();
+
         $request->validate([
             'document_ids' => 'required|array',
             'document_ids.*' => 'exists:einvoice_documents,id',
@@ -118,6 +122,8 @@ class EInvoiceController extends Controller
      */
     public function checkStatus(EInvoiceDocument $document)
     {
+        $this->ensureSubmissionEnabled();
+
         if (!$document->uuid) {
             return redirect()->back()->with('error', 'Document has not been submitted yet');
         }
@@ -132,6 +138,8 @@ class EInvoiceController extends Controller
      */
     public function cancel(EInvoiceDocument $document, Request $request)
     {
+        $this->ensureSubmissionEnabled();
+
         $request->validate([
             'reason' => 'required|string|max:500',
         ]);
@@ -213,5 +221,11 @@ class EInvoiceController extends Controller
         $tenant->update($validated);
 
         return redirect()->route('einvoice.index')->with('success', 'e-Invoice settings updated successfully');
+    }
+
+    /** P1-04: the gateway is a mock, so nothing may be "filed" with LHDN until the flag is on. */
+    private function ensureSubmissionEnabled(): void
+    {
+        abort_unless(config('features.einvoice_submission'), 403, __('Penghantaran e-Invois ke LHDN belum diaktifkan.'));
     }
 }

@@ -19,6 +19,7 @@ import { useFieldArray, useForm as useReactHookForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
 import { Trash2, Plus } from "lucide-react"
+import { toYmd } from "@/lib/date"
 
 const deliveryOrderSchema = z.object({
     customer_id: z.string().min(1, "Customer is required"),
@@ -68,8 +69,8 @@ export default function Edit({ deliveryOrder, customers, products }: Props) {
         resolver: zodResolver(deliveryOrderSchema) as any,
         defaultValues: {
             customer_id: deliveryOrder.customer_id.toString(),
-            date: deliveryOrder.date,
-            delivered_at: deliveryOrder.delivered_at,
+            date: toYmd(deliveryOrder.date) ?? '',
+            delivered_at: toYmd(deliveryOrder.delivered_at),
             delivery_address: deliveryOrder.delivery_address,
             notes: deliveryOrder.notes,
             items: deliveryOrder.items.map(item => ({
@@ -87,7 +88,11 @@ export default function Edit({ deliveryOrder, customers, products }: Props) {
 
     const onSubmit = (values: DeliveryOrderFormValues) => {
         import('@inertiajs/react').then(({ router }) => {
-            router.put(route('sales.delivery-orders.update', deliveryOrder.id), values as any)
+            router.put(route('sales.delivery-orders.update', deliveryOrder.id), {
+                ...values,
+                date: toYmd(values.date),
+                delivered_at: toYmd(values.delivered_at),
+            } as any)
         })
     }
 

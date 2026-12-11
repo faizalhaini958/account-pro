@@ -46,9 +46,9 @@ class PostingRulesTest extends TestCase
         $invoice->shouldReceive('getAttribute')->with('customer')->andReturn($customer);
 
         // Mock GL Resolver expectations
-        $this->glResolver->shouldReceive('getAccountId')->with('ar_account', '1200')->andReturn(1);
-        $this->glResolver->shouldReceive('getAccountId')->with('sales_account', '4100')->andReturn(2);
-        $this->glResolver->shouldReceive('getAccountId')->with('tax_payable', '2102')->andReturn(3);
+        $this->glResolver->shouldReceive('getAccountId')->with('ar_account')->andReturn(1);
+        $this->glResolver->shouldReceive('getAccountId')->with('sales_account')->andReturn(2);
+        $this->glResolver->shouldReceive('getAccountId')->with('tax_payable')->andReturn(3);
 
         $rule = new SalesInvoicePostingRule($this->glResolver);
         $lines = $rule->getJournalLines($invoice);
@@ -84,9 +84,9 @@ class PostingRulesTest extends TestCase
         $invoice->shouldReceive('getAttribute')->with('supplier')->andReturn($supplier);
         // $invoice->supplier = $supplier; // Removed
 
-        $this->glResolver->shouldReceive('getAccountId')->with('inventory', '1400')->andReturn(10);
-        $this->glResolver->shouldReceive('getAccountId')->with('tax_input', '1302')->andReturn(11);
-        $this->glResolver->shouldReceive('getAccountId')->with('ap_account', '2100')->andReturn(12);
+        $this->glResolver->shouldReceive('getAccountId')->with('inventory')->andReturn(10);
+        $this->glResolver->shouldReceive('getAccountId')->with('tax_input')->andReturn(11);
+        $this->glResolver->shouldReceive('getAccountId')->with('ap_account')->andReturn(12);
 
         $rule = new PurchaseInvoicePostingRule($this->glResolver);
         $lines = $rule->getJournalLines($invoice);
@@ -123,7 +123,7 @@ class PostingRulesTest extends TestCase
         // $receipt->customer = $customer;
         // $receipt->bankAccount = $bankAccount;
 
-        $this->glResolver->shouldReceive('getAccountId')->with('ar_account', '1200')->andReturn(1);
+        $this->glResolver->shouldReceive('getAccountId')->with('ar_account')->andReturn(1);
 
         $rule = new ReceiptPostingRule($this->glResolver);
         $lines = $rule->getJournalLines($receipt);
@@ -156,7 +156,7 @@ class PostingRulesTest extends TestCase
         // $payment->supplier = $supplier;
         // $payment->bankAccount = $bankAccount;
 
-        $this->glResolver->shouldReceive('getAccountId')->with('ap_account', '2100')->andReturn(12);
+        $this->glResolver->shouldReceive('getAccountId')->with('ap_account')->andReturn(12);
 
         $rule = new PaymentPostingRule($this->glResolver);
         $lines = $rule->getJournalLines($payment);

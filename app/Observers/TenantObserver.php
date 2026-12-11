@@ -8,6 +8,16 @@ use App\Services\TenantContext;
 
 class TenantObserver
 {
+    /** Default `settings.gl` for the chart seeded below (see docs Appendix A). */
+    public const DEFAULT_GL_SETTINGS = [
+        'ar_account' => '1110',
+        'ap_account' => '2101',
+        'sales_account' => '4100',
+        'tax_payable' => '2110',
+        'inventory' => '1120',
+        'cogs_account' => '5100',
+    ];
+
     /**
      * Handle the Tenant "created" event.
      * Automatically seeds default Chart of Accounts for new tenants.
@@ -123,6 +133,11 @@ class TenantObserver
                 ] : []),
             ]);
         }
+
+        // Map posting roles to this chart so postings never rely on code guesses.
+        $tenant->forceFill(['settings' => array_replace_recursive($tenant->settings ?? [], [
+            'gl' => self::DEFAULT_GL_SETTINGS,
+        ])])->saveQuietly();
 
         \Log::info("Default Chart of Accounts seeded for tenant: {$tenant->name} (ID: {$tenant->id})");
     }

@@ -19,7 +19,19 @@ class Receipt extends Model
     protected $casts = [
         'date' => 'date',
         'amount' => 'decimal:2',
+        'voided_at' => 'datetime',
     ];
+
+    /** D4: posted receipts are voided with a GL reversal, never deleted. */
+    public function isVoid(): bool
+    {
+        return $this->status === 'void';
+    }
+
+    public function voidedByUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'voided_by');
+    }
 
     public function customer(): BelongsTo
     {

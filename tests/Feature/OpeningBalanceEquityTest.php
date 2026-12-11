@@ -24,6 +24,7 @@ class OpeningBalanceEquityTest extends TestCase
             $table->id();
             $table->string('name');
             $table->string('slug')->nullable();
+            $table->json('settings')->nullable();
             $table->timestamps();
             $table->softDeletes();
         });

@@ -18,6 +18,7 @@ import {
 import { ArrowLeft, Save } from "lucide-react"
 import InputError from "@/Components/InputError"
 import { formatCurrency } from "@/lib/format"
+import { todayYmd } from "@/lib/date"
 
 interface Props {
     invoice: any
@@ -30,7 +31,7 @@ export default function Payment({ invoice, bankAccounts }: Props) {
     const { data, setData, post, processing, errors } = useForm({
         customer_id: invoice.customer_id,
         bank_account_id: '',
-        date: new Date().toISOString().split('T')[0],
+        date: todayYmd(),
         reference_number: '',
         payment_method: 'Bank Transfer',
         amount: invoice.outstanding_amount,

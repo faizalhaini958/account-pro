@@ -61,7 +61,7 @@ class ReceiptController extends Controller
         $validated = $request->validate([
             'customer_id' => 'required|exists:customers,id',
             'bank_account_id' => 'required|exists:bank_accounts,id',
-            'date' => 'required|date',
+            'date' => 'required|date_format:Y-m-d',
             'reference_number' => 'nullable|string|max:50',
             'payment_method' => 'required|string',
             'amount' => 'required|numeric|min:0.01',
@@ -142,7 +142,7 @@ class ReceiptController extends Controller
         $this->authorize('sales.view');
 
         return Inertia::render('Sales/Receipts/Show', [
-            'receipt' => $receipt->load(['customer', 'bankAccount', 'allocations.invoice']),
+            'receipt' => $receipt->load(['customer', 'bankAccount', 'allocations.invoice', 'voidedByUser:id,name']),
         ]);
     }
 
@@ -168,53 +168,71 @@ class ReceiptController extends Controller
         return $pdf->download('receipt-' . $receipt->number . '.pdf');
     }
 
-    public function destroy(Receipt $receipt)
+    /**
+     * Void a receipt (decision D4: receipts are never deleted). The receipt, its
+     * allocations and its evidence file are kept for the audit trail; the GL entry
+     * is reversed and each allocated invoice gets its balance back.
+     */
+    public function void(Request $request, Receipt $receipt)
     {
-        $this->authorize('sales.delete');
+        $this->authorize('sales.approve');
 
-        DB::transaction(function () use ($receipt) {
-            // Reverse allocations
+        $validated = $request->validate([
+            'reason' => 'required|string|max:500',
+        ]);
+
+        DB::transaction(function () use ($receipt, $validated) {
+            $receipt = Receipt::whereKey($receipt->id)->lockForUpdate()->firstOrFail();
+
+            if ($receipt->isVoid()) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'reason' => 'Resit ini telah dibatalkan. (This receipt is already void.)',
+                ]);
+            }
+
+            // Give the money back to each allocated invoice.
             foreach ($receipt->allocations as $allocation) {
                 $invoice = Invoice::lockForUpdate()->find($allocation->invoice_id);
-                if ($invoice) {
-                    $newPaidAmount = $invoice->paid_amount - $allocation->amount;
-                    $newOutstanding = $invoice->outstanding_amount + $allocation->amount;
-
-                    $status = 'partial';
-                    if ($newPaidAmount <= 0) {
-                        $status = 'posted'; // Revert to posted if no payments left
-                        $newPaidAmount = 0;
-                    } elseif ($newOutstanding <= 0) {
-                         $status = 'paid'; // Should not happen in reverse but for safety
-                    }
-
-                    $invoice->update([
-                        'paid_amount' => $newPaidAmount,
-                        'outstanding_amount' => $newOutstanding,
-                        'status' => $status,
-                    ]);
+                if (! $invoice) {
+                    continue;
                 }
+
+                $paid = max(0, round((float) $invoice->paid_amount - (float) $allocation->amount, 2));
+                $outstanding = max(0, round((float) $invoice->total - $paid, 2));
+
+                $invoice->update([
+                    'paid_amount' => $paid,
+                    'outstanding_amount' => $outstanding,
+                    'status' => match (true) {
+                        $invoice->status === 'void' => 'void',
+                        $outstanding <= 0 => 'paid',
+                        $paid <= 0 => 'posted',
+                        default => 'partial',
+                    },
+                ]);
             }
 
-            $receipt->delete();
-
-            if ($receipt->evidence_path) {
-                \Illuminate\Support\Facades\Storage::disk('local')->delete($receipt->evidence_path);
-            }
-
-            // Reverse GL Posting using PostingService
-            $journalEntry = \App\Models\JournalEntry::where('source_type', Receipt::class)
-                ->where('source_id', $receipt->id)
-                ->where('posted', true)
+            // Reverse the receipt's GL posting (keep the original posted; the reversal cancels it).
+            $journalEntry = \App\Models\JournalEntry::where('reference_type', Receipt::class)
+                ->where('reference_id', $receipt->id)
+                ->where('status', 'posted')
+                ->where('is_system_generated', true)
+                ->where('reference_number', 'not like', 'REV-%')
                 ->first();
 
             if ($journalEntry) {
-                $this->postingService->reverse($journalEntry, 'Delete Receipt #' . $receipt->reference_number, false);
+                $this->postingService->reverse($journalEntry, 'Void Receipt #' . $receipt->number, false);
             }
+
+            $receipt->update([
+                'status' => 'void',
+                'voided_at' => now(),
+                'voided_by' => auth()->id(),
+                'void_reason' => $validated['reason'],
+            ]);
         });
 
-        return redirect()->route('sales.receipts.index')
-            ->with('success', 'Receipt deleted successfully.');
+        return back()->with('success', 'Resit telah dibatalkan. (Receipt voided.)');
     }
 
     public function getOutstandingInvoices(Customer $customer)
@@ -226,52 +244,5 @@ class ReceiptController extends Controller
             ->get();
 
         return response()->json($invoices);
-    }
-
-    private function createGlEntry(Receipt $receipt, bool $reverse = false)
-    {
-        // Get Accounts
-        $bankAccount = BankAccount::find($receipt->bank_account_id);
-        $bankGlAccountId = $bankAccount ? $bankAccount->account_id : null;
-        $arAccount = \App\Models\ChartOfAccount::where('code', '1200')->first(); // Accounts Receivable
-
-        if (!$bankGlAccountId || !$arAccount) {
-            // Log error or ignore if setup incomplete
-            return;
-        }
-
-        $entry = \App\Models\JournalEntry::create([
-            'tenant_id' => $receipt->tenant_id,
-            'date' => $receipt->date,
-            'description' => ($reverse ? 'Reverse ' : '') . 'Receipt #' . $receipt->reference_number,
-            'source_type' => \App\Models\Receipt::class,
-            'source_id' => $receipt->id,
-            'posted_at' => now(),
-            'is_system_generated' => true,
-        ]);
-
-        $lines = [];
-
-        // Bank (Debit normally for receipt)
-        $lines[] = [
-            'journal_entry_id' => $entry->id,
-            'account_id' => $bankGlAccountId,
-            'description' => $bankAccount->name ?? 'Bank Account',
-            'debit' => $reverse ? 0 : $receipt->amount,
-            'credit' => $reverse ? $receipt->amount : 0,
-        ];
-
-        // AR (Credit normally for receipt - reducing asset)
-        $lines[] = [
-            'journal_entry_id' => $entry->id,
-            'account_id' => $arAccount->id,
-            'description' => 'Accounts Receivable',
-            'debit' => $reverse ? $receipt->amount : 0,
-            'credit' => $reverse ? 0 : $receipt->amount,
-        ];
-
-        foreach ($lines as $line) {
-            \App\Models\JournalLine::create($line);
-        }
     }
 }

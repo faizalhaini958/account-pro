@@ -12,11 +12,15 @@ import { useRef, useState } from "react"
 import { Loader2, Camera, PenTool, Trash2, Upload, FileSignature } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/Components/ui/avatar"
 
+type GlRole = 'ar_account' | 'ap_account' | 'sales_account' | 'tax_payable' | 'inventory' | 'cogs_account'
+
 interface Props {
     tenant: any
     coa_assets: any[]
     coa_income: any[]
     coa_liabilities: any[]
+    coa_cogs: any[]
+    gl_settings: Record<GlRole, string>
 }
 
 const MALAYSIA_STATES = [
@@ -30,18 +34,13 @@ const COUNTRIES = [
     "Malaysia", "Singapore", "Indonesia", "Thailand", "Brunei", "Vietnam", "Philippines", "Other"
 ]
 
-export default function Index({ tenant, coa_assets, coa_income, coa_liabilities }: Props) {
+export default function Index({ tenant, coa_assets, coa_income, coa_liabilities, coa_cogs, gl_settings }: Props) {
     const { t } = useTranslation()
     const [processing, setProcessing] = useState(false)
     const [logoPreview, setLogoPreview] = useState<string | null>(null)
     const [signaturePreview, setSignaturePreview] = useState<string | null>(null)
     const fileInputRef = useRef<HTMLInputElement>(null)
     const signatureInputRef = useRef<HTMLInputElement>(null)
-
-    // Helper to get nested GL value safely
-    const getGlSetting = (key: string, defaultVal: string) => {
-        return tenant.settings?.gl?.[key] || defaultVal
-    }
 
     const { data, setData, post, errors } = useForm({
         name: tenant.name || "",
@@ -62,10 +61,13 @@ export default function Index({ tenant, coa_assets, coa_income, coa_liabilities 
         signature_name: tenant.signature_name || "",
         remove_signature: false,
         gl_settings: {
-            ar_account: getGlSetting('ar_account', '1200'),
-            sales_account: getGlSetting('sales_account', '4001'),
-            tax_account: getGlSetting('tax_account', '2102'),
-        },
+            ar_account: gl_settings?.ar_account ?? '',
+            ap_account: gl_settings?.ap_account ?? '',
+            sales_account: gl_settings?.sales_account ?? '',
+            tax_payable: gl_settings?.tax_payable ?? '',
+            inventory: gl_settings?.inventory ?? '',
+            cogs_account: gl_settings?.cogs_account ?? '',
+        } as Record<GlRole, string>,
     })
 
     const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -328,62 +330,36 @@ export default function Index({ tenant, coa_assets, coa_income, coa_liabilities 
                                         </CardHeader>
                                         <CardContent className="space-y-4">
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                                <div className="space-y-2">
-                                                    <Label>{t('settings.arAccount')}</Label>
-                                                    <Select
-                                                        value={data.gl_settings.ar_account}
-                                                        onValueChange={val => setData('gl_settings', { ...data.gl_settings, ar_account: val })}
-                                                    >
-                                                        <SelectTrigger>
-                                                            <SelectValue placeholder={t('settings.selectAccount')} />
-                                                        </SelectTrigger>
-                                                        <SelectContent>
-                                                            {coa_assets.map((acc: any) => (
-                                                                <SelectItem key={acc.id} value={acc.code}>
-                                                                    {acc.code} - {acc.name}
-                                                                </SelectItem>
-                                                            ))}
-                                                        </SelectContent>
-                                                    </Select>
-                                                </div>
-
-                                                <div className="space-y-2">
-                                                    <Label>{t('settings.salesAccount')}</Label>
-                                                    <Select
-                                                        value={data.gl_settings.sales_account}
-                                                        onValueChange={val => setData('gl_settings', { ...data.gl_settings, sales_account: val })}
-                                                    >
-                                                        <SelectTrigger>
-                                                            <SelectValue placeholder={t('settings.selectAccount')} />
-                                                        </SelectTrigger>
-                                                        <SelectContent>
-                                                            {coa_income.map((acc: any) => (
-                                                                <SelectItem key={acc.id} value={acc.code}>
-                                                                    {acc.code} - {acc.name}
-                                                                </SelectItem>
-                                                            ))}
-                                                        </SelectContent>
-                                                    </Select>
-                                                </div>
-
-                                                <div className="space-y-2">
-                                                    <Label>{t('settings.taxAccount')}</Label>
-                                                    <Select
-                                                        value={data.gl_settings.tax_account}
-                                                        onValueChange={val => setData('gl_settings', { ...data.gl_settings, tax_account: val })}
-                                                    >
-                                                        <SelectTrigger>
-                                                            <SelectValue placeholder={t('settings.selectAccount')} />
-                                                        </SelectTrigger>
-                                                        <SelectContent>
-                                                            {coa_liabilities.map((acc: any) => (
-                                                                <SelectItem key={acc.id} value={acc.code}>
-                                                                    {acc.code} - {acc.name}
-                                                                </SelectItem>
-                                                            ))}
-                                                        </SelectContent>
-                                                    </Select>
-                                                </div>
+                                                {([
+                                                    ['ar_account', 'settings.arAccount', coa_assets],
+                                                    ['sales_account', 'settings.salesAccount', coa_income],
+                                                    ['tax_payable', 'settings.taxAccount', coa_liabilities],
+                                                    ['ap_account', 'settings.apAccount', coa_liabilities],
+                                                    ['inventory', 'settings.inventoryAccount', coa_assets],
+                                                    ['cogs_account', 'settings.cogsAccount', coa_cogs],
+                                                ] as [GlRole, string, any[]][]).map(([role, label, accounts]) => (
+                                                    <div className="space-y-2" key={role}>
+                                                        <Label>{t(label)}</Label>
+                                                        <Select
+                                                            value={data.gl_settings[role]}
+                                                            onValueChange={val => setData('gl_settings', { ...data.gl_settings, [role]: val })}
+                                                        >
+                                                            <SelectTrigger>
+                                                                <SelectValue placeholder={t('settings.selectAccount')} />
+                                                            </SelectTrigger>
+                                                            <SelectContent>
+                                                                {accounts.map((acc: any) => (
+                                                                    <SelectItem key={acc.id} value={acc.code}>
+                                                                        {acc.code} - {acc.name}
+                                                                    </SelectItem>
+                                                                ))}
+                                                            </SelectContent>
+                                                        </Select>
+                                                        {(errors as Record<string, string>)[`gl_settings.${role}`] && (
+                                                            <p className="text-sm text-destructive">{(errors as Record<string, string>)[`gl_settings.${role}`]}</p>
+                                                        )}
+                                                    </div>
+                                                ))}
                                             </div>
                                         </CardContent>
                                     </Card>

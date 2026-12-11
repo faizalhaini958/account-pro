@@ -23,6 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ArrowLeft, Pencil, Trash2, TrendingDown, Wrench, Calendar, DollarSign, Building, Package } from "lucide-react"
 import { formatCurrency, formatDate } from "@/lib/format"
 import { useState } from "react"
+import { todayYmd } from "@/lib/date"
 
 interface Depreciation {
     id: number
@@ -92,7 +93,7 @@ export default function Show({ asset }: Props) {
     const [disposeOpen, setDisposeOpen] = useState(false)
 
     const disposeForm = useForm({
-        disposal_date: new Date().toISOString().split('T')[0],
+        disposal_date: todayYmd(),
         disposal_method: 'sold',
         disposal_amount: '',
         disposal_notes: '',

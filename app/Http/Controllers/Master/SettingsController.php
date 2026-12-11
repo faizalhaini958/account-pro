@@ -23,6 +23,10 @@ class SettingsController extends Controller
             'coa_assets' => \App\Models\ChartOfAccount::where('type', 'asset')->get(),
             'coa_income' => \App\Models\ChartOfAccount::where('type', 'income')->get(),
             'coa_liabilities' => \App\Models\ChartOfAccount::where('type', 'liability')->get(),
+            'coa_cogs' => \App\Models\ChartOfAccount::whereIn('type', ['cogs', 'expense'])->orderBy('code')->get(),
+            'gl_settings' => collect(\App\Services\Posting\GLAccountResolver::CONFIGURABLE_ROLES)
+                ->mapWithKeys(fn ($role) => [$role => (string) data_get($tenant->settings, "gl.{$role}", '')])
+                ->all(),
         ]);
     }
 
@@ -55,13 +59,13 @@ class SettingsController extends Controller
             'sst_rate' => 'required|numeric|min:0|max:100',
             'is_sst_registered' => 'boolean',
             'sst_registration_number' => 'nullable|string|max:50',
-            'gl_settings' => 'array', // Nested array for GL accounts
+            ...\App\Services\Posting\GLAccountResolver::validationRules($tenant->id),
         ]);
 
-        $settings = $tenant->settings ?? [];
-        if (isset($validated['gl_settings'])) {
-            $settings['gl'] = $validated['gl_settings'];
-        }
+        $settings = \App\Services\Posting\GLAccountResolver::mergeSettings(
+            $tenant->settings ?? [],
+            $validated['gl_settings'] ?? null,
+        );
 
         // Handle Logo Upload
         if ($request->hasFile('logo')) {

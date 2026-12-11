@@ -7,6 +7,16 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Running tests
+
+The suite runs against MySQL (`accountpro_testing`, see `.env.testing` and `phpunit.xml`).
+
+1. Start MySQL (XAMPP).
+2. Create the database once: `mysql -h127.0.0.1 -uroot -e "CREATE DATABASE IF NOT EXISTS accountpro_testing"`.
+3. Run `composer test` (or `php artisan test`).
+
+Migrations also run on SQLite (`DB_CONNECTION=sqlite DB_DATABASE=:memory: php artisan test`), but some tests rely on MySQL behaviour (strict mode, enum checks), so MySQL is the reference.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

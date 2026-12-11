@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { journalColumns, type JournalEntry } from "./columns"
 import { DataTable } from "@/Components/ui/data-table"
 import { usePermissions } from "@/hooks/use-permissions"
+import { todayYmd } from "@/lib/date"
 
 interface JournalLine {
     id: number
@@ -52,7 +53,7 @@ export default function Index({ entries, accounts }: Props) {
     const [editingEntry, setEditingEntry] = useState<JournalEntry | null>(null)
     const { can } = usePermissions()
     const { data, setData, post, put, processing, errors, reset, clearErrors } = useForm({
-        date: new Date().toISOString().split('T')[0],
+        date: todayYmd(),
         description: "",
         reference_number: "",
         lines: [

@@ -24,6 +24,7 @@ import { Calendar } from "@/Components/ui/calendar"
 import { cn } from "@/lib/utils"
 import { format } from "date-fns"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/Components/ui/table"
+import { toYmd } from "@/lib/date"
 
 interface IndexProps {
     deliveryOrders: any
@@ -40,7 +41,7 @@ interface DeliveryOrderItem {
 export default function Index({ deliveryOrders, customers, products }: IndexProps) {
     const { t } = useTranslation()
     const [open, setOpen] = useState(false)
-    const { data, setData, post, processing, errors, reset } = useForm({
+    const { data, setData, post, transform, processing, errors, reset } = useForm({
         customer_id: "",
         date: new Date(),
         delivered_at: undefined as Date | undefined,
@@ -87,6 +88,8 @@ export default function Index({ deliveryOrders, customers, products }: IndexProp
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
+        // Send local calendar dates; Date objects serialise as UTC (a day early before 08:00 MYT).
+        transform((d) => ({ ...d, date: toYmd(d.date), delivered_at: toYmd(d.delivered_at) }))
         post(route('sales.delivery-orders.store'), {
             onSuccess: () => {
                 setOpen(false)

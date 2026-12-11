@@ -88,8 +88,8 @@ class SalesInvoiceController extends Controller
 
         $validated = $request->validate([
             'customer_id' => 'required|exists:customers,id',
-            'date' => 'required|date',
-            'due_date' => 'required|date|after_or_equal:date',
+            'date' => 'required|date_format:Y-m-d',
+            'due_date' => 'required|date_format:Y-m-d|after_or_equal:date',
             'reference_number' => 'nullable|string|max:50', // Auto-generate if empty logic to be added
             'notes' => 'nullable|string',
             'items' => 'required|array|min:1',
@@ -197,8 +197,8 @@ class SalesInvoiceController extends Controller
 
         $validated = $request->validate([
             'customer_id' => 'required|exists:customers,id',
-            'date' => 'required|date',
-            'due_date' => 'required|date|after_or_equal:date',
+            'date' => 'required|date_format:Y-m-d',
+            'due_date' => 'required|date_format:Y-m-d|after_or_equal:date',
             'reference_number' => 'nullable|string|max:50',
             'notes' => 'nullable|string',
             'items' => 'required|array|min:1',

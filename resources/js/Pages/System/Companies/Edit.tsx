@@ -43,21 +43,20 @@ interface Company {
     signature_url: string | null;
     signature_path: string | null;
     signature_name: string | null;
-    gl_settings: {
-        ar_account: string;
-        sales_account: string;
-        tax_account: string;
-    };
+    gl_settings: Record<GlRole, string>;
 }
+
+type GlRole = 'ar_account' | 'ap_account' | 'sales_account' | 'tax_payable' | 'inventory' | 'cogs_account';
 
 interface CompanyEditProps {
     company: Company;
     coa_assets: ChartOfAccount[];
     coa_income: ChartOfAccount[];
     coa_liabilities: ChartOfAccount[];
+    coa_cogs: ChartOfAccount[];
 }
 
-export default function CompanyEdit({ company, coa_assets, coa_income, coa_liabilities }: CompanyEditProps) {
+export default function CompanyEdit({ company, coa_assets, coa_income, coa_liabilities, coa_cogs }: CompanyEditProps) {
     const [logoPreview, setLogoPreview] = useState<string | null>(null);
     const [signaturePreview, setSignaturePreview] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -87,9 +86,12 @@ export default function CompanyEdit({ company, coa_assets, coa_income, coa_liabi
         remove_signature: false,
         gl_settings: {
             ar_account: company.gl_settings?.ar_account || '',
+            ap_account: company.gl_settings?.ap_account || '',
             sales_account: company.gl_settings?.sales_account || '',
-            tax_account: company.gl_settings?.tax_account || '',
-        },
+            tax_payable: company.gl_settings?.tax_payable || '',
+            inventory: company.gl_settings?.inventory || '',
+            cogs_account: company.gl_settings?.cogs_account || '',
+        } as Record<GlRole, string>,
         _method: 'PATCH',
     });
 
@@ -517,62 +519,36 @@ export default function CompanyEdit({ company, coa_assets, coa_income, coa_liabi
                                             </p>
 
                                             <div className="grid grid-cols-2 gap-4">
-                                                <div className="space-y-2">
-                                                    <Label htmlFor="ar_account">Accounts Receivable (Debtors)</Label>
-                                                    <Select
-                                                        value={data.gl_settings.ar_account}
-                                                        onValueChange={(val) => setData('gl_settings', { ...data.gl_settings, ar_account: val })}
-                                                    >
-                                                        <SelectTrigger>
-                                                            <SelectValue placeholder="Select account" />
-                                                        </SelectTrigger>
-                                                        <SelectContent>
-                                                            {coa_assets.map((acc) => (
-                                                                <SelectItem key={acc.id} value={acc.code}>
-                                                                    {acc.code} - {acc.name}
-                                                                </SelectItem>
-                                                            ))}
-                                                        </SelectContent>
-                                                    </Select>
-                                                </div>
-
-                                                <div className="space-y-2">
-                                                    <Label htmlFor="sales_account">Sales / Revenue</Label>
-                                                    <Select
-                                                        value={data.gl_settings.sales_account}
-                                                        onValueChange={(val) => setData('gl_settings', { ...data.gl_settings, sales_account: val })}
-                                                    >
-                                                        <SelectTrigger>
-                                                            <SelectValue placeholder="Select account" />
-                                                        </SelectTrigger>
-                                                        <SelectContent>
-                                                            {coa_income.map((acc) => (
-                                                                <SelectItem key={acc.id} value={acc.code}>
-                                                                    {acc.code} - {acc.name}
-                                                                </SelectItem>
-                                                            ))}
-                                                        </SelectContent>
-                                                    </Select>
-                                                </div>
-                                            </div>
-
-                                            <div className="space-y-2 mt-4">
-                                                <Label htmlFor="tax_account">Tax Payable (SST Output)</Label>
-                                                <Select
-                                                    value={data.gl_settings.tax_account}
-                                                    onValueChange={(val) => setData('gl_settings', { ...data.gl_settings, tax_account: val })}
-                                                >
-                                                    <SelectTrigger className="w-1/2">
-                                                        <SelectValue placeholder="Select account" />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        {coa_liabilities.map((acc) => (
-                                                            <SelectItem key={acc.id} value={acc.code}>
-                                                                {acc.code} - {acc.name}
-                                                            </SelectItem>
-                                                        ))}
-                                                    </SelectContent>
-                                                </Select>
+                                                {([
+                                                    ['ar_account', 'Accounts Receivable (Debtors)', coa_assets],
+                                                    ['sales_account', 'Sales / Revenue', coa_income],
+                                                    ['tax_payable', 'Tax Payable (SST Output)', coa_liabilities],
+                                                    ['ap_account', 'Accounts Payable (Creditors)', coa_liabilities],
+                                                    ['inventory', 'Inventory', coa_assets],
+                                                    ['cogs_account', 'Cost of Goods Sold', coa_cogs],
+                                                ] as [GlRole, string, ChartOfAccount[]][]).map(([role, label, accounts]) => (
+                                                    <div className="space-y-2" key={role}>
+                                                        <Label htmlFor={role}>{label}</Label>
+                                                        <Select
+                                                            value={data.gl_settings[role]}
+                                                            onValueChange={(val) => setData('gl_settings', { ...data.gl_settings, [role]: val })}
+                                                        >
+                                                            <SelectTrigger id={role}>
+                                                                <SelectValue placeholder="Select account" />
+                                                            </SelectTrigger>
+                                                            <SelectContent>
+                                                                {accounts.map((acc) => (
+                                                                    <SelectItem key={acc.id} value={acc.code}>
+                                                                        {acc.code} - {acc.name}
+                                                                    </SelectItem>
+                                                                ))}
+                                                            </SelectContent>
+                                                        </Select>
+                                                        {(errors as Record<string, string>)[`gl_settings.${role}`] && (
+                                                            <p className="text-sm text-destructive">{(errors as Record<string, string>)[`gl_settings.${role}`]}</p>
+                                                        )}
+                                                    </div>
+                                                ))}
                                             </div>
                                         </div>
                                     </TabsContent>

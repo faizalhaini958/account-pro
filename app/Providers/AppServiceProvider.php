@@ -45,7 +45,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Only a mock exists today; submission stays behind config('features.einvoice_submission').
+        $this->app->bind(\App\Contracts\MyInvoisGateway::class, \App\Services\MockMyInvoisGateway::class);
     }
 
     /**

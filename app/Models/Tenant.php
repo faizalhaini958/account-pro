@@ -16,6 +16,9 @@ class Tenant extends Model
 
     protected $guarded = ['id'];
 
+    /** Never serialise credentials or internal settings to the browser (Inertia props, JSON). */
+    protected $hidden = ['myinvois_client_secret', 'einvoice_config', 'settings'];
+
     protected $casts = [
         'financial_year_start' => 'date',
         'is_sst_registered' => 'boolean',
@@ -26,6 +29,7 @@ class Tenant extends Model
         'is_active' => 'boolean',
         'myinvois_sandbox_mode' => 'boolean',
         'einvoice_enabled' => 'boolean',
+        'myinvois_client_secret' => 'encrypted',
     ];
 
     protected $appends = ['logo_url', 'signature_url']; // Automatically append to JSON serialization

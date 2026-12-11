@@ -50,7 +50,7 @@ class JournalEntryController extends Controller
         $this->authorize('accounting.create');
 
         $validated = $request->validate([
-            'date' => 'required|date',
+            'date' => 'required|date_format:Y-m-d',
             'description' => 'nullable|string',
             'reference_number' => 'nullable|string',
             'lines' => 'required|array|min:2',
@@ -110,7 +110,7 @@ class JournalEntryController extends Controller
         $this->authorize('update', $journal);
 
         $validated = $request->validate([
-            'date' => 'required|date',
+            'date' => 'required|date_format:Y-m-d',
             'description' => 'nullable|string',
             'reference_number' => 'nullable|string',
             'lines' => 'required|array|min:2',

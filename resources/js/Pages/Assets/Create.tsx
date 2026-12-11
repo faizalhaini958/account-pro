@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/Components/ui/card"
 import { ArrowLeft, Save } from "lucide-react"
 import { Separator } from "@/Components/ui/separator"
+import { todayYmd } from "@/lib/date"
 
 interface Props {
     categories: { id: number; name: string; code: string; depreciation_method: string; useful_life_years: number; salvage_value_percent: number }[]
@@ -33,7 +34,7 @@ export default function Create({ categories, locations, suppliers, users, assetA
         barcode: '',
         asset_category_id: '',
         asset_location_id: '',
-        purchase_date: new Date().toISOString().split('T')[0],
+        purchase_date: todayYmd(),
         in_service_date: '',
         purchase_cost: '',
         supplier_id: '',

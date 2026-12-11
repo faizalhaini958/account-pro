@@ -94,7 +94,7 @@ class AuditTrailService
                         'user' => 'System',
                         'date' => $receipt->created_at->format('Y-m-d H:i:s'),
                         'amount' => $receipt->amount,
-                        'status' => 'Completed',
+                        'status' => $receipt->isVoid() ? 'Void' : 'Completed',
                     ];
                 });
             $activities = $activities->merge($receipts);

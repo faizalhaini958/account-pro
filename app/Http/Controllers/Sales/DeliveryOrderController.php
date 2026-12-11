@@ -46,8 +46,8 @@ class DeliveryOrderController extends Controller
 
         $validated = $request->validate([
             'customer_id' => 'required|exists:customers,id',
-            'date' => 'required|date',
-            'delivered_at' => 'nullable|date',
+            'date' => 'required|date_format:Y-m-d',
+            'delivered_at' => 'nullable|date_format:Y-m-d',
             'delivery_address' => 'nullable|string',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
@@ -100,8 +100,8 @@ class DeliveryOrderController extends Controller
 
         $validated = $request->validate([
             'customer_id' => 'required|exists:customers,id',
-            'date' => 'required|date',
-            'delivered_at' => 'nullable|date',
+            'date' => 'required|date_format:Y-m-d',
+            'delivered_at' => 'nullable|date_format:Y-m-d',
             'delivery_address' => 'nullable|string',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',

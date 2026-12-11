@@ -13,6 +13,7 @@ import {
     TableRow,
 } from "@/Components/ui/table"
 import { FileText, CheckCircle, Clock, XCircle, AlertCircle, Settings } from "lucide-react"
+import EInvoiceComingSoonBanner, { useEInvoiceSubmissionEnabled } from "@/Components/EInvoiceComingSoonBanner"
 
 interface EInvoiceDocument {
     id: number
@@ -52,6 +53,7 @@ interface EInvoiceIndexProps {
 }
 
 export default function EInvoiceIndex({ documents, stats, filters, isConfigured }: EInvoiceIndexProps) {
+    const submissionEnabled = useEInvoiceSubmissionEnabled()
     const formatCurrency = (amount: number) => {
         return new Intl.NumberFormat('en-MY', {
             style: 'currency',
@@ -90,8 +92,10 @@ export default function EInvoiceIndex({ documents, stats, filters, isConfigured 
             <Head title="e-Invoice Center" />
 
             <div className="p-6 space-y-6">
+                <EInvoiceComingSoonBanner />
+
                 {/* Configuration Warning */}
-                {!isConfigured && (
+                {submissionEnabled && !isConfigured && (
                     <Card className="border-orange-200 bg-orange-50">
                         <CardContent className="pt-6">
                             <div className="flex items-center gap-2">
@@ -117,9 +121,11 @@ export default function EInvoiceIndex({ documents, stats, filters, isConfigured 
                         <p className="text-muted-foreground">Manage LHDN e-Invoice submissions</p>
                     </div>
                     <div className="flex gap-2">
-                        <Button variant="outline" onClick={handleBatchSubmit}>
-                            Batch Submit
-                        </Button>
+                        {submissionEnabled && (
+                            <Button variant="outline" onClick={handleBatchSubmit}>
+                                Batch Submit
+                            </Button>
+                        )}
                         <Link href={route('einvoice.settings')}>
                             <Button variant="outline">
                                 <Settings className="mr-2 h-4 w-4" />

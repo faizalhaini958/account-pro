@@ -6,7 +6,8 @@ use Tests\TestCase;
 use App\Jobs\SubmitEInvoiceJob;
 use App\Models\EInvoiceDocument;
 use App\Models\Tenant;
-use App\Services\MyInvoisGatewayService;
+use App\Contracts\MyInvoisGateway;
+use App\Services\MockMyInvoisGateway;
 use App\Services\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Mockery;
@@ -17,6 +18,8 @@ class EInvoiceWorkflowTest extends TestCase
 
     public function test_submit_job_calls_gateway()
     {
+        config(['features.einvoice_submission' => true]);
+
         $tenant = Tenant::factory()->create();
         TenantContext::setTenant($tenant);
 
@@ -32,7 +35,7 @@ class EInvoiceWorkflowTest extends TestCase
              'einvoice_data' => [],
         ]);
         
-        $gateway = Mockery::mock(MyInvoisGatewayService::class);
+        $gateway = Mockery::mock(MyInvoisGateway::class);
         $gateway->shouldReceive('submitDocument')
             ->once()
             ->with($document)
@@ -44,7 +47,7 @@ class EInvoiceWorkflowTest extends TestCase
     
     public function test_gateway_mock_submission_logic()
     {
-        // Test the ACTUAL Mock Gateway logic inside MyInvoisGatewayService
+        // Test the ACTUAL Mock Gateway logic inside MockMyInvoisGateway
         // (Since it simulates DB updates)
         
         $tenant = Tenant::factory()->create();
@@ -62,7 +65,7 @@ class EInvoiceWorkflowTest extends TestCase
              'einvoice_data' => [],
         ]);
         
-        $gateway = new MyInvoisGatewayService();
+        $gateway = new MockMyInvoisGateway();
         $result = $gateway->submitDocument($document);
         
         $this->assertTrue($result['success']);
@@ -91,7 +94,7 @@ class EInvoiceWorkflowTest extends TestCase
              'einvoice_data' => [],
         ]);
         
-        $gateway = new MyInvoisGatewayService();
+        $gateway = new MockMyInvoisGateway();
         $result = $gateway->checkStatus('test-uuid-1');
         
         $this->assertEquals('submitted', $result['status']);
@@ -122,7 +125,7 @@ class EInvoiceWorkflowTest extends TestCase
              'einvoice_data' => [],
         ]);
         
-        $gateway = new MyInvoisGatewayService();
+        $gateway = new MockMyInvoisGateway();
         $result = $gateway->cancelDocument('test-uuid-2', 'Correction needed');
         
         $this->assertTrue($result['success']);

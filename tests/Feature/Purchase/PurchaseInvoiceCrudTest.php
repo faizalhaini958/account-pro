@@ -1,0 +1,124 @@
+<?php
+
+namespace Tests\Feature\Purchase;
+
+use App\Models\PurchaseInvoice;
+use App\Models\Supplier;
+use App\Models\SupplierPayment;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Services\TenantContext;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\TestCase;
+
+/** P1-06 */
+class PurchaseInvoiceCrudTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Tenant $tenant;
+
+    private Supplier $supplier;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->tenant = Tenant::factory()->create();
+        TenantContext::setTenant($this->tenant);
+        $user = User::factory()->create(['is_super_admin' => true, 'current_tenant_id' => $this->tenant->id]);
+        $user->tenants()->attach($this->tenant->id, ['is_active' => true]);
+        $this->actingAs($user);
+        $this->supplier = Supplier::factory()->create(['tenant_id' => $this->tenant->id]);
+    }
+
+    public function test_edit_page_shows_the_saved_invoice(): void
+    {
+        $invoice = $this->invoice(['number' => 'BILL-00007']);
+
+        $this->get(route('purchase.invoices.edit', $invoice))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Purchase/Invoices/Edit')
+                ->where('invoice.id', $invoice->id)
+                ->where('invoice.number', 'BILL-00007')
+                ->etc());
+    }
+
+    public function test_draft_invoice_can_be_updated(): void
+    {
+        $invoice = $this->invoice();
+
+        $this->put(route('purchase.invoices.update', $invoice), [
+            'supplier_id' => $this->supplier->id,
+            'date' => '2026-12-01',
+            'due_date' => '2026-12-31',
+            'reference_number' => 'SUP-991',
+            'items' => [['description' => 'Paper', 'quantity' => 2, 'unit_price' => 50, 'tax_percent' => 0]],
+        ])->assertSessionHasNoErrors()->assertRedirect(route('purchase.invoices.index'));
+
+        $invoice->refresh();
+        $this->assertSame('SUP-991', $invoice->supplier_invoice_number);
+        $this->assertEquals(100, $invoice->total);
+        $this->assertCount(1, $invoice->items);
+    }
+
+    public function test_draft_invoice_can_be_deleted(): void
+    {
+        $invoice = $this->invoice();
+
+        $this->delete(route('purchase.invoices.destroy', $invoice))
+            ->assertRedirect(route('purchase.invoices.index'));
+
+        $this->assertSoftDeleted($invoice);
+    }
+
+    public function test_payment_delete_deletes_and_reverses_allocations(): void
+    {
+        $invoice = $this->invoice(['status' => 'paid', 'total' => 100, 'paid_amount' => 100, 'outstanding_amount' => 0]);
+        $payment = SupplierPayment::create([
+            'tenant_id' => $this->tenant->id, 'number' => 'PV-00001', 'date' => '2026-12-01',
+            'supplier_id' => $this->supplier->id, 'amount' => 100, 'payment_method' => 'cash',
+        ]);
+        $payment->allocations()->create(['purchase_invoice_id' => $invoice->id, 'amount' => 100]);
+
+        $this->get(route('purchase.payments.show', $payment))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('payment.id', $payment->id)->etc());
+
+        $this->delete(route('purchase.payments.destroy', $payment))
+            ->assertRedirect(route('purchase.payments.index'));
+
+        $this->assertSoftDeleted($payment);
+        $invoice->refresh();
+        $this->assertEquals(0, $invoice->paid_amount);
+        $this->assertEquals(100, $invoice->outstanding_amount);
+        $this->assertSame('posted', $invoice->status);
+    }
+
+    public function test_outstanding_endpoint_returns_open_invoices_of_the_supplier(): void
+    {
+        $open = $this->invoice(['number' => 'BILL-1', 'status' => 'posted', 'outstanding_amount' => 100]);
+        $this->invoice(['number' => 'BILL-2', 'status' => 'paid', 'outstanding_amount' => 0]);
+        $this->invoice(['number' => 'BILL-3', 'status' => 'draft', 'outstanding_amount' => 100]);
+        $this->invoice(['number' => 'BILL-4', 'status' => 'posted', 'outstanding_amount' => 50,
+            'supplier_id' => Supplier::factory()->create(['tenant_id' => $this->tenant->id])->id]);
+
+        $this->getJson(route('purchase.suppliers.outstanding-invoices', $this->supplier))
+            ->assertOk()
+            ->assertJsonCount(1)
+            ->assertJsonPath('0.id', $open->id)
+            ->assertJsonPath('0.number', 'BILL-1')
+            ->assertJsonPath('0.reference_number', 'BILL-1');
+    }
+
+    private function invoice(array $attributes = []): PurchaseInvoice
+    {
+        return PurchaseInvoice::factory()->create([
+            'tenant_id' => $this->tenant->id,
+            'supplier_id' => $this->supplier->id,
+            ...$attributes,
+        ]);
+    }
+}

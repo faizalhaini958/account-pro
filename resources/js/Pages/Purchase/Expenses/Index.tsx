@@ -23,6 +23,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/Components/ui/popover
 import { Calendar } from "@/Components/ui/calendar"
 import { cn } from "@/lib/utils"
 import { format } from "date-fns"
+import { toYmd } from "@/lib/date"
 
 interface IndexProps {
     expenses: any
@@ -33,7 +34,7 @@ interface IndexProps {
 
 export default function Index({ expenses, categories, suppliers, bankAccounts }: IndexProps) {
     const [open, setOpen] = useState(false)
-    const { data, setData, post, processing, errors, reset } = useForm({
+    const { data, setData, post, transform, processing, errors, reset } = useForm({
         date: new Date(),
         expense_category_id: "",
         amount: "",
@@ -53,6 +54,8 @@ export default function Index({ expenses, categories, suppliers, bankAccounts }:
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
+        // Send local calendar dates; Date objects serialise as UTC (a day early before 08:00 MYT).
+        transform((d) => ({ ...d, date: toYmd(d.date) }))
         post(route('purchase.expenses.store'), {
             forceFormData: true,
             onSuccess: () => {

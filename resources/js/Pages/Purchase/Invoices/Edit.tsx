@@ -18,6 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useEffect } from "react"
 import { formatCurrency } from "@/lib/format"
 import { useTranslation } from "react-i18next"
+import { toYmd, parseYmd } from "@/lib/date"
 
 const itemSchema = z.object({
     product_id: z.string().optional().nullable(),
@@ -52,8 +53,8 @@ export default function Edit({ invoice, suppliers, products }: Props) {
         resolver: zodResolver(invoiceSchema) as any,
         defaultValues: {
             supplier_id: invoice.supplier_id.toString(),
-            date: new Date(invoice.date),
-            due_date: new Date(invoice.due_date),
+            date: parseYmd(invoice.date) ?? new Date(),
+            due_date: parseYmd(invoice.due_date) ?? new Date(),
             reference_number: invoice.reference_number,
             notes: invoice.notes || "",
             terms: invoice.terms || "",
@@ -90,6 +91,8 @@ export default function Edit({ invoice, suppliers, products }: Props) {
         import('@inertiajs/react').then(({ router }) => {
             router.put(route('purchase.invoices.update', invoice.id), {
                 ...values,
+                date: toYmd(values.date),
+                due_date: toYmd(values.due_date),
                 supplier_id: parseInt(values.supplier_id),
                 items: values.items.map(item => ({
                     ...item,

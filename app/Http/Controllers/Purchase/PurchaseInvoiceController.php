@@ -58,8 +58,8 @@ class PurchaseInvoiceController extends Controller
 
         $validated = $request->validate([
             'supplier_id' => 'required|exists:suppliers,id',
-            'date' => 'required|date',
-            'due_date' => 'required|date|after_or_equal:date',
+            'date' => 'required|date_format:Y-m-d',
+            'due_date' => 'required|date_format:Y-m-d|after_or_equal:date',
             'reference_number' => 'required|string|max:50',
             'notes' => 'nullable|string',
             'terms' => 'nullable|string',
@@ -121,6 +121,36 @@ class PurchaseInvoiceController extends Controller
             ->with('success', 'Purchase Invoice created successfully.');
     }
 
+    /**
+     * Posted / partly paid invoices of a supplier that still have a balance,
+     * for allocating a supplier payment (purchase.suppliers.outstanding-invoices).
+     */
+    public function getOutstanding(Supplier $supplier): \Illuminate\Http\JsonResponse
+    {
+        $this->authorize('purchases.view');
+
+        $invoices = PurchaseInvoice::where('supplier_id', $supplier->id)
+            ->whereIn('status', ['posted', 'partial'])
+            ->where('outstanding_amount', '>', 0)
+            ->orderBy('due_date')
+            ->orderBy('date')
+            ->get(['id', 'number', 'supplier_invoice_number', 'date', 'due_date', 'total', 'outstanding_amount'])
+            ->map(fn (PurchaseInvoice $invoice) => [
+                'id' => $invoice->id,
+                'number' => $invoice->number,
+                // The payment form labels this column "reference"; show our number plus the supplier's.
+                'reference_number' => $invoice->supplier_invoice_number
+                    ? "{$invoice->number} ({$invoice->supplier_invoice_number})"
+                    : $invoice->number,
+                'date' => $invoice->date?->format('Y-m-d'),
+                'due_date' => $invoice->due_date?->format('Y-m-d'),
+                'total' => $invoice->total,
+                'outstanding_amount' => $invoice->outstanding_amount,
+            ]);
+
+        return response()->json($invoices);
+    }
+
     public function edit(PurchaseInvoice $purchaseInvoice)
     {
         $this->authorize('purchases.edit');
@@ -148,8 +178,8 @@ class PurchaseInvoiceController extends Controller
 
         $validated = $request->validate([
             'supplier_id' => 'required|exists:suppliers,id',
-            'date' => 'required|date',
-            'due_date' => 'required|date|after_or_equal:date',
+            'date' => 'required|date_format:Y-m-d',
+            'due_date' => 'required|date_format:Y-m-d|after_or_equal:date',
             'reference_number' => 'required|string|max:50',
             'notes' => 'nullable|string',
             'terms' => 'nullable|string',
@@ -196,8 +226,8 @@ class PurchaseInvoiceController extends Controller
                 'date' => $validated['date'],
                 'due_date' => $validated['due_date'],
                 'supplier_invoice_number' => $validated['reference_number'],
-                'notes' => $validated['notes'],
-                'terms' => $validated['terms'],
+                'notes' => $validated['notes'] ?? null,
+                'terms' => $validated['terms'] ?? null,
                 'subtotal' => $subtotal,
                 'tax_amount' => $taxAmount,
                 'total' => $total,

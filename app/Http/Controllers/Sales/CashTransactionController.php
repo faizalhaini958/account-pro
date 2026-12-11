@@ -77,7 +77,7 @@ class CashTransactionController extends Controller
 
         $validated = $request->validate([
             'type' => 'required|in:cash_sale,cash_expense',
-            'date' => 'required|date',
+            'date' => 'required|date_format:Y-m-d',
             'description' => 'required|string|max:255',
             'amount' => 'required|numeric|min:0.01',
             'tax_amount' => 'nullable|numeric|min:0',
@@ -193,7 +193,7 @@ class CashTransactionController extends Controller
         }
 
         $validated = $request->validate([
-            'date' => 'required|date',
+            'date' => 'required|date_format:Y-m-d',
             'description' => 'required|string|max:255',
             'amount' => 'required|numeric|min:0.01',
             'tax_amount' => 'nullable|numeric|min:0',

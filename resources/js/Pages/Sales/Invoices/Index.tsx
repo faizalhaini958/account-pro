@@ -28,6 +28,7 @@ import { formatCurrency } from "@/lib/format"
 import { Checkbox } from "@/Components/ui/checkbox"
 import { CreateCustomerModal } from "@/Components/Sales/CreateCustomerModal"
 import { CreateProductModal } from "@/Components/Sales/CreateProductModal"
+import { toYmd } from "@/lib/date"
 
 interface IndexProps {
     invoices: any
@@ -61,7 +62,7 @@ export default function Index({ invoices, customers, products, tenant }: IndexPr
     const [showCreateProductModal, setShowCreateProductModal] = useState(false)
     const [currentItemIndex, setCurrentItemIndex] = useState<number | null>(null)
 
-    const { data, setData, post, processing, errors, reset } = useForm({
+    const { data, setData, post, transform, processing, errors, reset } = useForm({
         customer_id: "",
         reference_number: "",
         date: new Date(),
@@ -127,6 +128,8 @@ export default function Index({ invoices, customers, products, tenant }: IndexPr
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
+        // Send local calendar dates; Date objects serialise as UTC (a day early before 08:00 MYT).
+        transform((d) => ({ ...d, date: toYmd(d.date), due_date: toYmd(d.due_date) }))
         post(route('sales.invoices.store'), {
             onSuccess: () => {
                 setOpen(false)

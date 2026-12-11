@@ -16,6 +16,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
 import { useTranslation } from "react-i18next";
 import { useState } from "react"
+import { toYmd, parseYmd } from "@/lib/date"
 
 const expenseSchema = z.object({
     date: z.date(),
@@ -44,7 +45,7 @@ export default function Edit({ expense, categories, suppliers, bankAccounts }: P
     const form = useReactHookForm<ExpenseFormValues>({
         resolver: zodResolver(expenseSchema) as any,
         defaultValues: {
-            date: new Date(expense.date),
+            date: parseYmd(expense.date) ?? new Date(),
             expense_category_id: expense.expense_category_id.toString(),
             amount: parseFloat(expense.amount),
             tax_amount: expense.tax_amount ? parseFloat(expense.tax_amount) : 0,
@@ -60,6 +61,7 @@ export default function Edit({ expense, categories, suppliers, bankAccounts }: P
         import('@inertiajs/react').then(({ router }) => {
             router.post(route('purchase.expenses.update', expense.id), {
                 ...values,
+                date: toYmd(values.date),
                 _method: 'put',
                 attachment_file: attachmentFile,
                 expense_category_id: parseInt(values.expense_category_id),

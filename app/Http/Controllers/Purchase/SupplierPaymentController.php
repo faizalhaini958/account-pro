@@ -58,7 +58,7 @@ class SupplierPaymentController extends Controller
         $validated = $request->validate([
             'supplier_id' => 'required|exists:suppliers,id',
             'bank_account_id' => 'required|exists:bank_accounts,id',
-            'date' => 'required|date',
+            'date' => 'required|date_format:Y-m-d',
             'reference_number' => 'required|string|max:50',
             'amount' => 'required|numeric|min:0.01',
             'notes' => 'nullable|string',

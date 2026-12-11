@@ -20,6 +20,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
 import { Trash2, Plus } from "lucide-react"
 import { formatCurrency } from "@/lib/format"
+import { toYmd } from "@/lib/date"
 
 const creditNoteSchema = z.object({
     customer_id: z.string().min(1, "Customer is required"),
@@ -53,7 +54,7 @@ export default function Edit({ creditNote, customers, products }: Props) {
         resolver: zodResolver(creditNoteSchema) as any,
         defaultValues: {
             customer_id: creditNote.customer_id.toString(),
-            date: creditNote.date,
+            date: toYmd(creditNote.date) ?? '',
             invoice_id: creditNote.invoice_id?.toString() || "",
             reason: creditNote.reason,
             notes: creditNote.notes,
@@ -99,7 +100,7 @@ export default function Edit({ creditNote, customers, products }: Props) {
 
     const onSubmit = (values: CreditNoteFormValues) => {
         import('@inertiajs/react').then(({ router }) => {
-            router.put(route('sales.credit-notes.update', creditNote.id), values as any)
+            router.put(route('sales.credit-notes.update', creditNote.id), { ...values, date: toYmd(values.date) } as any)
         })
     }
 

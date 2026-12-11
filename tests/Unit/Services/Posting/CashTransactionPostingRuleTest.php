@@ -17,8 +17,8 @@ class CashTransactionPostingRuleTest extends TestCase
         $accounts = $this->createMock(GLAccountResolver::class);
         $accounts->method('getAccount')->with('1101')->willReturn((new ChartOfAccount())->forceFill(['id' => 10]));
         $accounts->method('getAccountId')->willReturnMap([
-            ['sales_account', '4100', 40],
-            ['tax_payable', '2110', 21],
+            ['sales_account', 40],
+            ['tax_payable', 21],
         ]);
 
         $sale = (new CashTransaction())->forceFill([
@@ -39,7 +39,7 @@ class CashTransactionPostingRuleTest extends TestCase
     public function test_bank_cash_sale_uses_linked_gl_account(): void
     {
         $accounts = $this->createMock(GLAccountResolver::class);
-        $accounts->method('getAccountId')->with('sales_account', '4100')->willReturn(40);
+        $accounts->method('getAccountId')->with('sales_account')->willReturn(40);
 
         $sale = (new CashTransaction())->forceFill([
             'type' => 'cash_sale', 'payment_method' => 'bank_transfer',

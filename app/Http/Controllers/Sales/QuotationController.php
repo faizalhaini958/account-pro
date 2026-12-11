@@ -54,8 +54,8 @@ class QuotationController extends Controller
 
         $validated = $request->validate([
             'customer_id' => 'required|exists:customers,id',
-            'date' => 'required|date',
-            'valid_until' => 'nullable|date',
+            'date' => 'required|date_format:Y-m-d',
+            'valid_until' => 'nullable|date_format:Y-m-d',
             'items' => 'required|array|min:1',
             'items.*.description' => 'required|string',
             'items.*.quantity' => 'required|numeric|min:1',
@@ -175,8 +175,8 @@ class QuotationController extends Controller
 
         $validated = $request->validate([
             'customer_id' => 'required|exists:customers,id',
-            'date' => 'required|date',
-            'valid_until' => 'nullable|date',
+            'date' => 'required|date_format:Y-m-d',
+            'valid_until' => 'nullable|date_format:Y-m-d',
             'items' => 'required|array|min:1',
             'items.*.description' => 'required|string',
             'items.*.quantity' => 'required|numeric|min:1',

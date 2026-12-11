@@ -1,6 +1,6 @@
 "use client"
 
-import { Link, useForm as useInertiaForm } from "@inertiajs/react"
+import { Link, router } from "@inertiajs/react"
 import { useTranslation } from "react-i18next"
 import { ColumnDef } from "@tanstack/react-table"
 import { Badge } from "@/Components/ui/badge"
@@ -25,6 +25,7 @@ export type Receipt = {
     reference_number: string
     amount: number
     payment_method: string
+    status?: 'posted' | 'void'
     evidence_path?: string | null
     customer: {
         id: number
@@ -95,6 +96,13 @@ export const columns: ColumnDef<Receipt>[] = [
         }
     },
     {
+        accessorKey: "status",
+        header: () => "Status",
+        cell: ({ row }) => row.original.status === 'void'
+            ? <Badge variant="destructive">Batal / Void</Badge>
+            : <Badge variant="secondary">Posted</Badge>,
+    },
+    {
         accessorKey: "amount",
         header: ({ column }) => {
             const { t } = useTranslation()
@@ -117,11 +125,11 @@ export const columns: ColumnDef<Receipt>[] = [
 
 const ActionCell = ({ receipt }: { receipt: Receipt }) => {
     const { t } = useTranslation()
-    const { delete: destroy } = useInertiaForm({})
-
-    const handleDelete = () => {
-        if (confirm("Are you sure you want to delete this receipt?")) {
-            destroy(route("sales.receipts.destroy", receipt.id))
+    const handleVoid = () => {
+        // D4: receipts are voided (kept, GL reversed), never deleted.
+        const reason = window.prompt("Sebab batal resit ini? (Reason for voiding this receipt)")
+        if (reason && reason.trim()) {
+            router.post(route("sales.receipts.void", receipt.id), { reason: reason.trim() }, { preserveScroll: true })
         }
     }
 
@@ -144,10 +152,14 @@ const ActionCell = ({ receipt }: { receipt: Receipt }) => {
                         Download PDF
                     </a>
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={handleDelete} className="text-red-600 focus:text-red-600">
-                    Delete
-                </DropdownMenuItem>
+                {receipt.status !== 'void' && (
+                    <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onClick={handleVoid} className="text-red-600 focus:text-red-600">
+                            Batal / Void
+                        </DropdownMenuItem>
+                    </>
+                )}
             </DropdownMenuContent>
         </DropdownMenu>
     )

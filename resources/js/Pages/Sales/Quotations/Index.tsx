@@ -50,6 +50,7 @@ interface QuotationItem {
 
 import { CreateCustomerModal } from "@/Components/Sales/CreateCustomerModal"
 import { CreateProductModal } from "@/Components/Sales/CreateProductModal"
+import { toYmd } from "@/lib/date"
 
 export default function Index({ quotations, customers, products, tenant }: IndexProps) {
     const { t } = useTranslation()
@@ -64,7 +65,7 @@ export default function Index({ quotations, customers, products, tenant }: Index
     const [showCreateProductModal, setShowCreateProductModal] = useState(false)
     const [currentItemIndex, setCurrentItemIndex] = useState<number | null>(null)
 
-    const { data, setData, post, processing, errors, reset } = useForm({
+    const { data, setData, post, transform, processing, errors, reset } = useForm({
         customer_id: "",
         date: new Date(),
         valid_until: undefined as Date | undefined,
@@ -126,6 +127,8 @@ export default function Index({ quotations, customers, products, tenant }: Index
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
+        // Send local calendar dates; Date objects serialise as UTC (a day early before 08:00 MYT).
+        transform((d) => ({ ...d, date: toYmd(d.date), valid_until: toYmd(d.valid_until) }))
         post(route('sales.quotations.store'), {
             onSuccess: () => {
                 setOpen(false)

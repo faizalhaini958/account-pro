@@ -2,15 +2,17 @@
 
 namespace App\Services;
 
+use App\Contracts\MyInvoisGateway;
 use App\Models\EInvoiceDocument;
 use Illuminate\Support\Str;
 use App\Services\TenantContext;
 
 /**
- * Mock implementation of MyInvois API Gateway
- * Replace with actual API integration in production
+ * MOCK implementation of the MyInvois API: it fakes UUIDs and marks documents
+ * validated after 5 minutes. Nothing reaches LHDN. Only reachable when
+ * config('features.einvoice_submission') is on; replace with a real client (P3-12).
  */
-class MyInvoisGatewayService
+class MockMyInvoisGateway implements MyInvoisGateway
 {
     protected string $baseUrl;
     protected string $clientId;

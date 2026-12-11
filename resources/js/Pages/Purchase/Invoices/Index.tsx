@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils"
 import { format } from "date-fns"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/Components/ui/table"
 import { formatCurrency } from "@/lib/format"
+import { toYmd } from "@/lib/date"
 
 interface IndexProps {
     invoices: any
@@ -44,7 +45,7 @@ interface InvoiceItem {
 export default function Index({ invoices, suppliers, products }: IndexProps) {
     const { t } = useTranslation()
     const [open, setOpen] = useState(false)
-    const { data, setData, post, processing, errors, reset } = useForm({
+    const { data, setData, post, transform, processing, errors, reset } = useForm({
         supplier_id: "",
         reference_number: "",
         date: new Date(),
@@ -87,6 +88,8 @@ export default function Index({ invoices, suppliers, products }: IndexProps) {
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
+        // Send local calendar dates; Date objects serialise as UTC (a day early before 08:00 MYT).
+        transform((d) => ({ ...d, date: toYmd(d.date), due_date: toYmd(d.due_date) }))
         post(route('purchase.invoices.store'), {
             onSuccess: () => {
                 setOpen(false)

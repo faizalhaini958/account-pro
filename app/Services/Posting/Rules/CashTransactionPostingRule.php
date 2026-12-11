@@ -26,10 +26,7 @@ class CashTransactionPostingRule implements PostingRuleInterface
         }
 
         if ($transaction->isCashSale()) {
-            $salesAccountId = $this->accounts->getAccountId('sales_account', '4100');
-            if (!$salesAccountId) {
-                throw new RuntimeException('Configure a Sales Revenue account before posting this cash sale.');
-            }
+            $salesAccountId = $this->accounts->getAccountId('sales_account');
 
             $lines = [
                 ['account_id' => $paymentAccountId, 'debit' => $transaction->total, 'credit' => 0],
@@ -37,10 +34,7 @@ class CashTransactionPostingRule implements PostingRuleInterface
             ];
 
             if ($transaction->tax_amount > 0) {
-                $taxAccountId = $this->accounts->getAccountId('tax_payable', '2110');
-                if (!$taxAccountId) {
-                    throw new RuntimeException('Configure a tax payable account before posting a taxed cash sale.');
-                }
+                $taxAccountId = $this->accounts->getAccountId('tax_payable');
                 $lines[] = ['account_id' => $taxAccountId, 'debit' => 0, 'credit' => $transaction->tax_amount];
             }
 

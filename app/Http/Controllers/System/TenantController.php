@@ -61,6 +61,10 @@ class TenantController extends Controller
         $coa_liabilities = \App\Models\ChartOfAccount::where('tenant_id', $company->id)
             ->where('type', 'liability')
             ->get(['id', 'code', 'name']);
+        $coa_cogs = \App\Models\ChartOfAccount::where('tenant_id', $company->id)
+            ->whereIn('type', ['cogs', 'expense'])
+            ->orderBy('code')
+            ->get(['id', 'code', 'name']);
 
         // Get GL settings from tenant settings
         $settings = $company->settings ?? [];
@@ -93,15 +97,14 @@ class TenantController extends Controller
                 'signature_url' => $company->signature_url,
                 'signature_path' => $company->signature_path,
                 'signature_name' => $company->signature_name,
-                'gl_settings' => [
-                    'ar_account' => $glSettings['ar_account'] ?? '',
-                    'sales_account' => $glSettings['sales_account'] ?? '',
-                    'tax_account' => $glSettings['tax_account'] ?? '',
-                ],
+                'gl_settings' => collect(\App\Services\Posting\GLAccountResolver::CONFIGURABLE_ROLES)
+                    ->mapWithKeys(fn ($role) => [$role => (string) ($glSettings[$role] ?? '')])
+                    ->all(),
             ],
             'coa_assets' => $coa_assets,
             'coa_income' => $coa_income,
             'coa_liabilities' => $coa_liabilities,
+            'coa_cogs' => $coa_cogs,
         ]);
     }
 
@@ -134,10 +137,7 @@ class TenantController extends Controller
             'financial_year_start' => 'nullable|date',
             'sst_enabled' => 'boolean',
             'sst_rate' => 'nullable|numeric|min:0|max:100',
-            'gl_settings' => 'nullable|array',
-            'gl_settings.ar_account' => 'nullable|string',
-            'gl_settings.sales_account' => 'nullable|string',
-            'gl_settings.tax_account' => 'nullable|string',
+            ...\App\Services\Posting\GLAccountResolver::validationRules($company->id),
         ]);
 
         // Handle Logo Upload
@@ -178,10 +178,10 @@ class TenantController extends Controller
         }
 
         // Handle GL settings
-        $settings = $company->settings ?? [];
-        if (isset($validated['gl_settings'])) {
-            $settings['gl'] = $validated['gl_settings'];
-        }
+        $settings = \App\Services\Posting\GLAccountResolver::mergeSettings(
+            $company->settings ?? [],
+            $validated['gl_settings'] ?? null,
+        );
 
         $company->update([
             'name' => $validated['name'],
