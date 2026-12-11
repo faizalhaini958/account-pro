@@ -34,15 +34,26 @@ does not need them.
 | Git branch | `main` |
 | Auto deploy | RunCloud webhook on push |
 | Public path | `public` |
-| Deployment script | `bash scripts/runcloud-deploy.sh` |
+| Deployment script | the two lines below, with **enable deployment script** ticked |
 
-Put only that one line in RunCloud's Deployment Script box. Don't paste the file's
-contents: the script lives in the repo so that each deploy runs the version it was
-committed with. To force a PHP build, use
-`PHP_BIN=/RunCloud/Packages/php83rc/bin/php bash scripts/runcloud-deploy.sh`.
+RunCloud → Web Application → Git → Deployment script. RunCloud fetches on the webhook
+but does **not** merge, so the box must merge, then run the script from the repo:
+
+```
+git merge --ff-only
+bash scripts/runcloud-deploy.sh
+```
+
+Put only these two lines in the box; don't paste the script's contents. Merging first
+means each deploy runs the script version it was committed with. `--ff-only` stops the
+deploy if the server's checkout has local commits instead of making a merge commit.
+The script picks a PHP 8.2+ build itself, so RunCloud's "Replacer" isn't needed; to
+force one, use `PHP_BIN=/RunCloud/Packages/php83rc/bin/php bash scripts/runcloud-deploy.sh`.
+RunCloud stops the box after 10 minutes; a normal deploy takes a few.
 
 [scripts/runcloud-deploy.sh](scripts/runcloud-deploy.sh) runs, in order:
 
+0. (the box) `git merge --ff-only`
 1. `composer install --no-dev --optimize-autoloader`
 2. `npm ci`, `npm run i18n:check`, `npm run build` (`public/build` is not in git)
 3. Maintenance mode on, `php artisan migrate --force`

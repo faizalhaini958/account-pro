@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
-# RunCloud deployment script: RunCloud pulls `main` (git webhook) and then runs this
-# from the web app root. In RunCloud → Web Application → Git → Deployment Script, use:
+# RunCloud deployment script. RunCloud fetches `main` on the webhook but does not merge,
+# so the Deployment Script box in RunCloud (Web Application → Git → Deployment script,
+# with "enable deployment script" ticked) must merge first and then call this file:
 #
+#   git merge --ff-only
 #   bash scripts/runcloud-deploy.sh
+#
+# Merging first means each deploy runs the version of this script it was committed with.
+# RunCloud runs the box from the web app root and stops it after 10 minutes.
 #
 # PHP: PHP_BIN if set, else `php` if it is 8.2+, else RunCloud's newest PHP 8.2+ build.
 # Node: nvm's default Node if nvm is installed for this user, else `node` on PATH.
