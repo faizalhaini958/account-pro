@@ -26,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'permission' => \App\Http\Middleware\CheckPermission::class,
             'super-admin' => \App\Http\Middleware\SuperAdminMiddleware::class,
+            'module' => \App\Http\Middleware\EnsureModuleEnabled::class,
             'subscription.active' => \App\Http\Middleware\EnsureSubscriptionActive::class,
         ]);
 

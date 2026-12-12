@@ -30,6 +30,7 @@ import {
     ChevronRight,
     Shield,
     FileText,
+    ToggleRight,
 } from "lucide-react";
 import {
     Sidebar,
@@ -92,6 +93,11 @@ function AdminSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             title: "Payment Gateways",
             url: "/admin/settings/payment-gateways",
             icon: CreditCard,
+        },
+        {
+            title: "Modules",
+            url: "/admin/settings/modules",
+            icon: ToggleRight,
         },
     ];
 

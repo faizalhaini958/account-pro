@@ -88,12 +88,14 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
         Route::resource('quotations', \App\Http\Controllers\Sales\QuotationController::class)->except(['create'])->permissions('sales');
         Route::resource('delivery-orders', \App\Http\Controllers\Sales\DeliveryOrderController::class)->except(['create', 'show'])->permissions('sales');
 
-        Route::get('credit-notes/{creditNote}/pdf', [\App\Http\Controllers\Sales\CreditNoteController::class, 'pdf'])->name('credit-notes.pdf');
-        // D9: posting and voiding need .approve
-        Route::post('credit-notes/{creditNote}/post', [\App\Http\Controllers\Sales\CreditNoteController::class, 'post'])->middleware('permission:sales.approve')->name('credit-notes.post');
-        Route::post('credit-notes/{creditNote}/void', [\App\Http\Controllers\Sales\CreditNoteController::class, 'void'])->middleware('permission:sales.approve')->name('credit-notes.void');
         Route::get('delivery-orders/{deliveryOrder}/pdf', [\App\Http\Controllers\Sales\DeliveryOrderController::class, 'pdf'])->name('delivery-orders.pdf');
-        Route::resource('credit-notes', \App\Http\Controllers\Sales\CreditNoteController::class)->except(['create', 'show'])->permissions('sales');
+        Route::middleware('module:credit_notes')->group(function () {
+            Route::get('credit-notes/{creditNote}/pdf', [\App\Http\Controllers\Sales\CreditNoteController::class, 'pdf'])->name('credit-notes.pdf');
+            // D9: posting and voiding need .approve
+            Route::post('credit-notes/{creditNote}/post', [\App\Http\Controllers\Sales\CreditNoteController::class, 'post'])->middleware('permission:sales.approve')->name('credit-notes.post');
+            Route::post('credit-notes/{creditNote}/void', [\App\Http\Controllers\Sales\CreditNoteController::class, 'void'])->middleware('permission:sales.approve')->name('credit-notes.void');
+            Route::resource('credit-notes', \App\Http\Controllers\Sales\CreditNoteController::class)->except(['create', 'show'])->permissions('sales');
+        });
 
         Route::resource('customers', \App\Http\Controllers\Master\CustomerController::class)->except(['create', 'show'])->permissions('sales');
     });
@@ -136,17 +138,21 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
         Route::resource('expense-categories', \App\Http\Controllers\Purchase\ExpenseCategoryController::class)->except(['create', 'show'])->permissions('purchases');
         Route::resource('expenses', \App\Http\Controllers\Purchase\ExpenseController::class)->except(['create', 'show'])->permissions('purchases');
 
-        Route::post('invoices/{purchaseInvoice}/post', [\App\Http\Controllers\Purchase\PurchaseInvoiceController::class, 'markAsPosted'])->middleware('permission:purchases.approve')->name('invoices.post');
-        Route::post('invoices/{purchaseInvoice}/void', [\App\Http\Controllers\Purchase\PurchaseInvoiceController::class, 'markAsVoid'])->middleware('permission:purchases.approve')->name('invoices.void');
         // Parameter names must match the controllers' $purchaseInvoice / $supplierPayment, or Laravel injects an empty model.
-        Route::resource('invoices', \App\Http\Controllers\Purchase\PurchaseInvoiceController::class)
-            ->parameters(['invoices' => 'purchaseInvoice'])
-            ->except(['create', 'show'])
-            ->permissions('purchases');
-        Route::resource('payments', \App\Http\Controllers\Purchase\SupplierPaymentController::class)
-            ->parameters(['payments' => 'supplierPayment'])
-            ->except(['create', 'edit', 'update'])
-            ->permissions('purchases');
+        Route::middleware('module:bills')->group(function () {
+            Route::post('invoices/{purchaseInvoice}/post', [\App\Http\Controllers\Purchase\PurchaseInvoiceController::class, 'markAsPosted'])->middleware('permission:purchases.approve')->name('invoices.post');
+            Route::post('invoices/{purchaseInvoice}/void', [\App\Http\Controllers\Purchase\PurchaseInvoiceController::class, 'markAsVoid'])->middleware('permission:purchases.approve')->name('invoices.void');
+            Route::resource('invoices', \App\Http\Controllers\Purchase\PurchaseInvoiceController::class)
+                ->parameters(['invoices' => 'purchaseInvoice'])
+                ->except(['create', 'show'])
+                ->permissions('purchases');
+        });
+        Route::middleware('module:payments')->group(function () {
+            Route::resource('payments', \App\Http\Controllers\Purchase\SupplierPaymentController::class)
+                ->parameters(['payments' => 'supplierPayment'])
+                ->except(['create', 'edit', 'update'])
+                ->permissions('purchases');
+        });
     });
 
     // Accounting Module
@@ -189,7 +195,7 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
     });
 
     // e-Invoice Module
-    Route::prefix('einvoice')->name('einvoice.')->middleware('permission:sales.view')->group(function () {
+    Route::prefix('einvoice')->name('einvoice.')->middleware(['module:einvoice', 'permission:sales.view'])->group(function () {
         Route::get('/', [\App\Http\Controllers\EInvoiceController::class, 'index'])->name('index');
         Route::get('/settings', [\App\Http\Controllers\EInvoiceController::class, 'settings'])->name('settings');
         Route::post('/settings', [\App\Http\Controllers\EInvoiceController::class, 'updateSettings'])->middleware('permission:settings.edit')->name('settings.update');
@@ -220,7 +226,7 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
     });
 
     // Asset Management Module
-    Route::prefix('assets')->name('assets.')->middleware('permission:assets.view')->group(function () {
+    Route::prefix('assets')->name('assets.')->middleware(['module:assets', 'permission:assets.view'])->group(function () {
         // Asset List and Create (must be before wildcard routes)
         Route::get('/', [\App\Http\Controllers\Assets\AssetController::class, 'index'])->name('index');
         Route::get('/create', [\App\Http\Controllers\Assets\AssetController::class, 'create'])->middleware('permission:assets.create')->name('create');
@@ -290,6 +296,10 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
         Route::get('/settings/smtp', [\App\Http\Controllers\Admin\SmtpSettingsController::class, 'index'])->name('settings.smtp');
         Route::post('/settings/smtp', [\App\Http\Controllers\Admin\SmtpSettingsController::class, 'update'])->name('settings.smtp.update');
         Route::post('/settings/smtp/test', [\App\Http\Controllers\Admin\SmtpSettingsController::class, 'test'])->name('settings.smtp.test');
+
+        // Module switches (site-wide)
+        Route::get('/settings/modules', [\App\Http\Controllers\Admin\ModuleSettingsController::class, 'index'])->name('settings.modules');
+        Route::post('/settings/modules', [\App\Http\Controllers\Admin\ModuleSettingsController::class, 'update'])->name('settings.modules.update');
 
         // Email Templates
         Route::get('/email-templates', [\App\Http\Controllers\Admin\EmailTemplateController::class, 'index'])->name('email-templates.index');

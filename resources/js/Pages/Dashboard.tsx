@@ -1,4 +1,5 @@
 import DashboardLayout from '@/Layouts/DashboardLayout';
+import { useModules } from '@/hooks/use-modules';
 import { Head } from '@inertiajs/react';
 import { StatCard } from '@/Components/StatCard';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card';
@@ -40,6 +41,7 @@ interface DashboardProps {
 
 export default function Dashboard({ metrics, chartData, recentInvoices }: DashboardProps) {
     const { t, i18n } = useTranslation();
+    const { moduleEnabled } = useModules();
 
     const formatCurrency = (amount: number) => {
         const locale = i18n.language === 'ms' ? 'ms-MY' : 'en-MY';
@@ -201,13 +203,15 @@ export default function Dashboard({ metrics, chartData, recentInvoices }: Dashbo
                                 <FileText className="h-5 w-5 text-blue-600" />
                                 <span className="font-medium">{t('sales.invoices')}</span>
                             </Link>
-                            <Link
-                                href={route('purchase.invoices.index')}
-                                className="flex items-center gap-2 p-3 rounded-lg border hover:bg-accent transition-colors"
-                            >
-                                <FileText className="h-5 w-5 text-orange-600" />
-                                <span className="font-medium">{t('purchases.invoices')}</span>
-                            </Link>
+                            {moduleEnabled('bills') && (
+                                <Link
+                                    href={route('purchase.invoices.index')}
+                                    className="flex items-center gap-2 p-3 rounded-lg border hover:bg-accent transition-colors"
+                                >
+                                    <FileText className="h-5 w-5 text-orange-600" />
+                                    <span className="font-medium">{t('purchases.invoices')}</span>
+                                </Link>
+                            )}
                             <Link
                                 href={route('sales.receipts.index')}
                                 className="flex items-center gap-2 p-3 rounded-lg border hover:bg-accent transition-colors"

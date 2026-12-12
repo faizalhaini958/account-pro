@@ -52,6 +52,8 @@ class HandleInertiaRequests extends Middleware
             'features' => [
                 'einvoice_submission' => (bool) config('features.einvoice_submission'),
             ],
+            // Site-wide module switches (Admin > Modules); the menus hide what is off.
+            'modules' => fn () => \App\Support\Modules::states(),
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),

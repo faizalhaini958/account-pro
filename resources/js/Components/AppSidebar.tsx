@@ -47,6 +47,7 @@ import { Separator } from "@/Components/ui/separator"
 import { TenantSwitcher } from "./TenantSwitcher"
 import { NavUser } from "./NavUser"
 import { usePermissions } from "@/hooks/use-permissions"
+import { useModules, type ModuleKey } from "@/hooks/use-modules"
 
 
 // ... existing imports ...
@@ -58,6 +59,7 @@ interface SubMenuItem {
     title: string;
     url: string;
     permission?: Permission;
+    module?: ModuleKey;
 }
 
 interface MenuItem {
@@ -65,6 +67,7 @@ interface MenuItem {
     url: string;
     icon: React.ElementType;
     permission?: Permission;
+    module?: ModuleKey;
     isActive?: boolean;
     items?: SubMenuItem[];
 }
@@ -76,6 +79,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     const { url, props: pageProps } = usePage<any>();
     const user = pageProps.auth.user;
     const { can, canAccessModule } = usePermissions();
+    const { moduleEnabled } = useModules();
 
     // Menu items with permission requirements
     const items = {
@@ -102,7 +106,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                     { title: t('sales.invoices'), url: "/sales/invoices", permission: 'sales.view' as Permission },
                     { title: t('cashTransactions.cashSales'), url: "/sales/cash-transactions?type=cash_sale", permission: 'sales.view' as Permission },
                     { title: t('sales.receipts'), url: "/sales/receipts", permission: 'sales.view' as Permission },
-                    { title: t('sales.creditNotes'), url: "/sales/credit-notes", permission: 'sales.view' as Permission },
+                    { title: t('sales.creditNotes'), url: "/sales/credit-notes", permission: 'sales.view' as Permission, module: 'credit_notes' },
                     { title: t('sales.deliveryOrders'), url: "/sales/delivery-orders", permission: 'sales.view' as Permission },
                     { title: t('sales.customers'), url: "/sales/customers", permission: 'sales.view' as Permission },
                 ],
@@ -113,9 +117,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 icon: Package,
                 permission: 'purchases.view' as Permission,
                 items: [
-                    { title: t('purchases.bills'), url: "/purchase/invoices", permission: 'purchases.view' as Permission },
+                    { title: t('purchases.bills'), url: "/purchase/invoices", permission: 'purchases.view' as Permission, module: 'bills' },
                     { title: t('purchases.expenses'), url: "/purchase/expenses", permission: 'purchases.view' as Permission },
-                    { title: t('purchases.payments'), url: "/purchase/payments", permission: 'purchases.view' as Permission },
+                    { title: t('purchases.payments'), url: "/purchase/payments", permission: 'purchases.view' as Permission, module: 'payments' },
                     { title: t('purchases.suppliers'), url: "/purchase/suppliers", permission: 'purchases.view' as Permission },
                     { title: t('purchases.expenseCategories'), url: "/purchase/expense-categories", permission: 'purchases.view' as Permission },
                 ],
@@ -147,6 +151,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             {
                 title: t('nav.assets'),
                 url: "/assets",
+                module: 'assets',
                 icon: Landmark,
                 permission: 'assets.view' as Permission,
                 items: [
@@ -160,6 +165,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             {
                 title: t('nav.einvoice'),
                 url: "/einvoice",
+                module: 'einvoice',
                 icon: Receipt,
                 permission: 'sales.view' as Permission,
             },
@@ -191,13 +197,16 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         ] as MenuItem[],
     }
 
-    // Filter menu items based on permissions
+    // Filter menu items based on permissions and the site-wide module switches
+    const visible = (item: { permission?: Permission; module?: ModuleKey }) =>
+        (!item.permission || can(item.permission)) && (!item.module || moduleEnabled(item.module));
+
     const filterMenuItems = (menuItems: MenuItem[]): MenuItem[] => {
         return menuItems
-            .filter(item => !item.permission || can(item.permission))
+            .filter(visible)
             .map(item => ({
                 ...item,
-                items: item.items?.filter(subItem => !subItem.permission || can(subItem.permission))
+                items: item.items?.filter(visible)
             }))
             .filter(item => !item.items || item.items.length > 0);
     };
