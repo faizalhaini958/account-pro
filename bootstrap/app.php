@@ -11,6 +11,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->trustProxies(
+            at: \App\Support\TrustedProxies::all(),
+            headers: \Illuminate\Http\Request::HEADER_X_FORWARDED_FOR | \Illuminate\Http\Request::HEADER_X_FORWARDED_PROTO,
+        );
         $middleware->validateCsrfTokens(except: ['checkout/callback/*']);
         $middleware->web(append: [
             \App\Http\Middleware\HandleInertiaRequests::class,
