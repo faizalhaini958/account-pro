@@ -39,19 +39,24 @@ class DashboardController extends Controller
             ->whereRaw('current_stock <= COALESCE(reorder_level, 10)')
             ->count();
 
-        // 5. Sales Trend (Last 7 Days)
-        $chartData = Invoice::selectRaw('DATE(date) as date, SUM(total) as total')
-            ->where('date', '>=', Carbon::now()->subDays(6))
+        // 5. Sales Trend (Last 7 Days): every day is listed, with 0 for a day without sales,
+        // so the chart always has seven bars (a week without invoices used to render nothing).
+        $trendStart = $today->copy()->subDays(6);
+        $totals = Invoice::selectRaw('DATE(date) as day, SUM(total) as total')
+            ->whereDate('date', '>=', $trendStart)
+            ->whereDate('date', '<=', $today)
             ->where('status', '!=', 'void')
-            ->groupBy('date')
-            ->orderBy('date')
-            ->get()
-            ->map(function ($item) {
-                return [
-                    'date' => Carbon::parse($item->date)->format('D, d M'),
-                    'total' => (float) $item->total,
-                ];
-            });
+            ->groupByRaw('DATE(date)')
+            ->pluck('total', 'day');
+
+        $chartData = collect(range(0, 6))->map(function (int $offset) use ($trendStart, $totals) {
+            $day = $trendStart->copy()->addDays($offset)->toDateString();
+
+            return [
+                'date' => $day,
+                'total' => round((float) ($totals[$day] ?? 0), 2),
+            ];
+        });
 
         // 6. Recent Invoices
         $recentInvoices = Invoice::with('customer')

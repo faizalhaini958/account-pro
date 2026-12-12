@@ -4,7 +4,8 @@ import { Head } from '@inertiajs/react';
 import { StatCard } from '@/Components/StatCard';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card';
 import { DollarSign, TrendingUp, TrendingDown, Package, FileText } from 'lucide-react';
-import { format } from "date-fns";
+import { format, parseISO } from "date-fns";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
     Table,
     TableBody,
@@ -63,7 +64,10 @@ export default function Dashboard({ metrics, chartData, recentInvoices }: Dashbo
         return colors[status] || 'bg-gray-100 text-gray-800';
     };
 
-    const maxSales = Math.max(...chartData.map(d => d.total), 1);
+    const weekTotal = chartData.reduce((sum, d) => sum + d.total, 0);
+    const hasSales = chartData.some(d => d.total > 0);
+    const compactCurrency = (amount: number) =>
+        'RM ' + new Intl.NumberFormat('en-MY', { notation: 'compact', maximumFractionDigits: 1 }).format(amount);
 
     return (
         <DashboardLayout header={t('nav.dashboard')}>
@@ -118,21 +122,48 @@ export default function Dashboard({ metrics, chartData, recentInvoices }: Dashbo
                             <CardDescription>{t('dashboard.last7Days')}</CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <div className="space-y-2">
-                                {chartData.map((item, index) => (
-                                    <div key={index} className="flex items-center gap-2">
-                                        <div className="w-20 text-sm text-muted-foreground">{item.date}</div>
-                                        <div className="flex-1">
-                                            <div className="h-8 bg-blue-100 rounded" style={{ width: `${(item.total / maxSales) * 100}%` }}>
-                                                <div className="h-full bg-blue-500 rounded flex items-center justify-end pr-2">
-                                                    <span className="text-xs text-white font-medium">
-                                                        {formatCurrency(item.total)}
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </div>
+                            <p className="mb-4 text-2xl font-bold">
+                                {t('dashboard.weekTotal', { amount: formatCurrency(weekTotal) })}
+                            </p>
+                            <div className="relative h-[240px]">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <BarChart data={chartData} margin={{ top: 4, right: 4, left: 4, bottom: 0 }}>
+                                        <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
+                                        <XAxis
+                                            dataKey="date"
+                                            tickLine={false}
+                                            axisLine={false}
+                                            tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
+                                            tickFormatter={(d: string) => format(parseISO(d), 'EEE d')}
+                                        />
+                                        <YAxis
+                                            width={56}
+                                            tickLine={false}
+                                            axisLine={false}
+                                            allowDecimals={false}
+                                            domain={[0, hasSales ? 'auto' : 100]}
+                                            tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
+                                            tickFormatter={(v: number) => compactCurrency(v)}
+                                        />
+                                        <Tooltip
+                                            cursor={{ fill: 'hsl(var(--muted))' }}
+                                            contentStyle={{
+                                                background: 'hsl(var(--popover))',
+                                                border: '1px solid hsl(var(--border))',
+                                                borderRadius: 8,
+                                                color: 'hsl(var(--popover-foreground))',
+                                            }}
+                                            labelFormatter={(d) => format(parseISO(String(d)), 'EEEE, d MMM yyyy')}
+                                            formatter={(value) => [formatCurrency(Number(value) || 0), t('dashboard.salesTrend')]}
+                                        />
+                                        <Bar dataKey="total" fill="#2563eb" radius={[4, 4, 0, 0]} maxBarSize={48} />
+                                    </BarChart>
+                                </ResponsiveContainer>
+                                {!hasSales && (
+                                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                                        <p className="text-sm text-muted-foreground">{t('dashboard.noSalesLast7Days')}</p>
                                     </div>
-                                ))}
+                                )}
                             </div>
                         </CardContent>
                     </Card>
