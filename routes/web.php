@@ -220,9 +220,7 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
         // D10: store is decided in the controller (inventory.create, or sales.create for non-stock items).
         Route::resource('products', \App\Http\Controllers\Master\ProductController::class)->except(['create', 'show'])->permissions('inventory', ['store' => null]);
         Route::resource('categories', \App\Http\Controllers\Master\ProductCategoryController::class)->parameters(['categories' => 'category'])->except(['create', 'show'])->permissions('inventory');
-        Route::get('movements', function () {
-            return Inertia::render('Inventory/Movements/Index');
-        })->name('movements.index');
+        Route::get('movements', [\App\Http\Controllers\Inventory\StockMovementController::class, 'index'])->name('movements.index');
     });
 
     // Asset Management Module
