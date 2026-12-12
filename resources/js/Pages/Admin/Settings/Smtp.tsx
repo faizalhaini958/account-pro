@@ -20,7 +20,6 @@ import {
     CheckCircle2,
     Loader2,
 } from 'lucide-react';
-import { useState } from 'react';
 
 interface SmtpSettings {
     mail_driver: string;
@@ -38,9 +37,6 @@ interface SmtpPageProps {
 }
 
 export default function SmtpSettingsPage({ settings }: SmtpPageProps) {
-    const [testEmail, setTestEmail] = useState('');
-    const [testing, setTesting] = useState(false);
-
     const { data, setData, post, processing, errors, reset } = useForm({
         mail_driver: settings.mail_driver,
         mail_host: settings.mail_host,
@@ -63,7 +59,6 @@ export default function SmtpSettingsPage({ settings }: SmtpPageProps) {
 
     const handleTest = (e: React.FormEvent) => {
         e.preventDefault();
-        testForm.setData('test_email', testEmail);
         testForm.post(route('admin.settings.smtp.test'), {
             preserveScroll: true,
         });
@@ -128,11 +123,14 @@ export default function SmtpSettingsPage({ settings }: SmtpPageProps) {
                                             <SelectValue placeholder="Select encryption" />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="tls">TLS</SelectItem>
-                                            <SelectItem value="ssl">SSL</SelectItem>
+                                            <SelectItem value="tls">STARTTLS (port 587)</SelectItem>
+                                            <SelectItem value="ssl">SSL/TLS (port 465)</SelectItem>
                                             <SelectItem value="null">None</SelectItem>
                                         </SelectContent>
                                     </Select>
+                                    <p className="text-xs text-muted-foreground">
+                                        Port 465 always uses SSL/TLS. STARTTLS fails instead of sending unencrypted.
+                                    </p>
                                     {errors.mail_encryption && (
                                         <p className="text-sm text-destructive">{errors.mail_encryption}</p>
                                     )}
@@ -267,11 +265,14 @@ export default function SmtpSettingsPage({ settings }: SmtpPageProps) {
                             <div className="flex-1">
                                 <Input
                                     type="email"
-                                    value={testEmail}
-                                    onChange={(e) => setTestEmail(e.target.value)}
+                                    value={testForm.data.test_email}
+                                    onChange={(e) => testForm.setData('test_email', e.target.value)}
                                     placeholder="Enter email to send test"
                                     required
                                 />
+                                {testForm.errors.test_email && (
+                                    <p className="mt-2 text-sm text-destructive">{testForm.errors.test_email}</p>
+                                )}
                             </div>
                             <Button type="submit" variant="secondary" disabled={testForm.processing}>
                                 {testForm.processing ? (
@@ -296,10 +297,10 @@ export default function SmtpSettingsPage({ settings }: SmtpPageProps) {
                     <AlertTitle>Common SMTP Settings</AlertTitle>
                     <AlertDescription>
                         <ul className="mt-2 space-y-1 text-sm">
-                            <li><strong>Gmail:</strong> smtp.gmail.com, Port 587, TLS (requires App Password)</li>
-                            <li><strong>Office 365:</strong> smtp.office365.com, Port 587, TLS</li>
-                            <li><strong>Mailgun:</strong> smtp.mailgun.org, Port 587, TLS</li>
-                            <li><strong>Amazon SES:</strong> email-smtp.[region].amazonaws.com, Port 587, TLS</li>
+                            <li><strong>Gmail:</strong> smtp.gmail.com, Port 587, STARTTLS (requires App Password)</li>
+                            <li><strong>Office 365:</strong> smtp.office365.com, Port 587, STARTTLS</li>
+                            <li><strong>Mailgun:</strong> smtp.mailgun.org, Port 587, STARTTLS</li>
+                            <li><strong>Amazon SES:</strong> email-smtp.[region].amazonaws.com, Port 587, STARTTLS</li>
                         </ul>
                     </AlertDescription>
                 </Alert>

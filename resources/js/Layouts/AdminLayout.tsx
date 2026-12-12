@@ -14,7 +14,8 @@ import {
     SidebarTrigger,
 } from "@/Components/ui/sidebar";
 import { Link, usePage } from "@inertiajs/react";
-import { PropsWithChildren, ReactNode } from "react";
+import { PropsWithChildren, ReactNode, useEffect } from "react";
+import { useToast } from "@/hooks/use-toast";
 import { Toaster } from "@/Components/ui/toaster";
 import { ThemeToggle } from "@/Components/ThemeToggle";
 import { Badge } from "@/Components/ui/badge";
@@ -166,6 +167,20 @@ function AdminSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 export default function AdminLayout({ children, header }: PropsWithChildren<AdminLayoutProps>) {
     const { props: pageProps } = usePage<any>();
     const isImpersonating = pageProps.impersonating;
+    const flash = pageProps.flash;
+    const { toast } = useToast();
+
+    useEffect(() => {
+        if (flash?.success) {
+            toast({ title: "Success", description: flash.success });
+        }
+        if (flash?.warning) {
+            toast({ title: "Warning", description: flash.warning });
+        }
+        if (flash?.error) {
+            toast({ title: "Error", description: flash.error, variant: "destructive" });
+        }
+    }, [flash, toast]);
 
     return (
         <SidebarProvider>

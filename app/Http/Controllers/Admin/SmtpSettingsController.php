@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\SystemSetting;
+use App\Support\MailSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
@@ -88,16 +89,8 @@ class SmtpSettingsController extends Controller
             // Apply settings temporarily for testing
             $settings = SystemSetting::getGroup('smtp');
 
-            config([
-                'mail.default' => $settings['mail_driver'] ?? 'smtp',
-                'mail.mailers.smtp.host' => $settings['mail_host'] ?? '',
-                'mail.mailers.smtp.port' => $settings['mail_port'] ?? 587,
-                'mail.mailers.smtp.username' => $settings['mail_username'] ?? '',
-                'mail.mailers.smtp.password' => $settings['mail_password'] ?? '',
-                'mail.mailers.smtp.encryption' => $settings['mail_encryption'] ?? 'tls',
-                'mail.from.address' => $settings['mail_from_address'] ?? '',
-                'mail.from.name' => $settings['mail_from_name'] ?? config('app.name'),
-            ]);
+            // Short timeout: a blocked port should fail here, not hang the request.
+            MailSettings::apply($settings, timeout: 20);
 
             Mail::raw('This is a test email from Buku Kira to verify SMTP settings.', function ($message) use ($validated, $settings) {
                 $message->to($validated['test_email'])
@@ -105,8 +98,18 @@ class SmtpSettingsController extends Controller
                     ->subject('Buku Kira - SMTP Test Email');
             });
 
-            return back()->with('success', 'Test email sent successfully! Please check your inbox.');
-        } catch (\Exception $e) {
+            $driver = config('mail.default');
+
+            if ($driver !== 'smtp') {
+                return back()->with('success', $driver === 'log'
+                    ? 'Mail driver is "Log": the test email was written to storage/logs/laravel.log, not sent. Choose SMTP to send real email.'
+                    : "Test email handed to the \"{$driver}\" driver. Please check your inbox.");
+            }
+
+            return back()->with('success', 'The SMTP server accepted the test email. If it does not arrive, check the spam folder and the domain\'s SPF/DKIM records.');
+        } catch (\Throwable $e) {
+            report($e);
+
             return back()->with('error', 'Failed to send test email: '.$e->getMessage());
         }
     }
