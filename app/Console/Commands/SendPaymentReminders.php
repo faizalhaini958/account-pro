@@ -7,9 +7,11 @@ use App\Models\DocumentDelivery;
 use App\Models\Invoice;
 use App\Models\ReminderTask;
 use App\Models\Tenant;
+use App\Notifications\WhatsAppRemindersWaitingNotification;
 use App\Services\Messaging\MessageTemplates;
 use App\Services\Messaging\ReminderPolicy;
 use App\Services\Sharing\DocumentShareService;
+use App\Services\SubscriptionLimitService;
 use App\Services\TenantContext;
 use App\Support\DocumentLocale;
 use Carbon\CarbonInterface;
@@ -25,6 +27,9 @@ use Illuminate\Support\Facades\Mail;
  *   date (ReminderPolicy). One reminder per offset; a missed day catches up with the latest only.
  * - Channel per customer: email is queued now with a fresh customer link; WhatsApp becomes a
  *   reminder task for a person to send (wa.me needs a click, G2-03); "none" is skipped.
+ * - G2-03: WhatsApp tasks only on paid plans (DG-11); elsewhere WhatsApp customers get nothing and
+ *   "both" gets email. Open tasks expire after 7 days or once the invoice is settled. The owner gets
+ *   one email after the run when WhatsApp reminders are waiting (setting, default on).
  * - Wording from the company's message templates, in the customer's language.
  * - Not on the invoice's own date (it may not have been sent yet), and not within 24 hours of the
  *   user sending it (email, WhatsApp, link): the reminder waits for the next run.
@@ -37,8 +42,10 @@ class SendPaymentReminders extends Command
 
     protected $description = 'Send payment reminders (email now, WhatsApp as tasks) on each company\'s schedule';
 
-    public function __construct(private readonly DocumentShareService $shares)
-    {
+    public function __construct(
+        private readonly DocumentShareService $shares,
+        private readonly SubscriptionLimitService $limits,
+    ) {
         parent::__construct();
     }
 
@@ -51,6 +58,10 @@ class SendPaymentReminders extends Command
             ->get()
             ->filter(fn (Tenant $tenant) => ReminderPolicy::enabled($tenant));
 
+        if (! $this->option('dry-run')) {
+            $this->expireTasks();
+        }
+
         $totals = ['email' => 0, 'whatsapp' => 0];
 
         foreach ($tenants as $tenant) {
@@ -58,6 +69,10 @@ class SendPaymentReminders extends Command
             $this->line("{$tenant->name} (#{$tenant->id}): {$counts['email']} email(s), {$counts['whatsapp']} WhatsApp task(s)");
             $totals['email'] += $counts['email'];
             $totals['whatsapp'] += $counts['whatsapp'];
+
+            if (! $this->option('dry-run')) {
+                TenantContext::run($tenant, fn () => $this->notifyOwner($tenant));
+            }
         }
 
         $verb = $this->option('dry-run') ? 'Would queue' : 'Queued';
@@ -73,6 +88,7 @@ class SendPaymentReminders extends Command
         $today = now()->startOfDay();
         $schedule = ReminderPolicy::schedule($tenant);
         $attachPdf = ReminderPolicy::attachPdf($tenant);
+        $whatsappQueue = ReminderPolicy::whatsappQueueAvailable($tenant);
 
         Invoice::query()
             ->whereIn('status', ['posted', 'partial'])
@@ -82,7 +98,7 @@ class SendPaymentReminders extends Command
             ->whereDate('due_date', '<=', $today->copy()->subDays(min($schedule)))
             ->with(['customer', 'tenant'])
             ->orderBy('id')
-            ->each(function (Invoice $invoice) use ($today, $schedule, $attachPdf, &$counts) {
+            ->each(function (Invoice $invoice) use ($today, $schedule, $attachPdf, $whatsappQueue, &$counts) {
                 $daysFromDue = (int) $invoice->due_date->copy()->startOfDay()->diffInDays($today, false);
                 $offset = ReminderPolicy::milestoneFor($schedule, $daysFromDue);
 
@@ -97,7 +113,7 @@ class SendPaymentReminders extends Command
 
                 $channel = ReminderPolicy::channelFor($customer);
                 $email = in_array($channel, ['email', 'both'], true) && filled($customer->email) ? $customer->email : null;
-                $whatsapp = in_array($channel, ['whatsapp', 'both'], true);
+                $whatsapp = $whatsappQueue && in_array($channel, ['whatsapp', 'both'], true);
 
                 if (! $email && ! $whatsapp) {
                     // "none", or email chosen but no address. The offset isn't marked, so a later change applies.
@@ -189,6 +205,44 @@ class SendPaymentReminders extends Command
                 'status' => ReminderTask::STATUS_OPEN,
             ],
         );
+    }
+
+    /**
+     * Open tasks for settled invoices (paid, void, nothing outstanding) and tasks nobody sent within
+     * TASK_LIFETIME_DAYS are skipped, so the list only holds what is still worth sending. All companies,
+     * including those that have since switched reminders off.
+     */
+    private function expireTasks(): void
+    {
+        [$settled, $expired] = TenantContext::bypass(function () {
+            $open = fn () => ReminderTask::where('status', ReminderTask::STATUS_OPEN);
+
+            return [
+                $open()->whereHas('invoice', fn ($q) => $q->where(fn ($q) => $q->whereNotIn('status', ['posted', 'partial'])->orWhere('outstanding_amount', '<=', 0)))
+                    ->update(['status' => ReminderTask::STATUS_SKIPPED, 'skip_reason' => 'settled', 'actioned_at' => now()]),
+                $open()->whereDate('due_on', '<', now()->subDays(ReminderPolicy::TASK_LIFETIME_DAYS)->toDateString())
+                    ->update(['status' => ReminderTask::STATUS_SKIPPED, 'skip_reason' => 'expired', 'actioned_at' => now()]),
+            ];
+        });
+
+        if ($settled || $expired) {
+            $this->line("Skipped {$settled} WhatsApp task(s) for settled invoices and {$expired} older than ".ReminderPolicy::TASK_LIFETIME_DAYS.' days.');
+        }
+    }
+
+    /** One email to the owner when WhatsApp reminders are waiting (Settings → Reminders, default on). */
+    private function notifyOwner(Tenant $tenant): void
+    {
+        if (! ReminderPolicy::whatsappDigest($tenant) || ! ReminderPolicy::whatsappQueueAvailable($tenant)) {
+            return;
+        }
+
+        $open = ReminderTask::where('status', ReminderTask::STATUS_OPEN)->count();
+        $owner = $this->limits->getTenantOwner($tenant);
+
+        if ($open > 0 && $owner?->email) {
+            $owner->notify(new WhatsAppRemindersWaitingNotification($tenant, $open));
+        }
     }
 
     /** Sends by a person (not earlier reminders, which the schedule already spaces out). */

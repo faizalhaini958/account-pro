@@ -3,7 +3,7 @@ import { useModules } from '@/hooks/use-modules';
 import { Head } from '@inertiajs/react';
 import { StatCard } from '@/Components/StatCard';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card';
-import { DollarSign, TrendingUp, TrendingDown, Package, FileText } from 'lucide-react';
+import { DollarSign, TrendingUp, TrendingDown, Package, FileText, MessageCircle } from 'lucide-react';
 import { format, parseISO } from "date-fns";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
@@ -38,9 +38,10 @@ interface DashboardProps {
         total: number;
         status: string;
     }>;
+    whatsappReminders: number | null;
 }
 
-export default function Dashboard({ metrics, chartData, recentInvoices }: DashboardProps) {
+export default function Dashboard({ metrics, chartData, recentInvoices, whatsappReminders }: DashboardProps) {
     const { t, i18n } = useTranslation();
     const { moduleEnabled } = useModules();
 
@@ -81,6 +82,20 @@ export default function Dashboard({ metrics, chartData, recentInvoices }: Dashbo
                         {t('dashboard.subtitle')}
                     </p>
                 </div>
+
+                {/* G2-03: WhatsApp reminders waiting to be sent */}
+                {!!whatsappReminders && (
+                    <Link
+                        href={route('sales.reminders.index')}
+                        className="flex items-center justify-between gap-4 rounded-lg border border-green-200 bg-green-50 p-4 text-green-900 hover:bg-green-100 dark:border-green-900 dark:bg-green-950 dark:text-green-100"
+                    >
+                        <span className="flex items-center gap-3">
+                            <MessageCircle className="h-5 w-5 shrink-0" />
+                            <span className="font-medium">{t('dashboard.whatsappReminders', { count: whatsappReminders })}</span>
+                        </span>
+                        <span className="text-sm underline">{t('dashboard.whatsappRemindersAction')}</span>
+                    </Link>
+                )}
 
                 {/* Metrics Cards */}
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">

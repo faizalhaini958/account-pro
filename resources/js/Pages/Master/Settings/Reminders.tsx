@@ -15,11 +15,12 @@ import { ArrowLeft, Plus, X } from "lucide-react"
 // customers get messages in (unless the customer has their own).
 
 interface Props {
-    settings: { enabled: boolean; schedule: number[]; attach_pdf: boolean; document_locale: "ms" | "en" }
+    settings: { enabled: boolean; schedule: number[]; attach_pdf: boolean; whatsapp_digest: boolean; document_locale: "ms" | "en" }
     defaultSchedule: number[]
     limits: { min: number; max: number; steps: number }
     channelCounts: Partial<Record<"email" | "whatsapp" | "both" | "none", number>>
     openTasks: number
+    whatsappAvailable: boolean
 }
 
 function describeOffset(offset: number): string {
@@ -28,7 +29,7 @@ function describeOffset(offset: number): string {
     return `${offset} hari selepas tarikh akhir (${offset} days overdue)`
 }
 
-export default function Reminders({ settings, defaultSchedule, limits, channelCounts, openTasks }: Props) {
+export default function Reminders({ settings, defaultSchedule, limits, channelCounts, openTasks, whatsappAvailable }: Props) {
     const { can } = usePermissions()
     const canEdit = can("settings.edit")
     const [newOffset, setNewOffset] = useState("")
@@ -37,6 +38,7 @@ export default function Reminders({ settings, defaultSchedule, limits, channelCo
         enabled: settings.enabled,
         schedule: [...settings.schedule].sort((a, b) => a - b),
         attach_pdf: settings.attach_pdf,
+        whatsapp_digest: settings.whatsapp_digest,
         document_locale: settings.document_locale,
     })
 
@@ -110,11 +112,18 @@ export default function Reminders({ settings, defaultSchedule, limits, channelCo
                                 <div className="text-muted-foreground">Tiada (None)</div>
                                 <div className="text-lg font-semibold">{counts.none}</div>
                             </div>
-                            <div className="rounded-md border p-3">
+                            <Link href={route("sales.reminders.index")} className="rounded-md border p-3 hover:bg-muted/50">
                                 <div className="text-muted-foreground">WhatsApp belum hantar (unsent)</div>
                                 <div className="text-lg font-semibold">{openTasks}</div>
-                            </div>
+                            </Link>
                         </div>
+                        {!whatsappAvailable && (
+                            <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                                Peringatan WhatsApp untuk pelan berbayar. Pada pelan anda, pelanggan WhatsApp sahaja tidak menerima peringatan dan
+                                "E-mel + WhatsApp" menerima e-mel sahaja. (WhatsApp reminders are on paid plans. On your plan, WhatsApp-only customers
+                                get no reminders and "both" gets email only.)
+                            </p>
+                        )}
                         <p className="text-xs text-muted-foreground">
                             Pelanggan aktif mengikut saluran. Tukar saluran, nombor WhatsApp atau bahasa pada halaman pelanggan. "Tiada" = tiada e-mel
                             atau nombor, atau peringatan dimatikan. (Active customers by channel. Change channel, WhatsApp number or language on the
@@ -223,6 +232,21 @@ export default function Reminders({ settings, defaultSchedule, limits, channelCo
                                 onCheckedChange={(v) => form.setData("attach_pdf", v)}
                             />
                         </div>
+
+                        {whatsappAvailable && (
+                            <div className="flex items-center justify-between rounded-lg border p-4">
+                                <Label htmlFor="whatsapp_digest">
+                                    E-mel kepada pemilik apabila ada peringatan WhatsApp untuk dihantar (Email the owner when WhatsApp reminders are
+                                    waiting)
+                                </Label>
+                                <Switch
+                                    id="whatsapp_digest"
+                                    checked={form.data.whatsapp_digest}
+                                    disabled={!canEdit}
+                                    onCheckedChange={(v) => form.setData("whatsapp_digest", v)}
+                                />
+                            </div>
+                        )}
 
                         <Button type="button" variant="outline" asChild>
                             <Link href={route("master.settings.message-templates")}>Ubah susunan kata (Edit the wording)</Link>
