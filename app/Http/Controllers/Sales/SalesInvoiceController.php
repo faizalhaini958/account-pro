@@ -372,6 +372,9 @@ class SalesInvoiceController extends Controller
                 'signature_url' => $tenant->signature_url,
                 'signature_name' => $tenant->signature_name,
             ],
+            // G0-04: customer links (the link itself is only shown when created).
+            'shares' => \App\Http\Controllers\Sales\InvoiceShareController::listFor($invoice),
+            'canShare' => app(\App\Services\Sharing\DocumentShareService::class)->isShareable($invoice),
         ]);
     }
 
@@ -386,25 +389,9 @@ class SalesInvoiceController extends Controller
     {
         $this->authorize('sales.view');
 
-        $invoice->load(['customer', 'items', 'tenant']);
-
-        // Generate QR code for the invoice
-        $qrCodeService = app(\App\Services\QRCodeService::class);
-        $qrCode = $qrCodeService->generateInvoiceQRCode($invoice);
-
-        // Check for e-Invoice document
-        $eInvoiceDocument = \App\Models\EInvoiceDocument::where('invoice_id', $invoice->id)
-            ->latest()
-            ->first();
-
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.invoice', [
-            'invoice' => $invoice,
-            'tenant' => $invoice->tenant,
-            'qrCode' => $qrCode,
-            'eInvoiceDocument' => $eInvoiceDocument,
-        ]);
-
-        return $pdf->download('invoice-'.$invoice->number.'.pdf');
+        // G0-04: shared with the public link so both downloads are identical.
+        return app(\App\Services\Sales\InvoicePdf::class)->make($invoice)
+            ->download(\App\Services\Sales\InvoicePdf::filename($invoice));
     }
 
     public function payment(Invoice $invoice)

@@ -1,0 +1,551 @@
+# Buku Kira — Getting Paid Faster: Implementation Plan
+
+| | |
+|---|---|
+| **Date** | 13 December 2026 |
+| **Based on** | `feat/E1-06-sst02-worksheet` @ `bc2d4a5` (code read 13 Dec 2026) plus the external sources in [Appendix B](#appendix-b--sources) |
+| **Scope** | Real payment details on documents, DuitNow QR on PDFs, public invoice links, WhatsApp sharing and reminders, Statement of Account, Letter of Demand, and "Pay now" through each company's own CHIP account |
+| **Estimated effort** | ~20 developer-days for one developer (Phases G0–G4) |
+| **Follows** | Same conventions as [IMPLEMENTATION_PLAN_2026-12.md](IMPLEMENTATION_PLAN_2026-12.md) and [EINVOICE_SST_PLAN_2026-12.md](EINVOICE_SST_PLAN_2026-12.md): task IDs, ground rules §2 of the first plan, dry-run repair commands, MySQL tests |
+
+---
+
+## How to use this document
+
+- Task IDs use the prefix `G` (e.g. `G4-04`). Use them in branch names (`feat/G4-04-chip-webhook-receipt`) and commit messages.
+- Each task has the shape **Problem → Changes → Tests → Acceptance**. Write the failing test first.
+- Settle the [decisions](#9-decisions-needed-from-the-product-owner) marked **blocking** before starting the phase that needs them.
+- Items marked **⚠ unconfirmed** must be checked against the primary source before release.
+- **Order matters less than in the earlier plans.** Phases G1, G2 and G3 are independent once G0 is in. G4 (Pay now) is the largest piece and can run in parallel or last.
+
+---
+
+## Table of contents
+
+1. [What the code does today](#1-what-the-code-does-today)
+2. [Target design](#2-target-design)
+3. [Master task list](#3-master-task-list)
+4. [Phase G0 — Foundations](#4-phase-g0--foundations)
+5. [Phase G1 — DuitNow QR on documents](#5-phase-g1--duitnow-qr-on-documents)
+6. [Phase G2 — WhatsApp sharing and reminders](#6-phase-g2--whatsapp-sharing-and-reminders)
+7. [Phase G3 — Statement of Account and Letter of Demand](#7-phase-g3--statement-of-account-and-letter-of-demand)
+8. [Phase G4 — "Pay now" through the company's own CHIP account](#8-phase-g4--pay-now-through-the-companys-own-chip-account)
+9. [Decisions needed from the product owner](#9-decisions-needed-from-the-product-owner)
+10. [Security and privacy checklist](#10-security-and-privacy-checklist)
+11. [Out of scope / later](#11-out-of-scope--later)
+12. [Risks](#12-risks)
+- [Appendix A — Test catalogue](#appendix-a--test-catalogue)
+- [Appendix B — Sources](#appendix-b--sources)
+
+---
+
+## 1. What the code does today
+
+| Area | Today | Problem |
+|---|---|---|
+| **Payment details on the invoice PDF** | [invoice.blade.php](../resources/views/pdf/invoice.blade.php) L100–109 prints "Bank: Maybank / Account: 1234567890" under the company name. | **🔴 Every invoice ever downloaded shows a fake bank account.** A customer who pays from the PDF pays into an account that isn't the company's. Fix first (G0-01). |
+| Bank accounts | `bank_accounts` has name, bank_name, account_number, account_type, is_active and `account_id` (GL). | No way to mark which account is printed on documents. No DuitNow fields anywhere. |
+| PDF QR slot | [QRCodeService.php](../app/Services/QRCodeService.php) builds a base64 PNG (`simplesoftwareio/simple-qrcode`). The invoice prints it at L94–98 when `include_qr_code`. It encodes the LHDN validation link once the e-invoice is valid, otherwise a JSON blob. | The JSON blob is useless to a customer. E2-07 will move this QR to the LHDN link only. A payment QR needs its own place on the page. |
+| CHIP | [ChipGateway.php](../app/Services/Payment/ChipGateway.php) reads credentials from **one global** `payment_gateways` row (no `tenant_id`; secrets encrypted inside `config` JSON). Used only by subscription checkout. Webhook `/checkout/callback/{gateway}` verifies RSA-SHA256 `X-Signature` against the stored public key, **but skips the check when no key is stored** (L151), then re-fetches the purchase. | Nothing per tenant. The client class is tied to the global row. The skip-when-empty rule is acceptable for the platform's own row but not for tenant money. |
+| Receipts | All create logic lives in [ReceiptController.php](../app/Http/Controllers/Sales/ReceiptController.php) `store` L50–135: number, lock invoices, check outstanding, allocations, `recalculateBalance()`, `PostingService::post(..., ReceiptPostingRule)`. | A webhook can't reuse it without copying it. Extract a service (G0-02). |
+| Invoice balance | `Invoice::computeBalance()` / `recalculateBalance()` (P2-06) is the single source. Status becomes `partial` / `paid`. | Good base. Balance is "now" only; there is no as-of-date balance for statements and aging. |
+| Public access | No public document routes. `TenantScoped` fails closed (`1 = 0`) for guests, so route-model binding 404s. Signed URLs exist only for email verification. | Needed for WhatsApp links, Pay now and statements (G0-04). |
+| Sending | `SendsInvoiceEmails` + `InvoiceMail` exist but are **not wired to any route**, and set `status = 'sent'` / `sent_at`, neither of which exists. Invoice Show page has only "Download PDF" (the `Send` icon is imported but unused). | No "send" action and no record of what was sent to whom. |
+| Customer contact | `email`, `phone`, `mobile`, `phone_e164` (E0-03). [Phone.php](../app/Support/Phone.php) `toE164()` normalises Malaysian numbers. | Good. `phone_e164` is the source for wa.me. No preferred language. |
+| Reminders | [SendPaymentReminders.php](../app/Console/Commands/SendPaymentReminders.php): daily 10:00, opt-in per tenant (`settings.reminders.payment_reminders`), email only, fixed milestones 7/14/30 days overdue, de-duplicated by `invoices.reminder_level`. [PaymentReminderMail](../app/Mail/PaymentReminderMail.php) has an English hard-coded subject and Blade body; skips customers with no email. | No WhatsApp, no "before due" reminder, no per-tenant wording or language, no log, no link to the invoice. The admin-editable `email_templates` row `payment-reminder` is never used by this mail. |
+| AR aging | [ReportService.php](../app/Services/ReportService.php) L199–262: issued invoices with balance > 0, buckets from `now()`, flat list. [ARAgingExport.php](../app/Exports/ARAgingExport.php) is broken: calls `Customer::invoices()` (doesn't exist), reads `amount_paid` (column is `paid_amount`), only `status = posted`, inverted bucket sign. | No as-of date, no per-customer grouping. Statement and Letter of Demand both need per-customer, as-of-date figures. |
+| Statement of Account | **Does not exist.** (The "Statement page" in P4-01 is the bank-account statement.) `Customer` has no `invoices()`, `receipts()` or `creditNotes()` relations. Credit notes link to at most one invoice via `credit_notes.invoice_id`. | Build from scratch (G3-01, G3-02). |
+| Letter of Demand | Does not exist. | G3-03. |
+| Language | React uses i18next ([i18n.ts](../resources/js/i18n.ts), `en` + `ms`, choice stored per browser). Backend has **no `lang/` directory** and no tenant or customer language setting. PDFs and emails are English. | Documents sent to customers must follow the company's (or customer's) language, not the clerk's browser (G0-03). |
+| Scheduler / queue | `routes/console.php` runs the daily jobs and `queue:work --stop-when-empty` every minute (P3-07); heartbeat on the admin dashboard. | Good. Reminder and missed-webhook sweeps can ride on it. |
+
+---
+
+## 2. Target design
+
+### 2.1 Components
+
+```
+app/Services/Sales/
+  ReceiptRecorder.php            // G0-02: one entry point to create + allocate + post a receipt
+  CustomerLedger.php             // G3-01: as-of-date balances, statement lines, aging per customer
+app/Services/Sharing/
+  DocumentShareService.php       // G0-04: create / resolve / revoke public links
+app/Services/Payments/
+  DuitNowQr.php                  // G1-01: decode, validate (EMVCo + CRC), re-render
+  Chip/ChipClient.php            // G4-02: HTTP client for one set of CHIP credentials
+  Chip/TenantChipGateway.php     // G4-03: payment requests for a tenant's invoices
+  Chip/PurchasePaidHandler.php   // G4-04: webhook → ReceiptRecorder
+app/Services/Messaging/
+  WhatsAppLink.php               // G2-01: wa.me URL from E.164 + rendered text
+  MessageTemplates.php           // G2-02: per-tenant BM/EN templates with placeholders
+app/Http/Controllers/Public/
+  SharedDocumentController.php   // /d/{token} page, PDF, Pay now
+  ChipWebhookController.php      // /webhooks/chip/{connection}
+app/Http/Controllers/Sales/
+  CustomerStatementController.php
+  DemandLetterController.php
+```
+
+### 2.2 New tables
+
+| Table | Purpose | Key columns |
+|---|---|---|
+| `document_shares` | Public, expiring, revocable links | tenant_id, `shareable_type`/`shareable_id` (Invoice, CustomerStatement snapshot, DemandLetter), `token_hash` (SHA-256, unique), expires_at, revoked_at, created_by, view_count, first_viewed_at, last_viewed_at |
+| `document_deliveries` | What was sent, to whom, how | tenant_id, `deliverable_type`/`_id`, channel (`email`, `whatsapp`, `link`, `print`), purpose (`invoice`, `reminder`, `statement`, `demand`), recipient, share_id, sent_by (nullable = system), sent_at, status (`queued`, `sent`, `opened_wa`, `failed`), meta JSON |
+| `reminder_tasks` | WhatsApp reminders waiting for a human tap (G2-03) | tenant_id, invoice_id, milestone, due_on, status (`open`, `sent`, `skipped`), delivery_id |
+| `message_templates` | Per-tenant wording | tenant_id (null = system default), key (`invoice_share`, `reminder_before_due`, `reminder_overdue`, `statement`, `demand_cover`), locale, channel, subject, body, is_active |
+| `demand_letters` | Issued Letters of Demand | tenant_id, number, customer_id, issued_on, deadline_on, amount, invoices snapshot JSON, locale, status (`issued`, `settled`, `withdrawn`), pdf_path, issued_by |
+| `tenant_payment_accounts` | A company's own CHIP connection | uuid (used in webhook URL), tenant_id, provider (`chip`), brand_id, api_key (`encrypted`), public_key (PEM, fetched), is_sandbox, clearing_bank_account_id, status (`active`, `disabled`, `error`), last_checked_at, last_error |
+| `payment_requests` | One CHIP purchase for one invoice | tenant_id, invoice_id, payment_account_id, provider_purchase_id (unique), amount_cents, currency, status (`created`, `paid`, `failed`, `expired`, `cancelled`, `needs_review`), checkout_url, expires_at, paid_at, payment_method, receipt_id, last_payload JSON |
+
+### 2.3 The public page ties it together
+
+```
+WhatsApp / email / printed link
+            │
+            ▼
+   /d/{token}  (no login; tenant resolved from document_shares row)
+   ├─ invoice summary: company, number, dates, amount due, status (Paid badge once paid)
+   ├─ Download PDF
+   ├─ DuitNow QR + bank details             (G1, always if configured)
+   └─ [Pay now] → payment_request → CHIP checkout (FPX / DuitNow / card)   (G4, if connected)
+                                     │
+                       CHIP success_callback (signed)
+                                     ▼
+                 Receipt created + allocated + posted, invoice → paid
+```
+
+Every channel (WhatsApp button, reminder email, statement, demand letter) points at the same page, so G1 and G4 improve all of them at once.
+
+---
+
+## 3. Master task list
+
+| ✓ | ID | Title | Effort | Depends on |
+|---|---|---|---|---|
+| ☑ | G0-01 | 🔴 Real bank details on documents (remove the hard-coded Maybank account) | 0.5 d | — |
+| ☑ | G0-02 | Extract `ReceiptRecorder` from `ReceiptController` | 0.5 d | — |
+| ☐ | G0-03 | Document language: tenant default + customer override, backend `lang/` | 1 d | — |
+| ☐ | G0-04 | Public document links (`document_shares`) and the `/d/{token}` page | 1.5 d | DG-5, DG-6 |
+| ☐ | G0-05 | Delivery log + "Send" menu on the invoice page (email wired up) | 1 d | G0-04 |
+| ☐ | G1-01 | DuitNow QR setup: upload, decode, validate | 1 d | DG-7 |
+| ☐ | G1-02 | DuitNow QR on invoice / statement / demand PDFs and the public page | 0.5 d | G1-01, G0-01, coordinate with E2-07 |
+| ☐ | G2-01 | "Send via WhatsApp" button (wa.me + share link) | 0.5 d | G0-04, G0-05 |
+| ☐ | G2-02 | Reminder settings, templates (BM/EN) and email reminders v2 | 1.5 d | G0-03, G0-05 |
+| ☐ | G2-03 | WhatsApp reminder queue ("Reminders due today") | 1 d | G2-01, G2-02, DG-9 |
+| ☐ | G3-01 | `CustomerLedger`: as-of balances, statement lines, per-customer aging; fix AR aging + export | 1.5 d | — |
+| ☐ | G3-02 | Statement of Account: page, PDF, share, bulk monthly send | 1 d | G3-01, G0-04, G0-05 |
+| ☐ | G3-03 | Letter of Demand (Surat Tuntutan) | 1.5 d | G3-01, G0-03, DG-10 |
+| ☐ | G4-01 | Connect a company's own CHIP account | 1 d | DG-1 |
+| ☐ | G4-02 | `ChipClient` shared by subscriptions and tenants | 0.5 d | — |
+| ☐ | G4-03 | Payment requests and the Pay now button | 1 d | G4-01, G4-02, G0-04, DG-2 |
+| ☐ | G4-04 | Webhook → receipt, idempotent, signature mandatory | 1.5 d | G4-03, G0-02, DG-4 |
+| ☐ | G4-05 | Missed-webhook sweeper, expiry, notifications | 0.5 d | G4-04 |
+| ☐ | G4-06 | Pay-now link/QR on PDFs, payment history on the invoice page | 0.5 d | G4-03, G1-02, DG-8 |
+| ☐ | G4-07 | Sandbox run, pilot tenants, user manual (BM/EN) | 1 d | all G4 |
+
+**Suggested releases:**
+
+| Release | Tasks | Why |
+|---|---|---|
+| **Hotfix** | G0-01 | Wrong bank account on every invoice PDF. Ship on its own, today. |
+| **R-G1 "Share & scan"** (~1 week) | G0-02 … G0-05, G1, G2-01 | Customers can open the invoice from WhatsApp and pay by DuitNow QR. No third party involved. |
+| **R-G2 "Chase"** (~1 week) | G2-02, G2-03, G3 | Reminders that actually reach people, statements and demand letters. |
+| **R-G3 "Pay now"** (~1 week) | G4 | Online payment with automatic receipts. Needs a CHIP sandbox merchant account to test. |
+
+**Interaction with the e-invoice plan.** E2-07 (validation QR on the PDF) and G1-02 both edit the invoice PDF's lower block. Do whichever comes second as a rebase, and keep the two QR codes visually separate and labelled (§5, G1-02). Posted-invoice voiding rules from E2-08 also apply to share links (G0-04 revokes them on void).
+
+---
+
+## 4. Phase G0 — Foundations
+
+### G0-01 — 🔴 Real bank details on documents
+
+**Problem.** `invoice.blade.php` L104–107 prints a placeholder bank account on every invoice. A search of `resources/views` and `app` on 13 Dec 2026 found it only in the invoice view; quotations print no bank details at all.
+
+**Changes.**
+- Migration: `bank_accounts.show_on_documents` (bool, default false) and `bank_accounts.account_holder_name` (nullable; defaults to the tenant name when printed).
+- Settings → Bank accounts: a "Print on invoices" toggle. Allow several (some SMEs show two banks); order by name.
+- New partial `pdf/partials/payment-details.blade.php` used by invoice, quotation and (later) statement and demand letter. It prints each flagged account: bank, holder, number. **If none is flagged, print nothing** — never a placeholder.
+- One-off: on deploy, if a tenant has exactly one active bank-type account, flag it. Otherwise leave it and show a dashboard prompt "Choose which bank account to print on invoices".
+- `grep -rn "1234567890\|Maybank" resources/views` must return nothing afterwards.
+
+**Tests.** PDF HTML (render the view, don't parse the PDF) contains the flagged account and not the placeholder; with none flagged, no "Payment Details" block.
+
+**Acceptance.** No tenant's PDF shows the placeholder. Tell tenants in the release note that older downloaded PDFs showed a wrong account (see DG-0).
+
+### G0-02 — Extract `ReceiptRecorder`
+
+**Problem.** The webhook (G4-04) must create a receipt exactly as the UI does. Today the logic is inside `ReceiptController::store`.
+
+**Changes.**
+- `ReceiptRecorder::record(ReceiptData $data): Receipt` with `customer_id`, `bank_account_id`, `date`, `payment_method`, `reference`, `amount`, `allocations[]`, `notes`, `source` (`manual`, `chip`). Moves the existing transaction, locking, outstanding checks, allocation, `recalculateBalance()` and `PostingService::post()` without changing behaviour.
+- Works with no signed-in user: `created_by` null, and the receipt stores `source = 'chip'` (new nullable column `receipts.source`, default `manual`) so the UI can show "Recorded automatically from CHIP".
+- Controller becomes validation + `ReceiptRecorder` call.
+- *(Moved to G4-04: display labels for the `fpx`, `duitnow_qr`, `card`, `ewallet` payment methods CHIP receipts will carry. G0-02 stays a pure refactor.)*
+
+**As built.** `App\Services\Sales\ReceiptData` (DTO, `fromValidated()`) and `ReceiptRecorder::record()`; logic moved unchanged. The recorder also refuses, inside the transaction, a customer or bank account outside the current tenant and an inactive/unlinked bank account, and throws `LogicException` without a tenant context. The controller keeps its bank-account check for the field error message. Migration `2026_12_15_000005` adds `receipts.source` (`manual` default). Tests: `ReceiptRecorderTest` (5).
+
+**Tests.** Existing receipt tests stay green unchanged. New: recording inside `TenantContext::run()` with no auth user posts the same journal lines as the controller path.
+
+### G0-03 — Document language
+
+**Problem.** Customer-facing text (PDF labels, emails, WhatsApp text, demand letters) must be in the company's chosen language. Today the backend has no translations and no setting.
+
+**Changes.**
+- `tenant->settings['document_locale']` (`ms` default, `en`), editable on Settings → Profile. `customers.preferred_locale` (nullable; null = tenant default).
+- `lang/ms/documents.php` and `lang/en/documents.php` for PDF labels and customer messages. Start with the strings G1–G3 need plus the invoice PDF; other PDFs can follow.
+- Helper `DocumentLocale::for(Customer $c): string` and `App::setLocale()` around PDF rendering and mail building (queued mails use `->locale()`).
+- Extend the key checker script from P4-02 to check `lang/ms` and `lang/en` have the same keys.
+
+**Tests.** Invoice PDF for a BM customer shows "Invois" / "Jumlah Perlu Dibayar"; for an EN override shows "Invoice" / "Amount Due".
+
+### G0-04 — Public document links
+
+**Problem.** WhatsApp, reminders, statements and Pay now all need a link a customer can open without logging in.
+
+**Changes.**
+- `document_shares` table (§2.2). Token: 32 random bytes, base64url (43 chars). Store only its SHA-256 hash. URL `/d/{token}`.
+- `DocumentShareService::create($shareable, ?Carbon $expiresAt)`, `resolve($token)` (constant-time lookup by hash, checks expiry, revocation and that the shareable is not void), `revoke()`.
+- `SharedDocumentController`:
+  - `show` — Inertia page with a minimal public layout (no app chrome): company name/logo, document number, dates, amount due, status, Download PDF, payment block (bank details, DuitNow QR from G1, Pay now from G4).
+  - `pdf` — same PDF as the internal download, rendered in the document's locale.
+  - Resolves the tenant from the share row and runs inside `TenantContext::run()`; never trusts a tenant id from the URL.
+- Increment `view_count`, set `first_viewed_at` (shown on the invoice page as "Customer opened the link on …").
+- Revoke all shares when an invoice is voided. Paid invoices stay viewable with a "Paid" badge.
+- Headers: `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`, `Cache-Control: private, no-store`. Route throttle `throttle:60,1` per IP.
+- Default lifetime from DG-5; each send creates a new share (so revoking one doesn't break others).
+
+**Tests.** Valid token shows the page; expired, revoked, voided and unknown tokens return the same 404 page; a token from tenant A never shows tenant B's data; view counters update; noindex header present; page HTML contains no internal ids except the document number.
+
+**As built.** `DocumentShareService` (create / resolve / revoke / recordView), `DocumentShare` model, migration `2026_12_15_000006`. Public `SharedDocumentController` (`/d/{token}`, `/d/{token}/pdf`, `PublicDocumentHeaders` middleware, `throttle:60,1`), page `Public/SharedInvoice.tsx`. Signed-in: `InvoiceShareController` (`POST sales/invoices/{invoice}/shares`, `DELETE …/shares/{share}`, `sales.create`) and a "Customer link" card on the invoice page (create + copy once, list with views/expiry, revoke).
+- The invoice PDF is built by `App\Services\Sales\InvoicePdf` for both downloads. **When E1/E2 merges**, `SalesInvoiceController::pdf()` conflicts: keep the delegating version and move E2-03's `$invoice->validEInvoice` line into `InvoicePdf::make()`.
+- Void is enforced at resolve time (a void invoice's links 404) rather than by revoking rows.
+- Page text comes from `lang/ms|en/share.php` (`?lang=en` switch, default `ms`) so it doesn't touch `i18n.ts`; G0-03 will default it to the customer's language.
+- Lifetime is read from `settings.sharing.link_days` (default 30, clamped 7–90); **no settings screen yet** (SettingsController/Settings page are rewritten on the E1/E2 branch; add it after that merge).
+- `expires_at` is `dateTime`: a NOT NULL `timestamp` gets `ON UPDATE CURRENT_TIMESTAMP` on MariaDB/MySQL without `explicit_defaults_for_timestamp` and expired links on their first view. **The same bug exists today on `user_subscriptions.starts_at`.**
+- Tests: `DocumentShareTest` (12).
+
+### G0-05 — Delivery log and the "Send" menu
+
+**Problem.** There is no send action and no record of sending.
+
+**Changes.**
+- `document_deliveries` table (§2.2) and an `InvoiceDeliveries` panel on [Invoices/Show.tsx](../resources/js/Pages/Sales/Invoices/Show.tsx) (timeline: sent by email to …, WhatsApp link opened by clerk, customer viewed link, paid online).
+- "Send" dropdown next to Download PDF (posted / partial invoices only): **Email**, **WhatsApp** (G2-01), **Copy link**.
+- Wire up email: rewrite `SendsInvoiceEmails` into `InvoiceMailer` that uses `message_templates` (`invoice_share`), includes the share link and attaches the PDF. Drop the non-existent `status = 'sent'` / `sent_at` writes; "sent" is derived from deliveries.
+- Permission: `sales.create` to send (same people who can create invoices).
+
+**Tests.** Sending email queues `InvoiceMail` with the PDF and a link, writes a delivery row; draft invoices can't be sent; void invoices can't be sent.
+
+---
+
+## 5. Phase G1 — DuitNow QR on documents
+
+**Background.** A merchant's bank issues a **static** DuitNow QR (EMVCo merchant-presented format). A static QR carries the merchant's account only; **the payer types the amount** [S2, S3]. PayNet requires the DuitNow QR logo, ruby frame and "MALAYSIA NATIONAL QR" tagline on any displayed DuitNow QR, and defines a "Print – Bill/Invoice" usage [S2, S4]. Payments by static QR are not linked to an invoice automatically: the clerk records the receipt as today (or G4 does it when the customer uses Pay now instead).
+
+### G1-01 — DuitNow QR setup
+
+**Changes.**
+- Settings → Payments → DuitNow QR: upload the image the bank gave (PNG/JPG/PDF first page), or paste the QR text if the bank provides it.
+- Server decodes it (add a pure-PHP decoder, e.g. `khanamiryan/qrcode-detector-decoder`; ⚠ check licence and maintenance before adding) and validates:
+  - EMVCo TLV structure, payload format indicator `00 02 01`;
+  - point of initiation `01 02 11` (static) — reject dynamic codes (they expire / carry a fixed amount);
+  - CRC (tag `63`) matches;
+  - a merchant account template that belongs to DuitNow (⚠ confirm the GUID/AID value against the PayNet merchant-presented specification [S3] before release);
+  - merchant name (tag `59`) shown to the user to confirm: "This QR pays **KEDAI ABC ENTERPRISE**. Is that right?".
+- Store `tenant->settings['duitnow_qr'] = ['payload' => …, 'merchant_name' => …, 'uploaded_at' => …]`. Keep the payload, not the image, so the QR can be re-rendered sharply at any size. Keep the original upload on the private disk for support.
+- Owner / admin only.
+
+**Tests.** Valid sample payload accepted; wrong CRC, dynamic QR, non-EMVCo text, non-QR image rejected with clear messages.
+
+### G1-02 — DuitNow QR on documents and the public page
+
+**Changes.**
+- Partial `pdf/partials/duitnow-qr.blade.php` inside the payment-details block from G0-01: QR (≥ 30 mm printed), DuitNow branding per PayNet guidelines (add the official logo asset only after checking the brand-use terms [S4]), and the text "Scan with any banking or e-wallet app. Enter **RM 1,234.50** and reference **INV-20261213-0001**." (BM/EN).
+- Shown on invoices with an outstanding balance, statements (with the statement total) and demand letters. Hidden on paid invoices, credit notes and quotations (quotations: tenant setting, default off).
+- The existing QR slot: once E2-07 lands it is the **LHDN validation QR**, placed near the e-invoice block and labelled "e-Invoice validation (LHDN)". The DuitNow QR sits in Payment Details labelled "Pay by DuitNow QR". Two unlabelled QRs side by side would confuse customers.
+- Until E2-07 lands, stop printing the JSON-blob QR (it helps no one): print the existing QR only when a valid e-invoice exists.
+- Public page (G0-04) shows the same QR with a "Save image" button for phone users who can't scan their own screen.
+
+**Tests.** QR present with DuitNow configured and balance > 0; absent when paid; the rendered QR decodes back to the stored payload (round-trip test using the decoder from G1-01).
+
+---
+
+## 6. Phase G2 — WhatsApp sharing and reminders
+
+**Approach.** Use **click-to-chat links** (`https://wa.me/<number>?text=<text>`): free, no Meta account, works from the clerk's phone or WhatsApp Web, and the message comes from the company's own number, which customers trust. The WhatsApp Business Cloud API (fully automatic sending) is a later option (§11, DG-9) because it needs Meta business verification, pre-approved templates and per-message fees.
+
+### G2-01 — "Send via WhatsApp" button
+
+**Changes.**
+- `WhatsAppLink::forCustomer(Customer $c, string $text): string`. Number = `phone_e164` (or `Phone::toE164(mobile ?? phone)`), digits only without `+`. No usable number → `https://wa.me/?text=…` so the clerk picks the contact in WhatsApp; the UI says "No mobile number saved — you'll choose the contact in WhatsApp" and offers to save one.
+- Button in the Send menu (G0-05) and on the invoice list row menu. Flow: POST creates the share + delivery (`channel = whatsapp`, `status = opened_wa`) and returns the URL; the browser opens it in a new tab. (Opening needs a user click; don't redirect server-side.)
+- Message from template `invoice_share` in the customer's locale, e.g. BM default:
+
+  > Salam {customer_name}, ini invois {invoice_number} daripada {company_name} berjumlah {amount_due}, perlu dibayar sebelum {due_date}. Lihat & bayar: {link}  
+  > Terima kasih.
+
+  Keep it under ~700 characters; WhatsApp previews the link.
+- Same button on statements (G3-02) and demand letters (G3-03).
+
+**Tests.** URL format and encoding (BM text with `&`, newlines, emoji-safe); number normalisation for `012-345 6789`, `+60 12 345 6789`, `60123456789`; no-number fallback; delivery row written.
+
+### G2-02 — Reminder settings, templates and email reminders v2
+
+**Changes.**
+- Settings → Reminders (replaces the single toggle; migrate the existing value):
+  - enabled (bool);
+  - schedule: list of offsets in days relative to due date, default from DG-12 (e.g. `-3, 0, 7, 14, 30`);
+  - channel per customer: `email`, `whatsapp`, `both`, `none` — new `customers.reminder_channel` (default `email` if email present, else `whatsapp` if mobile present);
+  - per-customer "Don't remind" flag (for disputes / VIPs) = `none`.
+- `message_templates` with system defaults (BM + EN) for `reminder_before_due`, `reminder_due`, `reminder_overdue`; tenants can edit wording on Settings → Templates. Placeholders: `{customer_name} {company_name} {invoice_number} {invoice_date} {due_date} {days_overdue} {amount_due} {link}`. Unknown placeholders rejected on save.
+- `SendPaymentReminders` v2:
+  - reads the tenant schedule instead of `MILESTONES`;
+  - de-duplication: keep `reminder_level`, but store the **offset** reached (index into the schedule) and use `document_deliveries` as the log; a missed day still sends only the latest milestone;
+  - email channel: `PaymentReminderMail` built from the template in the customer's locale, with a fresh share link and (optional, tenant setting) the PDF;
+  - whatsapp channel: creates a `reminder_tasks` row (G2-03) instead of sending;
+  - skips invoices with `reminder_channel = none`, void/paid, or a demand letter issued in the last N days (G3-03 takes over).
+- Retire the unused `email_templates` row `payment-reminder` (or point it at the new defaults) so there aren't two sources of wording.
+
+**Tests.** Schedule offsets produce the right milestone per day; before-due reminder fires at −3 and not again; catch-up after missed days sends one; locale respected; customers with `none` skipped; delivery rows written; dry-run lists without sending.
+
+### G2-03 — WhatsApp reminder queue
+
+**Changes.**
+- Dashboard card + page **"Reminders to send today (n)"**: one row per open `reminder_task` with customer, invoice, amount, days overdue and a **Send on WhatsApp** button (opens the prefilled wa.me link, marks the task `sent`, writes the delivery). "Skip" with an optional reason.
+- "Send all" opens them one after another (browsers block multiple pop-ups; show a step-through dialog "3 of 8 — Open WhatsApp").
+- Tasks older than 7 days that were never actioned expire to `skipped` so the list doesn't grow forever.
+- Optional daily email to the owner at 9:00: "You have 8 WhatsApp reminders to send" (setting).
+
+**Tests.** Daily run creates tasks only for whatsapp-channel customers; sending marks task and writes delivery; expiry job.
+
+---
+
+## 7. Phase G3 — Statement of Account and Letter of Demand
+
+### G3-01 — `CustomerLedger` and AR aging fixes
+
+**Problem.** Statements and demand letters need a customer's balance **as at a date**, and the transactions between two dates. The stored `outstanding_amount` is "now" only. AR aging has no as-of date or customer grouping, and the Excel export is broken.
+
+**Changes.**
+- Add `Customer::invoices()`, `receipts()`, `creditNotes()` relations.
+- `CustomerLedger` (document-based, like AR aging; the GL has no customer sub-ledger):
+  - `balanceAsOf(Customer, Carbon $date)`: Σ issued invoices dated ≤ date − Σ non-void receipt amounts dated ≤ date − Σ posted credit notes dated ≤ date. (Uses receipt totals, not allocations, so unallocated money still reduces the balance.)
+  - `invoiceOutstandingAsOf(Invoice, Carbon $date)`: invoice total − allocations from receipts dated ≤ date − linked credit notes dated ≤ date. A receipt **voided after** the date still counted as void (accept: statements regenerate from current data; document this).
+  - `statementLines(Customer, $from, $to)`: opening balance, then invoices (debit), receipts (credit), credit notes (credit) in date order with running balance, then closing balance.
+  - `aging(Customer|null, Carbon $asOf)`: buckets current / 1–30 / 31–60 / 61–90 / > 90 by due date, per invoice and per customer.
+  - All maths in integer cents / bcmath (ground rule 3).
+- `ReportService` AR aging uses `CustomerLedger::aging()`; add an **as-of date** filter and **group by customer** (expandable rows) on [ARAging.tsx](../resources/js/Pages/Reports/ARAging.tsx); add `t()` keys.
+- Rewrite `ARAgingExport` on top of `CustomerLedger` (fixes the missing relation, `amount_paid`, partial invoices and bucket sign).
+
+**Tests.** Ledger scenarios: partial payment before/after the as-of date, credit note, void receipt, unallocated receipt, invoice dated after as-of excluded. **Invariant:** Σ customer balances as of today = Σ `outstanding_amount` of issued invoices − unallocated receipt amounts (flag any difference). Export downloads and totals match the screen.
+
+### G3-02 — Statement of Account
+
+**Changes.**
+- Route `sales/customers/{customer}/statement?from=&to=` (default: start of the earliest unpaid invoice's month, or last 3 months, to today). Permission `sales.view` / `reports.view`.
+- Page: summary (opening, invoiced, received, credited, closing), transaction table with running balance, aging strip at the bottom (current / 30 / 60 / 90 / > 90), "Open invoices only" toggle (open-item format; some customers prefer it).
+- PDF `pdf/customer-statement.blade.php` in the customer's locale: company letterhead, "Penyata Akaun / Statement of Account", customer address (from `address_line_*`), period, table, aging, payment details + DuitNow QR (G1-02) + Pay now link if connected (pays the oldest invoices first — see DG-2), and "Please inform us within 14 days if there is any discrepancy".
+- Share: public link to a **snapshot** (store the generated lines JSON on a `customer_statements` row so the link shows what was sent, not a moving figure). Send by email / WhatsApp from the page.
+- Bulk: Reports → Statements → "Send statements for November 2026" to all customers with closing balance > 0 and an email (preview list, untick customers, then queue). Optional monthly schedule (1st of the month, tenant setting, off by default).
+
+**Tests.** Statement totals equal `CustomerLedger`; opening balance = balance as of `from − 1`; PDF renders in BM and EN; snapshot link unchanged after a later receipt; bulk send skips zero-balance and no-email customers.
+
+### G3-03 — Letter of Demand (Surat Tuntutan)
+
+**Background (⚠ to be confirmed by a Malaysian lawyer before release, DG-10).** A letter of demand is not required before suing, but it shows the debtor was given notice and helps on costs [S6, S7]. A company may issue it itself. A typical letter states the debt and the invoices, gives a deadline (commonly 7–14 days), says how to pay and states that legal action may follow. The Small Claims Procedure in the Magistrates' Court covers claims up to RM5,000, but sources disagree on whether companies may use it, so the app must not say they can [S6, S7]. Interest is claimed only if the tenant's terms provide for it.
+
+**Changes.**
+- From the customer statement or AR aging row: **"Issue Letter of Demand"** (permission `sales.approve`, D9). Pre-checks: balance > 0; at least one invoice past due by ≥ N days (default 30); warn if a reminder or demand letter went out in the last 7 days; refuse for customers flagged "dispute".
+- Form: overdue invoices (pre-ticked, editable), amount (sum, read-only), deadline (default 14 days), payment instructions (from G0-01 / G1 / G4), optional interest clause (shown only if the tenant fills in its contractual rate and basis), signatory (existing tenant signature), language (customer locale default).
+- Numbering: add `demand_letter` → `LOD-{Y}-{n}` to [NumberingService](../app/Services/NumberingService.php).
+- Saves a `demand_letters` row with the invoice snapshot and the rendered PDF on the private disk (the letter is evidence; it must never change after issue).
+- Template (BM primary, EN): letterhead; date; "Rujukan: LOD-2026-0001"; "**Pos Berdaftar / Emel**"; customer name and address; subject "**TUNTUTAN BAYARAN HUTANG SEBANYAK RM…**"; table of invoices (number, date, due date, outstanding); demand to pay within N days of the letter; payment details; notice that the company may start legal proceedings without further notice and claim costs; signatory. **No "without prejudice" wording.** Footer disclaimer for the tenant on screen only (not on the letter): "Buku Kira provides a template, not legal advice."
+- Delivery: email (PDF attached + link), WhatsApp link, or "Print for registered post (A.R. card)". All logged in `document_deliveries`.
+- Status: when the customer's balance on those invoices reaches 0, mark `settled` automatically; owner can mark `withdrawn`. Reminders for those invoices pause while a letter is `issued` (G2-02).
+- AR aging and customer page show "LOD issued 13 Dec, deadline 27 Dec".
+
+**Tests.** Pre-check refusals; number sequence per tenant; PDF frozen (regenerating after a receipt doesn't change the stored file); settled on full payment; BM/EN; interest clause absent unless configured.
+
+---
+
+## 8. Phase G4 — "Pay now" through the company's own CHIP account
+
+**Model (DG-1).** Each company signs up with CHIP as its own merchant and pastes its **Brand ID** and **API secret key** into Buku Kira. Money goes from the customer straight to the company's CHIP account; Buku Kira never holds funds. Buku Kira creates purchases with the company's key and verifies callbacks with the company's public key.
+
+CHIP facts used here [S1]: purchases are created with `POST /purchases/` (Bearer API key, `brand_id`, client, products, `reference`, `success_callback`, `success_redirect`); the success callback is signed with RSA PKCS#1 v1.5 over SHA-256 of the raw body, base64 in `X-Signature`; the public key for callbacks comes from `GET /public_key/` for that account. ⚠ Confirm the exact header name and payment-method field names for Collect in the API reference before G4-04.
+
+### G4-01 — Connect a company's own CHIP account
+
+**Changes.**
+- `tenant_payment_accounts` table (§2.2). `api_key` uses the `encrypted` cast and is `$hidden`; it never goes to the browser (show "•••• last 4").
+- Settings → Payments → Online payments (owner only): Brand ID, API secret key, Sandbox toggle, **clearing account** (a bank account, default: auto-create "CHIP Clearing" bank account mapped to a new GL asset account `1150 CHIP Clearing`; see DG-3).
+- "Test connection": calls `GET /public_key/` with the key (stores the PEM) and the payment-methods endpoint for the brand (shows "FPX, DuitNow QR, Visa/Mastercard enabled"). Saves `status = active` only if both succeed.
+- Disconnect = `status = disabled`; existing open payment requests are cancelled on the public page.
+- Plan gating per DG-11 (module middleware `module:online_payments`) and global flag `features.online_payments` (default false).
+
+**Tests.** Key stored encrypted, never in Inertia props (assert on the shared props JSON); test-connection success/failure with `Http::fake`; non-owner gets 403.
+
+### G4-02 — `ChipClient` shared by subscriptions and tenants
+
+**Changes.**
+- `ChipClient(brandId, apiKey, sandbox)` with `createPurchase()`, `getPurchase()`, `getPublicKey()`, `paymentMethods()`, `verifySignature(rawBody, header, pem)`. Timeouts, one retry on connect errors, logging without secrets.
+- `ChipGateway` (subscriptions) builds a `ChipClient` from the global row; behaviour unchanged.
+- Move `normalisePublicKey()` and signature verification into the client so both paths share one tested implementation.
+
+**Tests.** Existing `ChipWebhookSignatureTest` stays green; client unit tests with `Http::fake`.
+
+### G4-03 — Payment requests and the Pay now button
+
+**Changes.**
+- `payment_requests` table (§2.2).
+- Public page (G0-04) shows **Pay now** when the tenant has an active CHIP connection and the invoice has a balance. Click → `POST /d/{token}/pay`:
+  - lock the invoice; amount = current `outstanding_amount` (DG-2: full balance only in v1);
+  - reuse an open `created` request with the same amount that hasn't expired; otherwise create a new purchase:
+    - `brand_id`; `client` = customer email (or a placeholder the company chooses if none) and name;
+    - `purchase.products` = one line "Invoice INV-… " with `price` in cents; `currency` = MYR;
+    - `reference` = invoice number; `success_callback` = `route('webhooks.chip.tenant', $account->uuid)`;
+    - `success_redirect` / `failure_redirect` = back to `/d/{token}?payment=…`;
+    - `due` / expiry per DG-5 (⚠ check CHIP field name);
+  - store `provider_purchase_id`, `checkout_url`; redirect the customer to CHIP.
+- Throttle the pay endpoint (`10/min` per token) to stop someone burning through purchases.
+- After redirect back, the page shows "Payment received, thank you" only once the webhook has marked it paid; otherwise "We're confirming your payment…" with a short poll (the redirect itself proves nothing).
+
+**Tests.** Purchase payload (amount in cents, reference, callback URL with the account uuid); reuse vs new request; paid / void invoice shows no button; disconnected account shows no button.
+
+### G4-04 — Webhook → receipt
+
+**Changes.**
+- Route `POST /webhooks/chip/{account:uuid}` (no auth, CSRF-exempt — add to `bootstrap/app.php` `except`, scoped to `webhooks/chip/*`), `throttle:120,1`.
+- `ChipWebhookController`:
+  1. Load the account by uuid (bypassing tenant scope); unknown or disabled → 404.
+  2. **Verify `X-Signature` against the account's stored public key. Missing key or bad signature → 401. Never skip** (unlike the subscription path).
+  3. Re-fetch the purchase with `getPurchase(id)` using the account's key; trust only the fetched data (status, amount, brand_id = account brand_id).
+  4. Inside `TenantContext::run($account->tenant)` and `DB::transaction`: lock the `payment_request` by `provider_purchase_id`; already `paid` → 200 (idempotent).
+  5. If `status = paid` and amount = request amount: lock the invoice. If outstanding ≥ amount → `ReceiptRecorder::record()` with bank account = clearing account, date = paid date in Asia/Kuala_Lumpur, `payment_method` from the purchase (fpx / duitnow_qr / card / ewallet), `reference` = CHIP purchase id, allocation to the invoice, `source = chip`. Mark request `paid`, link `receipt_id`.
+  6. Otherwise (invoice voided, already paid by another means, or outstanding < amount) → request `needs_review`, no receipt, notify the owner (DG-4).
+  7. Write a delivery/audit row "Paid online via FPX — RM …".
+- After commit: email the customer a payment confirmation (receipt PDF) and notify the company (in-app + email, setting).
+- Always respond 200 after a valid, processed callback so CHIP stops retrying; 5xx only on genuine temporary errors.
+- Display labels for `fpx`, `duitnow_qr`, `card`, `ewallet` on the receipt list, receipt page and receipt PDF (today they would show as "Fpx"), plus a "Recorded automatically from CHIP" note when `source = chip` (moved here from G0-02).
+
+**Tests.** Valid callback creates exactly one receipt and journal (Dr CHIP clearing, Cr AR); invoice becomes `paid`; replayed callback → no second receipt; bad signature → 401 and nothing written; amount mismatch → `needs_review`; invoice voided meanwhile → `needs_review`; callback for account A's uuid with account B's purchase (brand mismatch) → rejected; works with the queue and no auth user.
+
+### G4-05 — Missed-webhook sweeper, expiry and notifications
+
+**Changes.**
+- Command `payments:sync-chip` every 10 minutes (scheduler): for `created` requests older than 15 minutes and younger than 3 days, `getPurchase()`; if paid → same handler as the webhook (shared `PurchasePaidHandler`). Past `expires_at` → `expired`.
+- Admin dashboard: count of `needs_review` across tenants, last webhook received time.
+
+**Tests.** Sweeper records a paid purchase whose webhook never arrived; doesn't double-record when the webhook arrives later.
+
+### G4-06 — Pay now on documents and in the app
+
+**Changes.**
+- Invoice PDF: line "Pay online: {short link}" (the share link) in Payment Details. QR choice per DG-8.
+- Invoice Show page: "Online payments" card (requests, status, method, receipt link) and a "Needs review" banner with actions: create receipt anyway (allocate up to the balance, rest as unallocated), or mark refunded outside Buku Kira.
+- Reminders, statements and demand letters automatically include Pay now through the share link.
+
+### G4-07 — Sandbox run, pilot and manual
+
+- Run all G4 tests against CHIP sandbox with a real test brand: FPX success, FPX failure, card success, DuitNow QR, cancelled, callback replay.
+- Enable for 2–3 pilot tenants with `features.online_payments` + per-tenant module; watch `needs_review` and sweeper catches for two weeks.
+- User manual (BM/EN) page: "Terima bayaran dalam talian dengan CHIP": sign up with CHIP, find Brand ID and key, settlement and fees (§11), what happens when a customer pays.
+
+---
+
+## 9. Decisions needed from the product owner
+
+| ID | Decision | Options | Recommendation | Blocks |
+|---|---|---|---|---|
+| **DG-0** | Tell tenants about the placeholder bank account on past PDFs? | Silent fix vs release note vs direct email | **Email all tenants who downloaded or emailed invoice PDFs**: "PDFs before 13 Dec showed a sample bank account; please check none of your customers paid into it." | G0-01 release |
+| **DG-1** 🔒 | Pay now money flow | (a) each company's own CHIP account; (b) Buku Kira collects for all companies and pays them out | **(a).** (b) means holding customer money for others, with licensing, KYC and payout liability (⚠ BNM e-money / payment facilitator rules not checked). (a) needs only a CHIP merchant account per company. | G4 |
+| **DG-2** 🔒 | What amount the Pay now link charges | Full outstanding only; customer chooses an amount; statement "pay all" | **Full outstanding of one invoice in v1.** A statement Pay now creates one purchase for the total and allocates oldest-first (v2). | G4-03 |
+| **DG-3** | Fees and settlement | Record receipt gross to a clearing account and fees at payout; or net | **Gross to "CHIP Clearing"**; the clerk records the payout transfer and the fee expense when CHIP settles (bank reconciliation already exists). No surcharge passed to customers (⚠ check card-scheme / BNM surcharge rules if a tenant asks). | G4-01, G4-04 |
+| **DG-4** 🔒 | Overpayment / paid twice / invoice voided after payment | Auto receipt with unallocated balance; or hold for review | **Hold as `needs_review`, notify owner.** Never create money silently. | G4-04 |
+| **DG-5** 🔒 | Share link lifetime | 7 / 30 / 90 days / until paid | ✅ **Accepted 2026-12-13.** **30 days default**, tenant setting 7–90; links stay viewable (read-only, "Paid") after payment; revoked on void. CHIP purchase expiry 24 h, recreated on next click. | G0-04, G4-03 |
+| **DG-6** | What the public page shows | Invoice only; also customer's other open invoices | ✅ **Accepted 2026-12-13.** **This invoice only.** Statements get their own link. Avoids exposing a customer's whole account to anyone who sees a forwarded link. | G0-04 |
+| **DG-7** | How the DuitNow QR is stored | Decoded payload re-rendered; or original image | **Payload**, validated; original kept for support. | G1-01 |
+| **DG-8** | Which QR on a PDF when both DuitNow and CHIP are set up | DuitNow static QR; QR to the Pay now page; both | **Tenant setting, default: QR to the Pay now page when CHIP is connected** (FPX/DuitNow/card *and* automatic receipt), DuitNow static QR otherwise. Never two payment QRs on one page. | G4-06 |
+| **DG-9** | WhatsApp automation | wa.me click-to-chat only; WhatsApp Business Cloud API | **wa.me only in this plan.** Revisit the Cloud API after measuring how many reminder tasks go unsent. | G2-03 |
+| **DG-10** 🔒 | Letter of Demand wording | Write ourselves; have a lawyer review the BM and EN templates | **Lawyer review before release** (one-off fee). Default deadline 14 days. Interest clause only when the tenant enters a contractual rate. | G3-03 |
+| **DG-11** | Plan gating | All plans; paid plans only | Bank details fix, DuitNow QR, WhatsApp button, statements: **all plans** (they make the product sticky). Pay now, demand letters, bulk statements, WhatsApp reminder queue: **paid plans**. | G2-03, G3-03, G4-01 |
+| **DG-12** | Default reminder schedule | Today's 7/14/30 overdue; add before-due | **−3, 0, +7, +14, +30** days; tenants can edit. | G2-02 |
+
+🔒 = blocking for the task named.
+
+---
+
+## 10. Security and privacy checklist
+
+- **Public tokens:** 256-bit random, only the hash stored, constant-time lookup, same 404 for every failure, expiry + revocation, noindex, no-referrer, no-store, rate-limited, tenant from the share row only.
+- **Public page content:** only what's on the PDF. No customer id, no other invoices, no internal notes.
+- **Webhook:** signature mandatory with the tenant's own key, purchase re-fetched, brand id checked, idempotent by purchase id under a row lock, amount checked, no receipt on any mismatch. CSRF exemption limited to `webhooks/chip/*`.
+- **Secrets:** CHIP API key `encrypted` cast, `$hidden`, never in Inertia props or logs; only the owner can set it. Rotation: replacing the key re-runs Test connection and refetches the public key.
+- **PDPA:** WhatsApp messages carry a link, not the PDF or the customer's account details. Reminder channel can be set to `none` per customer. Delivery logs keep recipient numbers/emails for the same retention as invoices.
+- **Audit:** every send, link view, online payment and demand letter writes a `document_deliveries` row; receipts from CHIP carry `source = chip` and the purchase id.
+
+---
+
+## 11. Out of scope / later
+
+| Item | Why later |
+|---|---|
+| WhatsApp Business Cloud API (automatic WhatsApp reminders) | Meta verification, template approval and per-message cost per tenant. Decide after G2-03 usage data (DG-9). |
+| Dynamic DuitNow QR with the amount embedded, auto-matched to the invoice | Needs an acquirer (or CHIP's DuitNow method, which G4 already covers). |
+| Matching static-QR / bank-transfer payments to invoices from bank statements | Builds on bank reconciliation; separate design. |
+| CHIP settlement import and automatic fee entries | Manual via bank reconciliation in v1 (DG-3). |
+| Other gateways (Billplz, ToyyibPay, Stripe) | `ChipClient` shape keeps the door open; add on demand. |
+| Partial payments and "pay statement" through CHIP | DG-2, v2. |
+| Customer portal (login, all invoices, history) | Share links cover the need for now. |
+| Credit reporting (CTOS / CCRIS) after a demand letter | Commercial agreements and legal review needed. |
+| Recurring invoices / auto-charge | Separate feature. |
+
+---
+
+## 12. Risks
+
+| Risk | Mitigation |
+|---|---|
+| A forwarded share link exposes an invoice to a third party | Invoice-only scope (DG-6), expiry, revoke button, view log on the invoice page. |
+| Tenants paste the wrong CHIP key or a sandbox key in production | Test connection must pass; sandbox badge shown on the public page and in settings. |
+| Missed or delayed CHIP callbacks leave invoices open after payment | Sweeper every 10 minutes (G4-05); "confirming payment" state on the public page. |
+| Customer pays by DuitNow static QR *and* Pay now | Second payment → `needs_review` (DG-4); refund handled by the tenant. |
+| Letter of Demand wording causes legal trouble for a tenant | Lawyer-reviewed templates (DG-10), on-screen disclaimer, no claims about small claims eligibility or interest unless configured. |
+| WhatsApp reminder tasks pile up unsent | Dashboard count, daily owner email, 7-day expiry; measure before investing in the Cloud API. |
+| DuitNow branding misuse | Use PayNet's official assets and guidelines [S4]; check brand-use terms before adding the logo. |
+| PDF layout clash with E2-07 (LHDN QR) | Separate labelled blocks; whichever lands second rebases (§3). |
+
+---
+
+## Appendix A — Test catalogue
+
+| Area | Test files (new unless noted) |
+|---|---|
+| G0-01 | `InvoicePdfPaymentDetailsTest` |
+| G0-02 | `ReceiptRecorderTest`, existing receipt tests unchanged |
+| G0-03 | `DocumentLocaleTest`, key checker in CI |
+| G0-04 | `DocumentShareTest` (valid / expired / revoked / void / cross-tenant / headers / throttle) |
+| G0-05 | `InvoiceSendTest` |
+| G1 | `DuitNowQrTest` (decode, CRC, static vs dynamic, round trip) |
+| G2 | `WhatsAppLinkTest`, `PaymentRemindersV2Test`, `ReminderTasksTest` |
+| G3 | `CustomerLedgerTest` (as-of scenarios + invariant), `ARAgingExportTest`, `CustomerStatementTest`, `DemandLetterTest` |
+| G4 | `ChipClientTest`, `TenantPaymentAccountTest`, `PaymentRequestTest`, `ChipTenantWebhookTest` (happy path, replay, bad signature, amount mismatch, voided invoice, brand mismatch), `ChipSyncCommandTest`, existing `ChipWebhookSignatureTest` |
+
+All on MySQL (`accountpro_testing`), CHIP via `Http::fake`. G4-07 repeats the webhook scenarios against the CHIP sandbox by hand.
+
+---
+
+## Appendix B — Sources
+
+All retrieved 13 Dec 2026.
+
+- **[S1]** CHIP Collect — webhook signatures and authentication: https://docs.chip-in.asia/chip-collect/overview/webhook-signatures, https://docs.chip-in.asia/chip-collect/overview/authentication
+- **[S2]** PayNet — DuitNow QR guidelines (Aug 2025): https://paynet.my/attachments/duitnow-qr/DNQR_Guidelines_0825.pdf
+- **[S3]** PayNet developer docs — merchant-presented mode QR data objects: https://docs.developer.paynet.my/docs/duitNow-QR/integration/QR-generation-specification/merchant-presented-mode/qr-data-object ; static vs dynamic QR described in bank merchant terms, e.g. https://www.maybank2u.com.my/iwov-resources/pdf/personal/digital_banking/QRMerchant_TnC.pdf
+- **[S4]** PayNet — DuitNow QR knowledge base (branding): https://knowledgebase.paynet.my/hc/en-us/sections/49579295194137-DuitNow-QR
+- **[S5]** WhatsApp click-to-chat (`wa.me`) — WhatsApp Help Center "How to use click to chat" (⚠ not re-read for this plan; behaviour is long-standing).
+- **[S6]** Small claims procedure (Order 93 Rules of Court 2012), RM5,000 limit — https://mahwengkwai.com/small-claims-procedure-disputes-below-rm5000/ , https://www.lowpartners.com/most-frequently-asked-questions-for-small-claims-procedure-in-malaysia
+- **[S7]** Debt recovery and letters of demand in Malaysia — https://dnh.com.my/frequently-asked-questions-on-debt-recovery-in-malaysia/ , https://dnh.com.my/practical-guide-to-small-claims-action/
