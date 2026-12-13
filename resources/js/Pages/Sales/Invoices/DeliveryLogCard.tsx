@@ -3,11 +3,12 @@ import { Badge } from "@/Components/ui/badge"
 import { History, Link2, Mail, MessageCircle } from "lucide-react"
 import { formatDate } from "@/lib/format"
 
-// G0-05: what was sent to the customer, how and by whom. G2-01: WhatsApp.
+// G0-05: what was sent to the customer, how and by whom. G2-01: WhatsApp. G2-02: reminders.
 
 export interface InvoiceDelivery {
     id: number
     channel: "email" | "link" | "whatsapp" | string
+    purpose: "invoice" | "reminder" | string
     recipient: string | null
     status: "queued" | "sent" | "failed" | "opened_wa" | string
     sent_by: string | null
@@ -28,9 +29,11 @@ const statusLabel: Record<string, { text: string; className: string }> = {
 function deliveryTitle(d: InvoiceDelivery): string {
     switch (d.channel) {
         case "email":
-            return `Emailed to ${d.recipient}`
-        case "whatsapp":
-            return d.recipient ? `WhatsApp opened for ${d.recipient}` : "WhatsApp opened (contact chosen in WhatsApp)"
+            return d.purpose === "reminder" ? `Reminder emailed to ${d.recipient}` : `Emailed to ${d.recipient}`
+        case "whatsapp": {
+            const what = d.purpose === "reminder" ? "WhatsApp reminder opened" : "WhatsApp opened"
+            return d.recipient ? `${what} for ${d.recipient}` : `${what} (contact chosen in WhatsApp)`
+        }
         default:
             return "Customer link copied"
     }
@@ -72,7 +75,7 @@ export default function DeliveryLogCard({ deliveries }: { deliveries: InvoiceDel
                                         </div>
                                         <div className="text-xs text-muted-foreground">
                                             {formatDate(d.sent_at ?? d.created_at)}
-                                            {d.sent_by ? ` · by ${d.sent_by}` : ""}
+                                            {d.sent_by ? ` · by ${d.sent_by}` : d.purpose === "reminder" ? " · automatic" : ""}
                                             {d.link_views > 0
                                                 ? ` · opened ${d.link_views}× (first ${formatDate(d.link_first_viewed_at)})`
                                                 : " · not opened yet"}

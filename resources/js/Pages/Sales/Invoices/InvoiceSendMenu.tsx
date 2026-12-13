@@ -25,9 +25,11 @@ interface Props {
     invoiceId: number
     customerEmail: string | null
     emailDefaults: Record<Locale, { subject: string; body: string }>
+    /** G2-02: the customer's language, else the company's. */
+    initialLocale?: Locale
 }
 
-export default function InvoiceSendMenu({ invoiceId, customerEmail, emailDefaults }: Props) {
+export default function InvoiceSendMenu({ invoiceId, customerEmail, emailDefaults, initialLocale = "ms" }: Props) {
     const { toast } = useToast()
     const [emailOpen, setEmailOpen] = useState(false)
     const [whatsAppOpen, setWhatsAppOpen] = useState(false)
@@ -35,10 +37,10 @@ export default function InvoiceSendMenu({ invoiceId, customerEmail, emailDefault
     const form = useForm({
         to: customerEmail ?? "",
         cc: "",
-        subject: emailDefaults.ms.subject,
-        body: emailDefaults.ms.body,
+        subject: emailDefaults[initialLocale].subject,
+        body: emailDefaults[initialLocale].body,
         attach_pdf: true,
-        locale: "ms" as Locale,
+        locale: initialLocale,
     })
 
     const switchLocale = (locale: Locale) => {

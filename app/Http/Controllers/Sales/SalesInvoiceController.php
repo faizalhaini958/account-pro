@@ -377,6 +377,7 @@ class SalesInvoiceController extends Controller
             'canShare' => app(\App\Services\Sharing\DocumentShareService::class)->isShareable($invoice),
             // G0-05: Send menu and delivery history.
             'emailDefaults' => \App\Http\Controllers\Sales\InvoiceSendController::emailDefaults($invoice),
+            'messageLocale' => \App\Http\Controllers\Sales\InvoiceSendController::defaultLocale($invoice),
             'deliveries' => \App\Http\Controllers\Sales\InvoiceSendController::deliveriesFor($invoice),
         ]);
     }

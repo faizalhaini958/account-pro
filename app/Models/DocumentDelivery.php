@@ -18,6 +18,11 @@ class DocumentDelivery extends Model
 
     public const CHANNEL_WHATSAPP = 'whatsapp';
 
+    public const PURPOSE_INVOICE = 'invoice';
+
+    /** G2-02: a payment reminder (sent_by is null when the scheduler sent it). */
+    public const PURPOSE_REMINDER = 'reminder';
+
     public const STATUS_QUEUED = 'queued';
 
     public const STATUS_SENT = 'sent';

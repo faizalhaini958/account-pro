@@ -2,20 +2,15 @@
 
 namespace Tests\Feature;
 
-use App\Mail\PaymentReminderMail;
-use App\Models\Customer;
-use App\Models\Invoice;
 use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\UserSubscription;
 use App\Notifications\SubscriptionExpiredNotification;
 use App\Notifications\TrialEndingNotification;
-use App\Services\TenantContext;
 use App\Support\SchedulerHealth;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Tests\Concerns\CreatesTenantMembers;
 use Tests\TestCase;
@@ -33,87 +28,7 @@ class ScheduledCommandsTest extends TestCase
         $this->seed(\Database\Seeders\SubscriptionPlanSeeder::class);
     }
 
-    // ---- invoices:payment-reminders -------------------------------------------------------
-
-    private function tenantWithReminders(bool $enabled = true): Tenant
-    {
-        $tenant = Tenant::factory()->create();
-        $tenant->forceFill(['settings' => array_merge($tenant->settings ?? [], ['reminders' => ['payment_reminders' => $enabled]])])->save();
-
-        return $tenant;
-    }
-
-    private function invoice(Tenant $tenant, string $status, int $daysOverdue, float $outstanding = 100, ?string $email = 'pelanggan@example.test'): Invoice
-    {
-        return TenantContext::run($tenant, function () use ($tenant, $status, $daysOverdue, $outstanding, $email) {
-            $customer = Customer::factory()->create(['tenant_id' => $tenant->id, 'email' => $email]);
-
-            return Invoice::factory()->create([
-                'tenant_id' => $tenant->id,
-                'customer_id' => $customer->id,
-                'status' => $status,
-                'date' => now()->subDays($daysOverdue + 30),
-                'due_date' => now()->subDays($daysOverdue)->toDateString(),
-                'total' => 100,
-                'outstanding_amount' => $outstanding,
-            ]);
-        });
-    }
-
-    public function test_payment_reminders_select_only_overdue_open_invoices_of_opted_in_companies(): void
-    {
-        Mail::fake();
-        $tenant = $this->tenantWithReminders();
-        $posted = $this->invoice($tenant, 'posted', 8);
-        $partial = $this->invoice($tenant, 'partial', 15, 40);
-        $paid = $this->invoice($tenant, 'paid', 20, 0);
-        $draft = $this->invoice($tenant, 'draft', 20);
-        $void = $this->invoice($tenant, 'void', 20);
-        $recent = $this->invoice($tenant, 'posted', 3);
-        $noEmail = $this->invoice($tenant, 'posted', 20, 100, null);
-        $optedOut = $this->invoice($this->tenantWithReminders(false), 'posted', 20);
-
-        $this->artisan('invoices:payment-reminders')->assertSuccessful();
-
-        Mail::assertQueued(PaymentReminderMail::class, 2);
-        Mail::assertQueued(PaymentReminderMail::class, fn ($m) => $m->invoice->is($posted) && $m->daysOverdue === 8);
-        Mail::assertQueued(PaymentReminderMail::class, fn ($m) => $m->invoice->is($partial) && $m->daysOverdue === 15);
-        foreach ([$paid, $draft, $void, $recent, $noEmail, $optedOut] as $skipped) {
-            Mail::assertNotQueued(PaymentReminderMail::class, fn ($m) => $m->invoice->is($skipped));
-        }
-
-        $this->assertSame(7, (int) $posted->fresh()->reminder_level);
-        $this->assertSame(14, (int) $partial->fresh()->reminder_level);
-        $this->assertNotNull($posted->fresh()->last_reminder_sent_at);
-    }
-
-    public function test_payment_reminders_are_not_repeated_and_catch_up_once(): void
-    {
-        Mail::fake();
-        $tenant = $this->tenantWithReminders();
-        $invoice = $this->invoice($tenant, 'posted', 8);
-
-        $this->artisan('invoices:payment-reminders')->assertSuccessful();
-        $this->artisan('invoices:payment-reminders')->assertSuccessful();
-        Mail::assertQueued(PaymentReminderMail::class, 1);
-
-        // Scheduler was down for weeks: 40 days overdue → one reminder for the 30-day milestone.
-        $invoice->forceFill(['due_date' => now()->subDays(40)->toDateString()])->saveQuietly();
-        $this->artisan('invoices:payment-reminders')->assertSuccessful();
-        Mail::assertQueued(PaymentReminderMail::class, 2);
-        $this->assertSame(30, (int) $invoice->fresh()->reminder_level);
-    }
-
-    public function test_payment_reminder_email_renders_with_real_invoice_fields(): void
-    {
-        $tenant = $this->tenantWithReminders();
-        $invoice = $this->invoice($tenant, 'posted', 8, 75.5);
-
-        $html = TenantContext::run($tenant, fn () => (new PaymentReminderMail($invoice, $invoice->customer, 8))->render());
-
-        $this->assertStringContainsString($invoice->number, $html);
-        $this->assertStringContainsString('75.50', $html);
-    }
+    // invoices:payment-reminders: see Sales/PaymentRemindersV2Test (G2-02).
 
     // ---- subscriptions:trial-reminders ----------------------------------------------------
 

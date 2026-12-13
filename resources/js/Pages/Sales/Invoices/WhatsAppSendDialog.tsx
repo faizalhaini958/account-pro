@@ -22,6 +22,7 @@ interface Draft {
     has_mobile: boolean
     can_save_phone: boolean
     messages: Record<Locale, string>
+    locale: Locale
     max_length: number
     can_send: boolean
 }
@@ -59,7 +60,8 @@ export default function WhatsAppSendDialog({ invoiceId, open, onOpenChange, onSe
             .then(({ data }) => {
                 setDraft(data)
                 setPhone(data.phone ?? "")
-                setMessage(data.messages.ms)
+                setLocale(data.locale)
+                setMessage(data.messages[data.locale])
             })
             .catch((e) => setLoadError(e?.response?.data?.message ?? "Could not load the invoice."))
     }, [open, invoiceId])

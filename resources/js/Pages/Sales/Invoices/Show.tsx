@@ -29,10 +29,11 @@ interface Props {
     shares: InvoiceShare[]
     canShare: boolean
     emailDefaults: Record<"ms" | "en", { subject: string; body: string }>
+    messageLocale: "ms" | "en"
     deliveries: InvoiceDelivery[]
 }
 
-export default function Show({ invoice, tenant, shares, canShare, emailDefaults, deliveries }: Props) {
+export default function Show({ invoice, tenant, shares, canShare, emailDefaults, messageLocale, deliveries }: Props) {
     const { can } = usePermissions();
     const [signatureDialogOpen, setSignatureDialogOpen] = useState(false);
     const [processing, setProcessing] = useState(false);
@@ -77,6 +78,7 @@ export default function Show({ invoice, tenant, shares, canShare, emailDefaults,
                                 invoiceId={invoice.id}
                                 customerEmail={invoice.customer?.email ?? null}
                                 emailDefaults={emailDefaults}
+                                initialLocale={messageLocale}
                             />
                         )}
                     </div>

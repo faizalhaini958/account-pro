@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Mail\InvoiceMail;
 use App\Models\DocumentDelivery;
 use App\Models\Invoice;
+use App\Services\Messaging\MessageTemplates;
 use App\Services\Messaging\WhatsAppLink;
 use App\Services\Sharing\DocumentShareService;
+use App\Support\DocumentLocale;
 use App\Support\Phone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -27,10 +29,7 @@ use Illuminate\Validation\ValidationException;
  */
 class InvoiceSendController extends Controller
 {
-    public const LOCALES = ['ms', 'en'];
-
-    /** WhatsApp previews the link; longer messages get cut off in the chat list and notifications. */
-    public const WHATSAPP_MAX_LENGTH = 1000;
+    public const LOCALES = MessageTemplates::LOCALES;
 
     public function __construct(private readonly DocumentShareService $shares) {}
 
@@ -60,7 +59,7 @@ class InvoiceSendController extends Controller
                 'deliverable_type' => $invoice->getMorphClass(),
                 'deliverable_id' => $invoice->id,
                 'channel' => DocumentDelivery::CHANNEL_EMAIL,
-                'purpose' => 'invoice',
+                'purpose' => DocumentDelivery::PURPOSE_INVOICE,
                 'recipient' => $validated['to'],
                 'share_id' => $share->id,
                 'sent_by' => auth()->id(),
@@ -76,7 +75,7 @@ class InvoiceSendController extends Controller
             if (! empty($validated['cc'])) {
                 $mail->cc($validated['cc']);
             }
-            $mail->locale($validated['locale'] ?? 'ms')->queue(new InvoiceMail(
+            $mail->locale($validated['locale'] ?? self::defaultLocale($invoice))->queue(new InvoiceMail(
                 $invoice,
                 $validated['subject'],
                 $validated['body'],
@@ -89,19 +88,16 @@ class InvoiceSendController extends Controller
         return back()->with('success', "Invois dihantar ke {$validated['to']}. (Invoice queued for sending.)");
     }
 
-    /** Default subject and message per language, for the email dialog. */
+    /** Default subject and message per language, for the email dialog (G2-02: the company's templates). */
     public static function emailDefaults(Invoice $invoice): array
     {
-        $invoice->loadMissing(['customer', 'tenant']);
+        $key = MessageTemplates::invoiceKey($invoice);
 
-        return collect(self::LOCALES)->mapWithKeys(function (string $locale) use ($invoice) {
-            $replace = self::placeholders($invoice, $locale);
-
-            return [$locale => [
-                'subject' => __('mail.invoice_subject', $replace, $locale),
-                'body' => __('mail.invoice_body', $replace, $locale),
-            ]];
-        })->all();
+        return collect(self::LOCALES)
+            ->mapWithKeys(fn (string $locale) => [$locale => MessageTemplates::renderFor(
+                $key, 'email', $locale, MessageTemplates::valuesFor($invoice, $locale)
+            )])
+            ->all();
     }
 
     /** G2-01: what the WhatsApp dialog needs: the customer's number and the default message per language. */
@@ -119,7 +115,8 @@ class InvoiceSendController extends Controller
             'has_mobile' => filled($customer?->mobile),
             'can_save_phone' => $customer !== null && Gate::allows('sales.edit'),
             'messages' => self::whatsappDefaults($invoice),
-            'max_length' => self::WHATSAPP_MAX_LENGTH,
+            'locale' => DocumentLocale::for($customer, $invoice->tenant),
+            'max_length' => MessageTemplates::MAX_BODY['whatsapp'],
             'can_send' => $this->shares->isShareable($invoice),
         ]);
     }
@@ -140,14 +137,14 @@ class InvoiceSendController extends Controller
 
         $validated = $request->validate([
             'locale' => 'nullable|in:'.implode(',', self::LOCALES),
-            'message' => 'nullable|string|max:'.self::WHATSAPP_MAX_LENGTH,
+            'message' => 'nullable|string|max:'.MessageTemplates::MAX_BODY['whatsapp'],
             'phone' => 'nullable|string|max:30',
             'save_phone' => 'boolean',
         ]);
 
         $invoice->loadMissing('customer');
         $customer = $invoice->customer;
-        $locale = $validated['locale'] ?? 'ms';
+        $locale = $validated['locale'] ?? DocumentLocale::for($customer, $invoice->tenant);
 
         if ($request->has('phone')) {
             $phoneInput = trim((string) ($validated['phone'] ?? ''));
@@ -188,7 +185,7 @@ class InvoiceSendController extends Controller
                 'deliverable_type' => $invoice->getMorphClass(),
                 'deliverable_id' => $invoice->id,
                 'channel' => DocumentDelivery::CHANNEL_WHATSAPP,
-                'purpose' => 'invoice',
+                'purpose' => DocumentDelivery::PURPOSE_INVOICE,
                 'recipient' => $number,
                 'share_id' => $share->id,
                 'sent_by' => auth()->id(),
@@ -206,27 +203,24 @@ class InvoiceSendController extends Controller
         return response()->json(['url' => $url, 'number' => $number], 201);
     }
 
-    /** G2-01: default WhatsApp text per language, with a {link} placeholder. */
+    /** G2-01: default WhatsApp text per language (G2-02: the company's templates), {link} left in place. */
     public static function whatsappDefaults(Invoice $invoice): array
     {
-        $invoice->loadMissing(['customer', 'tenant']);
-        $key = $invoice->status === 'paid' ? 'whatsapp.invoice_paid' : 'whatsapp.invoice';
+        $key = MessageTemplates::invoiceKey($invoice);
 
         return collect(self::LOCALES)
-            ->mapWithKeys(fn (string $locale) => [$locale => __($key, self::placeholders($invoice, $locale), $locale)])
+            ->mapWithKeys(fn (string $locale) => [$locale => MessageTemplates::renderFor(
+                $key, 'whatsapp', $locale, MessageTemplates::valuesFor($invoice, $locale)
+            )['body']])
             ->all();
     }
 
-    /** Values for :number, :company, :customer, :amount and :due_date in customer messages. */
-    private static function placeholders(Invoice $invoice, string $locale): array
+    /** The language the dialogs start in: the customer's, else the company's. */
+    public static function defaultLocale(Invoice $invoice): string
     {
-        return [
-            'number' => $invoice->number,
-            'company' => $invoice->tenant->name,
-            'customer' => $invoice->customer?->name ?? '',
-            'amount' => 'RM '.number_format((float) $invoice->outstanding_amount, 2),
-            'due_date' => $invoice->due_date?->format('d/m/Y') ?? __('mail.no_due_date', [], $locale),
-        ];
+        $invoice->loadMissing(['customer', 'tenant']);
+
+        return DocumentLocale::for($invoice->customer, $invoice->tenant);
     }
 
     /** Delivery history for the invoice page, newest first. */
@@ -241,6 +235,7 @@ class InvoiceSendController extends Controller
             ->map(fn (DocumentDelivery $d) => [
                 'id' => $d->id,
                 'channel' => $d->channel,
+                'purpose' => $d->purpose,
                 'recipient' => $d->recipient,
                 'status' => $d->status,
                 'sent_by' => $d->sender?->name,

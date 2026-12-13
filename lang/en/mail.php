@@ -1,9 +1,7 @@
 <?php
 
-// G0-05: invoice email. Keep keys in step with lang/ms/mail.php.
+// G0-05: labels in the invoice email. The subject and message come from lang/en/templates.php (G2-02). Keep keys in step with lang/ms/mail.php.
 return [
-    'invoice_subject' => 'Invoice :number from :company',
-    'invoice_body' => "Dear :customer,\n\nPlease find attached invoice :number for :amount, due by :due_date.\n\nThank you.\n:company",
     'invoice_number' => 'Invoice no.',
     'invoice_date' => 'Date',
     'due_date' => 'Due date',

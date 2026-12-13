@@ -1,5 +1,5 @@
 import DashboardLayout from "@/Layouts/DashboardLayout"
-import { Head, useForm } from "@inertiajs/react"
+import { Head, Link, useForm } from "@inertiajs/react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/Components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/Components/ui/card"
@@ -11,7 +11,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useRef, useState } from "react"
 import { Loader2, Camera, PenTool, Trash2, Upload, FileSignature } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/Components/ui/avatar"
-import { Switch } from "@/Components/ui/switch"
 
 type GlRole = 'ar_account' | 'ap_account' | 'sales_account' | 'tax_payable' | 'inventory' | 'cogs_account' | 'sales_returns_account'
 
@@ -57,7 +56,6 @@ export default function Index({ tenant, coa_assets, coa_income, coa_liabilities,
         website: tenant.website || "",
         sst_number: tenant.sst_number || "",
         sst_rate: tenant.sst_rate || 6.00,
-        payment_reminders: Boolean(payment_reminders),
         logo: null as File | null,
         remove_logo: false,
         signature: null as File | null,
@@ -303,17 +301,25 @@ export default function Index({ tenant, coa_assets, coa_income, coa_liabilities,
                                         <CardHeader>
                                             <CardTitle>{t('settings.paymentReminders', 'Peringatan bayaran')}</CardTitle>
                                             <CardDescription>
-                                                {t('settings.paymentRemindersDesc', 'Hantar e-mel peringatan kepada pelanggan apabila invois tertunggak 7, 14 dan 30 hari.')}
+                                                {t('settings.paymentRemindersDesc2', 'Jadual peringatan, saluran (e-mel / WhatsApp) dan susunan kata mesej kepada pelanggan.')}
                                             </CardDescription>
                                         </CardHeader>
                                         <CardContent>
-                                            <div className="flex items-center justify-between rounded-lg border p-4">
-                                                <Label htmlFor="payment_reminders">{t('settings.paymentRemindersToggle', 'Hantar peringatan bayaran automatik')}</Label>
-                                                <Switch
-                                                    id="payment_reminders"
-                                                    checked={data.payment_reminders}
-                                                    onCheckedChange={val => setData("payment_reminders", val)}
-                                                />
+                                            {/* G2-02: settings and wording live on their own pages. */}
+                                            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
+                                                <span className="text-sm">
+                                                    {payment_reminders
+                                                        ? t('settings.paymentRemindersOn', 'Peringatan automatik: HIDUP')
+                                                        : t('settings.paymentRemindersOff', 'Peringatan automatik: MATI')}
+                                                </span>
+                                                <div className="flex gap-2">
+                                                    <Button type="button" variant="outline" size="sm" asChild>
+                                                        <Link href={route('master.settings.reminders')}>{t('settings.reminderSettings', 'Tetapan peringatan')}</Link>
+                                                    </Button>
+                                                    <Button type="button" variant="outline" size="sm" asChild>
+                                                        <Link href={route('master.settings.message-templates')}>{t('settings.messageTemplates', 'Templat mesej')}</Link>
+                                                    </Button>
+                                                </div>
                                             </div>
                                         </CardContent>
                                     </Card>
