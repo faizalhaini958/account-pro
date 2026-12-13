@@ -134,7 +134,7 @@ Every channel (WhatsApp button, reminder email, statement, demand letter) points
 | ☐ | G2-01 | "Send via WhatsApp" button (wa.me + share link) | 0.5 d | G0-04, G0-05 |
 | ☐ | G2-02 | Reminder settings, templates (BM/EN) and email reminders v2 | 1.5 d | G0-03, G0-05 |
 | ☐ | G2-03 | WhatsApp reminder queue ("Reminders due today") | 1 d | G2-01, G2-02, DG-9 |
-| ☐ | G3-01 | `CustomerLedger`: as-of balances, statement lines, per-customer aging; fix AR aging + export | 1.5 d | — |
+| ☑ | G3-01 | `CustomerLedger`: as-of balances, statement lines, per-customer aging; fix AR aging + export | 1.5 d | — |
 | ☐ | G3-02 | Statement of Account: page, PDF, share, bulk monthly send | 1 d | G3-01, G0-04, G0-05 |
 | ☐ | G3-03 | Letter of Demand (Surat Tuntutan) | 1.5 d | G3-01, G0-03, DG-10 |
 | ☐ | G4-01 | Connect a company's own CHIP account | 1 d | DG-1 |
@@ -346,6 +346,16 @@ Every channel (WhatsApp button, reminder email, statement, demand letter) points
 - Rewrite `ARAgingExport` on top of `CustomerLedger` (fixes the missing relation, `amount_paid`, partial invoices and bucket sign).
 
 **Tests.** Ledger scenarios: partial payment before/after the as-of date, credit note, void receipt, unallocated receipt, invoice dated after as-of excluded. **Invariant:** Σ customer balances as of today = Σ `outstanding_amount` of issued invoices − unallocated receipt amounts (flag any difference). Export downloads and totals match the screen.
+
+**As built.** `App\Services\Sales\CustomerLedger` (`balanceAsOf`, `invoiceOutstandingAsOf`, `statementLines`, `aging`, `cents`/`money`), `Customer::invoices()/receipts()/creditNotes()`. Built on `main`, independent of the G2 branches.
+- **Money:** sums come from SQL as decimal strings and are converted with `bcmul(…, '100')` to integer cents; floats only in the output.
+- **Aging** works per invoice (outstanding as at the date, bucket by days past due; an invoice with no due date is due on its own date) and per customer. Credits not tied to an aged invoice (unallocated receipts, credit notes without an invoice, over-credits) are a per-customer **`unapplied`** column (≤ 0), so each customer total = `balanceAsOf()` and the report total = Σ balances. Customers with only a credit balance are listed too. A handful of grouped queries, not one per invoice.
+- **Statement lines:** opening (balance the day before `from`), then invoices, credit notes, receipts in date order (same day: invoice, credit note, receipt), running balance, closing = `balanceAsOf(to)`.
+- **Known limits (documented in the class):** status is current status (a receipt or invoice voided after the date is void on the date too); customer opening balances entered only in the GL are not included (as before).
+- **The invariant** needs one more term than the plan said: Σ balances = Σ `outstanding_amount` − unallocated receipt money − **posted credit notes without an invoice** (`computeBalance()` only counts linked credit notes). The test checks it.
+- **Report:** `ReportService::arAging(?$asOf, ?$customer)` → `CustomerLedger::aging()`. `reports/ar-aging?as_of=…&customer_id=…`; page `Reports/ARAging.tsx` rewritten: date and customer filters, bucket cards, one row per customer (expand for its invoices, linked), totals row, unapplied column only when non-zero, PDF / CSV / Excel with the current filters; `arAging.*` keys in `i18n.ts`. PDF regrouped by customer with the as-of date. CSV: one row per invoice plus an "Unapplied credits" row per customer.
+- **`ARAgingExport`** rewritten on `CustomerLedger` (per customer, unapplied column, totals row with the date). Fixes the missing relation, `amount_paid`, partly paid invoices and the reversed bucket sign.
+- Tests: `CustomerLedgerTest` (13), existing `ReportServiceTest::test_ar_aging_report` passes unchanged.
 
 ### G3-02 — Statement of Account
 
