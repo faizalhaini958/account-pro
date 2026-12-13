@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import axios from "axios"
 import { router } from "@inertiajs/react"
 import { Button } from "@/Components/ui/button"
@@ -30,6 +30,8 @@ interface Props {
 
 export default function CustomerLinksCard({ invoiceId, shares: initialShares, canShare, canManage }: Props) {
     const [shares, setShares] = useState<InvoiceShare[]>(initialShares)
+    // Follow page reloads (e.g. a link created from the Send menu).
+    useEffect(() => setShares(initialShares), [initialShares])
     const [newUrl, setNewUrl] = useState<string | null>(null)
     const [copied, setCopied] = useState(false)
     const [busy, setBusy] = useState(false)
@@ -43,6 +45,7 @@ export default function CustomerLinksCard({ invoiceId, shares: initialShares, ca
             setNewUrl(data.url)
             setShares(data.shares)
             setCopied(false)
+            router.reload({ only: ["deliveries"] }) // G0-05: a created link shows in the history
         } catch (e: any) {
             setError(e?.response?.data?.message ?? "Could not create the link.")
         } finally {

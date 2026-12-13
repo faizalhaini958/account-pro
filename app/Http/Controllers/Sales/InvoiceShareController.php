@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Sales;
 
 use App\Http\Controllers\Controller;
+use App\Models\DocumentDelivery;
 use App\Models\DocumentShare;
 use App\Models\Invoice;
 use App\Services\Sharing\DocumentShareService;
@@ -26,6 +27,19 @@ class InvoiceShareController extends Controller
         }
 
         ['share' => $share, 'url' => $url] = $this->shares->create($invoice);
+
+        // G0-05: a created link counts as a delivery (the user copies it to the customer).
+        DocumentDelivery::create([
+            'tenant_id' => $invoice->tenant_id,
+            'deliverable_type' => $invoice->getMorphClass(),
+            'deliverable_id' => $invoice->id,
+            'channel' => DocumentDelivery::CHANNEL_LINK,
+            'purpose' => 'invoice',
+            'share_id' => $share->id,
+            'sent_by' => auth()->id(),
+            'status' => DocumentDelivery::STATUS_SENT,
+            'sent_at' => now(),
+        ]);
 
         return response()->json([
             'url' => $url,

@@ -129,6 +129,8 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
         // G0-04: customer links
         Route::post('invoices/{invoice}/shares', [\App\Http\Controllers\Sales\InvoiceShareController::class, 'store'])->middleware('permission:sales.create')->name('invoices.shares.store');
         Route::delete('invoices/{invoice}/shares/{share}', [\App\Http\Controllers\Sales\InvoiceShareController::class, 'destroy'])->middleware('permission:sales.create')->name('invoices.shares.destroy');
+        // G0-05: Send menu
+        Route::post('invoices/{invoice}/send/email', [\App\Http\Controllers\Sales\InvoiceSendController::class, 'email'])->middleware(['permission:sales.create', 'throttle:20,1'])->name('invoices.send.email');
 
         Route::resource('invoices', \App\Http\Controllers\Sales\SalesInvoiceController::class)->except(['create'])->permissions('sales');
         // D4: receipts are voided, never deleted (keeps the audit trail).
