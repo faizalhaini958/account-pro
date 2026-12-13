@@ -128,10 +128,10 @@ Every channel (WhatsApp button, reminder email, statement, demand letter) points
 | ☑ | G0-02 | Extract `ReceiptRecorder` from `ReceiptController` | 0.5 d | — |
 | ☐ | G0-03 | Document language: tenant default + customer override, backend `lang/` | 1 d | — |
 | ☑ | G0-04 | Public document links (`document_shares`) and the `/d/{token}` page | 1.5 d | DG-5, DG-6 |
-| ☐ | G0-05 | Delivery log + "Send" menu on the invoice page (email wired up) | 1 d | G0-04 |
+| ☑ | G0-05 | Delivery log + "Send" menu on the invoice page (email wired up) | 1 d | G0-04 |
 | ☐ | G1-01 | DuitNow QR setup: upload, decode, validate | 1 d | DG-7 |
 | ☐ | G1-02 | DuitNow QR on invoice / statement / demand PDFs and the public page | 0.5 d | G1-01, G0-01, coordinate with E2-07 |
-| ☐ | G2-01 | "Send via WhatsApp" button (wa.me + share link) | 0.5 d | G0-04, G0-05 |
+| ☑ | G2-01 | "Send via WhatsApp" button (wa.me + share link) | 0.5 d | G0-04, G0-05 |
 | ☐ | G2-02 | Reminder settings, templates (BM/EN) and email reminders v2 | 1.5 d | G0-03, G0-05 |
 | ☐ | G2-03 | WhatsApp reminder queue ("Reminders due today") | 1 d | G2-01, G2-02, DG-9 |
 | ☐ | G3-01 | `CustomerLedger`: as-of balances, statement lines, per-customer aging; fix AR aging + export | 1.5 d | — |
@@ -296,6 +296,14 @@ Every channel (WhatsApp button, reminder email, statement, demand letter) points
 - Same button on statements (G3-02) and demand letters (G3-03).
 
 **Tests.** URL format and encoding (BM text with `&`, newlines, emoji-safe); number normalisation for `012-345 6789`, `+60 12 345 6789`, `60123456789`; no-number fallback; delivery row written.
+
+**As built.** `App\Services\Messaging\WhatsAppLink` (`numberFor`, `forCustomer`, `to`); `rawurlencode`, `\r\n` → `\n`. `InvoiceSendController::whatsappDraft` (`GET sales/invoices/{invoice}/send/whatsapp`: number, messages BM/EN, `can_save_phone`) and `::whatsapp` (`POST …/send/whatsapp`, `sales.create`, `throttle:30,1`): creates a share + a delivery (`channel = whatsapp`, `status = opened_wa`, `recipient` = E.164 or null, `meta.locale`) and returns the wa.me URL as JSON. Shared `WhatsAppSendDialog.tsx` used from the Send menu and the invoice list row menu ("Send via WhatsApp", posted/partial/paid only); the "Sent to customer" card shows WhatsApp rows.
+- **Number:** `mobile` first, then `phone`. Not `phone_e164`: E0-03 derives it from `phone`, which is often a landline. `App\Support\Phone` and its test are copied **byte-for-byte** from the E0-02 branch so the E-branch merge is a clean add/add.
+- The dialog lets the user edit the number (empty = choose in WhatsApp) and, if the customer has no mobile and the user has `sales.edit`, tick "Save as the customer's mobile number" (saved as typed). An unreadable number is a validation error.
+- Message from `lang/ms|en/whatsapp.php` (`invoice`, and `invoice_paid` so paid invoices don't say "RM 0.00 due"), editable in the dialog, max 1,000 characters. `{link}` is replaced by the fresh link; if the user deletes it, the link is appended. Per-tenant wording moves to `message_templates` in G2-02.
+- Pop-ups: the tab is opened synchronously in the click and pointed at the URL when the POST returns; if the browser blocked it, the dialog shows an "Open WhatsApp" link instead.
+- Statements (G3-02) and demand letters (G3-03) reuse `WhatsAppLink` and the dialog pattern when they're built.
+- Tests: `InvoiceWhatsAppTest` (16), `WhatsAppLinkTest` (6), `PhoneTest` (from E0-02).
 
 ### G2-02 — Reminder settings, templates and email reminders v2
 
