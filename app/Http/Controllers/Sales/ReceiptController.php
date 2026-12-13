@@ -2,16 +2,14 @@
 
 namespace App\Http\Controllers\Sales;
 
-use App\Exceptions\DocumentStateException;
 use App\Http\Controllers\Controller;
 use App\Models\BankAccount;
 use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\Receipt;
-use App\Models\ReceiptAllocation;
-use App\Services\Posting\GLAccountResolver;
-use App\Services\Posting\Rules\ReceiptPostingRule;
 use App\Services\PostingService;
+use App\Services\Sales\ReceiptData;
+use App\Services\Sales\ReceiptRecorder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -20,12 +18,9 @@ class ReceiptController extends Controller
 {
     protected PostingService $postingService;
 
-    protected GLAccountResolver $glResolver;
-
-    public function __construct(PostingService $postingService, GLAccountResolver $glResolver)
+    public function __construct(PostingService $postingService)
     {
         $this->postingService = $postingService;
-        $this->glResolver = $glResolver;
     }
 
     public function index()
@@ -47,7 +42,7 @@ class ReceiptController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, ReceiptRecorder $recorder)
     {
         $this->authorize('sales.create');
 
@@ -72,63 +67,8 @@ class ReceiptController extends Controller
             ])->withInput();
         }
 
-        DB::transaction(function () use ($validated, $request) {
-            $receipt = Receipt::create([
-                // 'tenant_id' => 1,
-                'customer_id' => $validated['customer_id'],
-                'bank_account_id' => $validated['bank_account_id'],
-                'date' => $validated['date'],
-                'number' => app(\App\Services\NumberingService::class)->next('receipt'),
-                'reference_number' => $validated['reference_number'] ?? null,
-                'payment_method' => strtolower(str_replace(' ', '_', $validated['payment_method'])),
-                'amount' => $validated['amount'],
-                'notes' => $validated['notes'] ?? null,
-            ]);
-
-            // P2-07: lock the invoices, check every allocation, then recompute balances (P2-06).
-            $allocations = collect($validated['allocations'] ?? []);
-            $invoices = Invoice::whereIn('id', $allocations->pluck('invoice_id')->unique())
-                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-
-            $cents = fn ($v) => (int) round(((float) $v) * 100);
-            if ($allocations->sum(fn ($a) => $cents($a['amount'])) > $cents($receipt->amount)) {
-                throw new DocumentStateException('Jumlah agihan melebihi jumlah resit. (Allocations exceed the receipt amount.)');
-            }
-
-            $perInvoice = $allocations->groupBy('invoice_id')->map(fn ($rows) => $rows->sum(fn ($a) => $cents($a['amount'])));
-            foreach ($perInvoice as $invoiceId => $amountCents) {
-                $invoice = $invoices->get($invoiceId) ?? throw new DocumentStateException('Invois tidak dijumpai. (Invoice not found.)');
-
-                if (! in_array($invoice->status, ['posted', 'partial'], true)) {
-                    throw new DocumentStateException("Invois {$invoice->number} belum dipos, telah dibayar atau telah dibatalkan. (Invoice is not open for payment.)");
-                }
-                if ((int) $invoice->customer_id !== (int) $receipt->customer_id) {
-                    throw new DocumentStateException("Invois {$invoice->number} bukan milik pelanggan ini. (Invoice belongs to another customer.)");
-                }
-                if ($amountCents > $cents($invoice->outstanding_amount)) {
-                    throw new DocumentStateException("Agihan untuk {$invoice->number} melebihi baki tertunggak. (Allocation exceeds the outstanding balance.)");
-                }
-            }
-
-            foreach ($allocations as $allocation) {
-                ReceiptAllocation::create([
-                    'receipt_id' => $receipt->id,
-                    'invoice_id' => $allocation['invoice_id'],
-                    'amount' => $allocation['amount'],
-                ]);
-            }
-
-            $invoices->each->recalculateBalance();
-
-            // Store the evidence only once every check has passed.
-            if ($request->hasFile('evidence')) {
-                $receipt->update(['evidence_path' => $request->file('evidence')->store('receipts/'.$receipt->id, 'local')]);
-            }
-
-            // GL Posting using PostingService
-            $rule = new ReceiptPostingRule($this->glResolver);
-            $this->postingService->post($receipt, $rule);
-        });
+        // G0-02: creation, allocation checks, balances and GL posting live in ReceiptRecorder.
+        $recorder->record(ReceiptData::fromValidated($validated, $request->file('evidence')));
 
         return redirect()->route('sales.receipts.index')
             ->with('success', 'Receipt recorded successfully.');
