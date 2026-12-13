@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import { Link, useForm as useInertiaForm } from "@inertiajs/react"
 import { useTranslation } from "react-i18next"
 import { ColumnDef } from "@tanstack/react-table"
@@ -8,6 +9,7 @@ import { Checkbox } from "@/Components/ui/checkbox"
 import { Button } from "@/Components/ui/button"
 import { MoreHorizontal, ArrowUpDown } from "lucide-react"
 import { formatCurrency } from "@/lib/format"
+import WhatsAppSendDialog from "./WhatsAppSendDialog"
 import { usePermissions } from "@/hooks/use-permissions"
 import { format } from "date-fns"
 import {
@@ -139,6 +141,9 @@ const ActionCell = ({ invoice }: { invoice: Invoice }) => {
     const { t } = useTranslation()
     const { can } = usePermissions()
     const { delete: destroy, post } = useInertiaForm({})
+    const [whatsAppOpen, setWhatsAppOpen] = useState(false)
+    // Same rule as DocumentShareService::SHAREABLE_INVOICE_STATUSES.
+    const canSend = ['posted', 'partial', 'paid'].includes(invoice.status) && can('sales.create')
 
     const handleDelete = () => {
         if (confirm("Are you sure you want to delete this invoice?")) {
@@ -159,62 +164,70 @@ const ActionCell = ({ invoice }: { invoice: Invoice }) => {
     }
 
     return (
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="h-8 w-8 p-0">
-                    <span className="sr-only">Open menu</span>
-                    <MoreHorizontal className="h-4 w-4" />
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                <DropdownMenuItem asChild>
-                    <Link href={route('sales.invoices.show', invoice.id)}>View Details</Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                    <a href={route('sales.invoices.pdf', invoice.id)} target="_blank">Download PDF</a>
-                </DropdownMenuItem>
-
-                {['posted', 'partial', 'overdue'].includes(invoice.status) && can('sales.create') && (
+        <>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" className="h-8 w-8 p-0">
+                        <span className="sr-only">Open menu</span>
+                        <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                    <DropdownMenuLabel>Actions</DropdownMenuLabel>
                     <DropdownMenuItem asChild>
-                        <Link href={route('sales.invoices.payment', invoice.id)}>Record Payment</Link>
+                        <Link href={route('sales.invoices.show', invoice.id)}>View Details</Link>
                     </DropdownMenuItem>
-                )}
+                    <DropdownMenuItem asChild>
+                        <a href={route('sales.invoices.pdf', invoice.id)} target="_blank">Download PDF</a>
+                    </DropdownMenuItem>
+                    {canSend && (
+                        <DropdownMenuItem onSelect={() => setWhatsAppOpen(true)}>
+                            Send via WhatsApp
+                        </DropdownMenuItem>
+                    )}
 
-                {invoice.status === 'draft' && (
-                    <>
-                        {can('sales.edit') && (
-                            <>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem asChild>
-                                    <Link href={route('sales.invoices.edit', invoice.id)}>Edit</Link>
-                                </DropdownMenuItem>
-                            </>
-                        )}
-                        {can('sales.approve') && (
-                            <>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem onClick={handlePost}>
-                                    Post Invoice
-                                </DropdownMenuItem>
-                            </>
-                        )}
-                        {can('sales.delete') && (
-                            <>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem onClick={handleDelete} className="text-red-600 focus:text-red-600">
-                                    Delete
-                                </DropdownMenuItem>
-                            </>
-                        )}
-                    </>
-                )}
-                {invoice.status === 'posted' && can('sales.approve') && (
-                    <DropdownMenuItem onClick={handleVoid} className="text-red-600 focus:text-red-600">
-                        Void Invoice
-                    </DropdownMenuItem>
-                )}
-            </DropdownMenuContent>
-        </DropdownMenu>
+                    {['posted', 'partial', 'overdue'].includes(invoice.status) && can('sales.create') && (
+                        <DropdownMenuItem asChild>
+                            <Link href={route('sales.invoices.payment', invoice.id)}>Record Payment</Link>
+                        </DropdownMenuItem>
+                    )}
+
+                    {invoice.status === 'draft' && (
+                        <>
+                            {can('sales.edit') && (
+                                <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem asChild>
+                                        <Link href={route('sales.invoices.edit', invoice.id)}>Edit</Link>
+                                    </DropdownMenuItem>
+                                </>
+                            )}
+                            {can('sales.approve') && (
+                                <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem onClick={handlePost}>
+                                        Post Invoice
+                                    </DropdownMenuItem>
+                                </>
+                            )}
+                            {can('sales.delete') && (
+                                <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem onClick={handleDelete} className="text-red-600 focus:text-red-600">
+                                        Delete
+                                    </DropdownMenuItem>
+                                </>
+                            )}
+                        </>
+                    )}
+                    {invoice.status === 'posted' && can('sales.approve') && (
+                        <DropdownMenuItem onClick={handleVoid} className="text-red-600 focus:text-red-600">
+                            Void Invoice
+                        </DropdownMenuItem>
+                    )}
+                </DropdownMenuContent>
+            </DropdownMenu>
+            {canSend && <WhatsAppSendDialog invoiceId={invoice.id} open={whatsAppOpen} onOpenChange={setWhatsAppOpen} />}
+        </>
     )
 }
