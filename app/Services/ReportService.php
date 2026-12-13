@@ -194,53 +194,12 @@ class ReportService
     }
 
     /**
-     * Get AR Aging Report
+     * AR aging as at a date, grouped by customer (G3-01: built on CustomerLedger, which works from
+     * invoices, receipts and credit notes dated on or before the date).
      */
-    public function arAging(): array
+    public function arAging(?\Carbon\CarbonInterface $asOf = null, ?\App\Models\Customer $customer = null): array
     {
-        $invoices = \App\Models\Invoice::issued() // P2-04: drafts are not receivables
-            ->where('outstanding_amount', '>', 0)
-            ->with('customer')
-            ->get();
-
-        $aging = [
-            'current' => [],
-            '1_30' => [],
-            '31_60' => [],
-            '61_90' => [],
-            'over_90' => [],
-        ];
-
-        $totals = [
-            'current' => 0,
-            '1_30' => 0,
-            '31_60' => 0,
-            '61_90' => 0,
-            'over_90' => 0,
-        ];
-
-        foreach ($invoices as $invoice) {
-            // Whole days (Carbon 3 returns fractions); negative = overdue.
-            $daysOverdue = (int) round(now()->startOfDay()->diffInDays($invoice->due_date->copy()->startOfDay(), false));
-            $category = $this->getAgingCategory($daysOverdue);
-
-            $aging[$category][] = [
-                'invoice_number' => $invoice->number, // assuming number column based on prev context
-                'customer' => $invoice->customer->name,
-                'date' => $invoice->date->format('Y-m-d'),
-                'due_date' => $invoice->due_date->format('Y-m-d'),
-                'amount' => $invoice->outstanding_amount,
-                'days_overdue' => max(0, -$daysOverdue),
-            ];
-
-            $totals[$category] += $invoice->outstanding_amount;
-        }
-
-        return [
-            'aging' => $aging,
-            'totals' => $totals,
-            'grand_total' => array_sum($totals),
-        ];
+        return app(\App\Services\Sales\CustomerLedger::class)->aging($customer, $asOf ?? now());
     }
 
     /**
