@@ -36,6 +36,7 @@ class BankAccountController extends Controller
                 'chart_of_account' => $account->chartOfAccount,
                 'balance' => $balance,
                 'is_active' => $account->is_active,
+                'show_on_documents' => $account->show_on_documents,
             ];
         });
 
@@ -61,6 +62,8 @@ class BankAccountController extends Controller
             'chart_of_account_id' => 'required|tenant_exists:chart_of_accounts,id',
             'opening_balance' => 'nullable|numeric|between:-9999999999999.99,9999999999999.99',
             'is_active' => 'boolean',
+            'show_on_documents' => 'boolean',
+            'account_holder_name' => 'nullable|string|max:150',
         ]);
 
         $opening = $validated['opening_balance'] ?? 0;
@@ -74,6 +77,8 @@ class BankAccountController extends Controller
                 'account_id' => $validated['chart_of_account_id'],
                 'opening_balance' => $opening,
                 'is_active' => $validated['is_active'] ?? true,
+                'show_on_documents' => $validated['show_on_documents'] ?? false,
+                'account_holder_name' => $validated['account_holder_name'] ?? null,
             ]);
 
             return ! OpeningBalanceService::isZero($opening);
@@ -109,6 +114,8 @@ class BankAccountController extends Controller
             'chart_of_account_id' => 'required|tenant_exists:chart_of_accounts,id',
             'opening_balance' => 'nullable|numeric|between:-9999999999999.99,9999999999999.99',
             'is_active' => 'boolean',
+            'show_on_documents' => 'boolean',
+            'account_holder_name' => 'nullable|string|max:150',
         ]);
 
         // Older clients do not send the field: keep the stored opening balance.
@@ -126,6 +133,11 @@ class BankAccountController extends Controller
                 'account_id' => $validated['chart_of_account_id'],
                 'opening_balance' => $opening,
                 'is_active' => $validated['is_active'] ?? true,
+                // Older clients do not send these: keep what is stored.
+                'show_on_documents' => $validated['show_on_documents'] ?? $bankAccount->show_on_documents,
+                'account_holder_name' => array_key_exists('account_holder_name', $validated)
+                    ? $validated['account_holder_name']
+                    : $bankAccount->account_holder_name,
             ]);
 
             return $bankAccount->wasChanged('opening_balance')

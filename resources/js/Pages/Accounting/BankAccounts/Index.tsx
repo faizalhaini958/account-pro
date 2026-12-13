@@ -38,6 +38,7 @@ interface BankAccount {
     }
     balance: number
     is_active: boolean
+    show_on_documents: boolean
 }
 
 interface ChartOfAccount {
@@ -61,6 +62,8 @@ export default function BankAccountsIndex({ bankAccounts, chartOfAccounts }: Ban
         chart_of_account_id: '',
         opening_balance: '',
         is_active: true,
+        show_on_documents: bankAccounts.length === 0,
+        account_holder_name: '',
     })
 
     const formatCurrency = (amount: number) => {
@@ -114,6 +117,11 @@ export default function BankAccountsIndex({ bankAccounts, chartOfAccounts }: Ban
                     {row.original.is_active ? 'Active' : 'Inactive'}
                 </span>
             ),
+        },
+        {
+            accessorKey: "show_on_documents",
+            header: "On invoices",
+            cell: ({ row }) => (row.original.show_on_documents && row.original.is_active ? 'Yes' : '—'),
         },
         {
             id: "actions",
@@ -278,6 +286,35 @@ export default function BankAccountsIndex({ bankAccounts, chartOfAccounts }: Ban
                                             Active
                                         </Label>
                                     </div>
+
+                                    <div className="col-span-2">
+                                        <div className="flex items-center space-x-2">
+                                            <Checkbox
+                                                id="show_on_documents"
+                                                checked={data.show_on_documents}
+                                                onCheckedChange={(checked) => setData('show_on_documents', checked as boolean)}
+                                            />
+                                            <Label htmlFor="show_on_documents" className="cursor-pointer">
+                                                Print on invoices
+                                            </Label>
+                                        </div>
+                                        <p className="text-xs text-muted-foreground mt-1">
+                                            Cetak akaun ini di bahagian "Payment Details" invois. (Customers see this account on invoices.)
+                                        </p>
+                                    </div>
+
+                                    {data.show_on_documents && (
+                                        <div className="col-span-2">
+                                            <Label htmlFor="account_holder_name">Account Holder Name</Label>
+                                            <Input
+                                                id="account_holder_name"
+                                                value={data.account_holder_name}
+                                                onChange={(e) => setData('account_holder_name', e.target.value)}
+                                                placeholder="Kosongkan untuk guna nama syarikat (blank = company name)"
+                                            />
+                                            {errors.account_holder_name && <p className="text-sm text-red-600 mt-1">{errors.account_holder_name}</p>}
+                                        </div>
+                                    )}
                                 </div>
 
                                 <DialogFooter>

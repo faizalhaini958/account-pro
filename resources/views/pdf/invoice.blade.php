@@ -138,16 +138,10 @@
             </div>
         @endif
 
-        <div class="mb-6">
-            <div class="text-xs uppercase font-bold text-primary mb-2">Payment Details</div>
-            <div class="text-sm text-muted">
-                {{-- Dynamic Bank Info would appear here --}}
-                Please make payment to:<br>
-                <strong>{{ $tenant->name }}</strong><br>
-                Bank: Maybank<br>
-                Account: 1234567890
-            </div>
-        </div>
+        @include('pdf.partials.payment-details', [
+            'tenantId' => $invoice->tenant_id,
+            'holderName' => $tenant->name ?? $invoice->tenant?->name ?? '',
+        ])
 
         @if($invoice->notes)
         <div>

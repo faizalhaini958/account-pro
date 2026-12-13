@@ -21,6 +21,8 @@ interface BankAccount {
     account_id: number
     opening_balance: string | number | null
     is_active: boolean
+    show_on_documents: boolean
+    account_holder_name: string | null
 }
 
 interface BankAccountEditProps {
@@ -36,6 +38,8 @@ export default function BankAccountEdit({ bankAccount, chartOfAccounts }: BankAc
         chart_of_account_id: bankAccount.account_id.toString(),
         opening_balance: String(bankAccount.opening_balance ?? "0"),
         is_active: bankAccount.is_active,
+        show_on_documents: bankAccount.show_on_documents,
+        account_holder_name: bankAccount.account_holder_name ?? '',
     })
 
     const handleSubmit = (e: React.FormEvent) => {
@@ -131,6 +135,35 @@ export default function BankAccountEdit({ bankAccount, chartOfAccounts }: BankAc
                                     Active
                                 </Label>
                             </div>
+
+                            <div>
+                                <div className="flex items-center space-x-2">
+                                    <Checkbox
+                                        id="show_on_documents"
+                                        checked={data.show_on_documents}
+                                        onCheckedChange={(checked) => setData('show_on_documents', checked as boolean)}
+                                    />
+                                    <Label htmlFor="show_on_documents" className="cursor-pointer">
+                                        Print on invoices
+                                    </Label>
+                                </div>
+                                <p className="text-xs text-muted-foreground mt-1">
+                                    Cetak akaun ini di bahagian "Payment Details" invois. (Customers see this account on invoices.)
+                                </p>
+                            </div>
+
+                            {data.show_on_documents && (
+                                <div className="max-w-md">
+                                    <Label htmlFor="account_holder_name">Account Holder Name</Label>
+                                    <Input
+                                        id="account_holder_name"
+                                        value={data.account_holder_name}
+                                        onChange={(e) => setData('account_holder_name', e.target.value)}
+                                        placeholder="Kosongkan untuk guna nama syarikat (blank = company name)"
+                                    />
+                                    {errors.account_holder_name && <p className="text-sm text-red-600 mt-1">{errors.account_holder_name}</p>}
+                                </div>
+                            )}
 
                             <div className="flex gap-2">
                                 <Button type="submit" disabled={processing}>
