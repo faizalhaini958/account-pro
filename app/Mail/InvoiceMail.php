@@ -2,68 +2,86 @@
 
 namespace App\Mail;
 
-use App\Models\Customer;
+use App\Models\DocumentDelivery;
 use App\Models\Invoice;
+use App\Services\Sales\InvoicePdf;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
+use Illuminate\Mail\Mailables\Headers;
 use Illuminate\Queue\SerializesModels;
 
+/**
+ * G0-05: an invoice emailed to a customer from the invoice page. Sent from the platform address
+ * under the company's name, replies go to the company. The PDF is built when the mail is sent (the
+ * queue runs it as the company, P3-14). Delivery status is updated by MarkDocumentDeliverySent and
+ * failed().
+ */
 class InvoiceMail extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
 
-    /**
-     * Create a new message instance.
-     */
+    public const DELIVERY_HEADER = 'X-BukuKira-Delivery';
+
     public function __construct(
         public Invoice $invoice,
-        public Customer $customer,
-        public ?string $pdfPath = null
-    ) {}
+        public string $subjectLine,
+        public string $body,
+        public ?string $shareUrl,
+        public bool $attachPdf,
+        public int $deliveryId,
+    ) {
+        $this->afterCommit();
+    }
 
-    /**
-     * Get the message envelope.
-     */
     public function envelope(): Envelope
     {
+        $tenant = $this->invoice->tenant;
+
         return new Envelope(
-            subject: "Invoice #{$this->invoice->invoice_number} from ".config('app.name'),
+            from: new Address(config('mail.from.address'), $tenant->name.' (via '.config('app.name').')'),
+            replyTo: $tenant->email ? [new Address($tenant->email, $tenant->name)] : [],
+            subject: $this->subjectLine,
         );
     }
 
-    /**
-     * Get the message content definition.
-     */
+    public function headers(): Headers
+    {
+        return new Headers(text: [self::DELIVERY_HEADER => (string) $this->deliveryId]);
+    }
+
     public function content(): Content
     {
         return new Content(
             view: 'emails.invoices.invoice-sent',
             with: [
                 'invoice' => $this->invoice,
-                'customer' => $this->customer,
+                'company' => $this->invoice->tenant,
+                'body' => $this->body,
+                'shareUrl' => $this->shareUrl,
             ],
         );
     }
 
-    /**
-     * Get the attachments for the message.
-     *
-     * @return array<int, \Illuminate\Mail\Mailables\Attachment>
-     */
+    /** @return array<int, Attachment> */
     public function attachments(): array
     {
-        if ($this->pdfPath && file_exists($this->pdfPath)) {
-            return [
-                Attachment::fromPath($this->pdfPath)
-                    ->as("Invoice-{$this->invoice->invoice_number}.pdf")
-                    ->withMime('application/pdf'),
-            ];
+        if (! $this->attachPdf) {
+            return [];
         }
 
-        return [];
+        return [
+            Attachment::fromData(fn () => app(InvoicePdf::class)->make($this->invoice)->output(), InvoicePdf::filename($this->invoice))
+                ->withMime('application/pdf'),
+        ];
+    }
+
+    public function failed(\Throwable $e): void
+    {
+        DocumentDelivery::mark($this->deliveryId, DocumentDelivery::STATUS_FAILED, $e->getMessage());
     }
 }

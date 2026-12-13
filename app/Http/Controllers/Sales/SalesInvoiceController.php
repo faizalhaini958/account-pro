@@ -375,6 +375,9 @@ class SalesInvoiceController extends Controller
             // G0-04: customer links (the link itself is only shown when created).
             'shares' => \App\Http\Controllers\Sales\InvoiceShareController::listFor($invoice),
             'canShare' => app(\App\Services\Sharing\DocumentShareService::class)->isShareable($invoice),
+            // G0-05: Send menu and delivery history.
+            'emailDefaults' => \App\Http\Controllers\Sales\InvoiceSendController::emailDefaults($invoice),
+            'deliveries' => \App\Http\Controllers\Sales\InvoiceSendController::deliveriesFor($invoice),
         ]);
     }
 

@@ -127,7 +127,7 @@ Every channel (WhatsApp button, reminder email, statement, demand letter) points
 | ☑ | G0-01 | 🔴 Real bank details on documents (remove the hard-coded Maybank account) | 0.5 d | — |
 | ☑ | G0-02 | Extract `ReceiptRecorder` from `ReceiptController` | 0.5 d | — |
 | ☐ | G0-03 | Document language: tenant default + customer override, backend `lang/` | 1 d | — |
-| ☐ | G0-04 | Public document links (`document_shares`) and the `/d/{token}` page | 1.5 d | DG-5, DG-6 |
+| ☑ | G0-04 | Public document links (`document_shares`) and the `/d/{token}` page | 1.5 d | DG-5, DG-6 |
 | ☐ | G0-05 | Delivery log + "Send" menu on the invoice page (email wired up) | 1 d | G0-04 |
 | ☐ | G1-01 | DuitNow QR setup: upload, decode, validate | 1 d | DG-7 |
 | ☐ | G1-02 | DuitNow QR on invoice / statement / demand PDFs and the public page | 0.5 d | G1-01, G0-01, coordinate with E2-07 |
@@ -238,6 +238,11 @@ Every channel (WhatsApp button, reminder email, statement, demand letter) points
 - Permission: `sales.create` to send (same people who can create invoices).
 
 **Tests.** Sending email queues `InvoiceMail` with the PDF and a link, writes a delivery row; draft invoices can't be sent; void invoices can't be sent.
+
+**As built.** Migration `2026_12_15_000008` (`document_deliveries`), `DocumentDelivery` model. `InvoiceSendController::email` (`POST sales/invoices/{invoice}/send/email`, `sales.create`, `throttle:20,1`): validates to/cc/subject/body/attach_pdf/locale, creates a share + a `queued` delivery, queues `InvoiceMail` after commit. `InvoiceMail` (rewritten): from the platform address as "{Company} (via Buku Kira)", Reply-To the company email, delivery id in an `X-BukuKira-Delivery` header, PDF built at send time through `InvoicePdf` (queue runs as the company, P3-14). `App\Listeners\MarkDocumentDeliverySent` (auto-discovered, `MessageSent`) marks `sent`; `InvoiceMail::failed()` marks `failed` with the error. Creating a customer link logs a `link` delivery. Invoice page: **Send** dropdown (Email dialog with BM/EN defaults, Copy customer link) and a "Sent to customer" card (channel, recipient, status, sender, link views). Rewrote the broken `emails/invoices/invoice-sent` view; removed the unused `SendsInvoiceEmails` trait.
+- Email wording comes from `lang/ms|en/mail.php`, editable per send in the dialog; per-tenant `message_templates` arrive with G2-02.
+- Send is offered for posted, partial and paid invoices (same rule as links); WhatsApp joins the menu in G2-01.
+- Tests: `InvoiceSendTest` (9), including a real send through the array mailer.
 
 ---
 

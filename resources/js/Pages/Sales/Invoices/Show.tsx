@@ -20,15 +20,19 @@ import {
 } from "@/Components/ui/dialog"
 
 import CustomerLinksCard, { InvoiceShare } from "./CustomerLinksCard"
+import InvoiceSendMenu from "./InvoiceSendMenu"
+import DeliveryLogCard, { InvoiceDelivery } from "./DeliveryLogCard"
 
 interface Props {
     invoice: any
     tenant: any
     shares: InvoiceShare[]
     canShare: boolean
+    emailDefaults: Record<"ms" | "en", { subject: string; body: string }>
+    deliveries: InvoiceDelivery[]
 }
 
-export default function Show({ invoice, tenant, shares, canShare }: Props) {
+export default function Show({ invoice, tenant, shares, canShare, emailDefaults, deliveries }: Props) {
     const { can } = usePermissions();
     const [signatureDialogOpen, setSignatureDialogOpen] = useState(false);
     const [processing, setProcessing] = useState(false);
@@ -61,13 +65,20 @@ export default function Show({ invoice, tenant, shares, canShare }: Props) {
                             Back to Invoices
                         </Link>
                     </Button>
-                    <div className="space-x-2">
+                    <div className="flex items-center gap-2">
                         <Button variant="outline" asChild>
                             <a href={route('sales.invoices.pdf', invoice.id)} target="_blank">
                                 <Download className="mr-2 h-4 w-4" />
                                 Download PDF
                             </a>
                         </Button>
+                        {canShare && can('sales.create') && (
+                            <InvoiceSendMenu
+                                invoiceId={invoice.id}
+                                customerEmail={invoice.customer?.email ?? null}
+                                emailDefaults={emailDefaults}
+                            />
+                        )}
                     </div>
                 </div>
 
@@ -283,6 +294,8 @@ export default function Show({ invoice, tenant, shares, canShare }: Props) {
                             )}
                         </CardContent>
                     </Card>
+
+                    <DeliveryLogCard deliveries={deliveries ?? []} />
 
                     <CustomerLinksCard
                         invoiceId={invoice.id}
