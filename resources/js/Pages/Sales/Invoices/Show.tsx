@@ -19,12 +19,16 @@ import {
     DialogTrigger,
 } from "@/Components/ui/dialog"
 
+import CustomerLinksCard, { InvoiceShare } from "./CustomerLinksCard"
+
 interface Props {
     invoice: any
     tenant: any
+    shares: InvoiceShare[]
+    canShare: boolean
 }
 
-export default function Show({ invoice, tenant }: Props) {
+export default function Show({ invoice, tenant, shares, canShare }: Props) {
     const { can } = usePermissions();
     const [signatureDialogOpen, setSignatureDialogOpen] = useState(false);
     const [processing, setProcessing] = useState(false);
@@ -279,6 +283,13 @@ export default function Show({ invoice, tenant }: Props) {
                             )}
                         </CardContent>
                     </Card>
+
+                    <CustomerLinksCard
+                        invoiceId={invoice.id}
+                        shares={shares ?? []}
+                        canShare={canShare}
+                        canManage={can('sales.create')}
+                    />
                 </div>
             </div>
         </DashboardLayout>

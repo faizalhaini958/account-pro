@@ -44,6 +44,16 @@ Route::get('/dashboard', [\App\Http\Controllers\DashboardController::class, 'ind
 Route::match(['get', 'post'], '/checkout/callback/{gateway}', [\App\Http\Controllers\Subscription\PaymentCallbackController::class, 'handle'])
     ->name('checkout.callback');
 
+// G0-04: shared document links for customers (no login). Tenant comes from the link, not the URL.
+Route::middleware([\App\Http\Middleware\PublicDocumentHeaders::class, 'throttle:60,1'])->group(function () {
+    Route::get('/d/{token}', [\App\Http\Controllers\Public\SharedDocumentController::class, 'show'])
+        ->where('token', \App\Services\Sharing\DocumentShareService::TOKEN_PATTERN)
+        ->name('public.documents.show');
+    Route::get('/d/{token}/pdf', [\App\Http\Controllers\Public\SharedDocumentController::class, 'pdf'])
+        ->where('token', \App\Services\Sharing\DocumentShareService::TOKEN_PATTERN)
+        ->name('public.documents.pdf');
+});
+
 // Profile stays reachable before the email is verified, so a mistyped address can be corrected.
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -115,6 +125,10 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
         Route::post('invoices/{invoice}/signature/computer', [\App\Http\Controllers\Sales\SalesInvoiceController::class, 'addComputerSignature'])->middleware('permission:sales.edit')->name('invoices.signature.computer');
         Route::post('invoices/{invoice}/signature/live', [\App\Http\Controllers\Sales\SalesInvoiceController::class, 'addLiveSignature'])->middleware('permission:sales.edit')->name('invoices.signature.live');
         Route::delete('invoices/{invoice}/signature', [\App\Http\Controllers\Sales\SalesInvoiceController::class, 'removeSignature'])->middleware('permission:sales.edit')->name('invoices.signature.remove');
+
+        // G0-04: customer links
+        Route::post('invoices/{invoice}/shares', [\App\Http\Controllers\Sales\InvoiceShareController::class, 'store'])->middleware('permission:sales.create')->name('invoices.shares.store');
+        Route::delete('invoices/{invoice}/shares/{share}', [\App\Http\Controllers\Sales\InvoiceShareController::class, 'destroy'])->middleware('permission:sales.create')->name('invoices.shares.destroy');
 
         Route::resource('invoices', \App\Http\Controllers\Sales\SalesInvoiceController::class)->except(['create'])->permissions('sales');
         // D4: receipts are voided, never deleted (keeps the audit trail).
