@@ -48,6 +48,8 @@ class ChipWebhookController extends Controller
             return response()->json(['error' => 'invalid signature'], 401);
         }
 
+        \App\Support\OnlinePaymentsHealth::webhookReceived();
+
         $id = json_decode($raw, true)['id'] ?? null;
         if (! is_string($id) || $id === '') {
             return response()->json(['error' => 'missing purchase id'], 400);

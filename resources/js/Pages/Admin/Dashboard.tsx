@@ -61,6 +61,16 @@ interface RecentTransaction {
     created_at: string;
 }
 
+// G4-05
+interface OnlinePaymentsHealth {
+    enabled: boolean;
+    connected_accounts: number;
+    needs_review: number;
+    open_requests: number;
+    last_webhook_at: string | null;
+    last_sweep_at: string | null;
+}
+
 interface AdminDashboardProps {
     userStats: UserStats;
     tenantStats: TenantStats;
@@ -69,6 +79,7 @@ interface AdminDashboardProps {
     recentUsers: RecentUser[];
     recentTransactions: RecentTransaction[];
     scheduler: SchedulerHealth;
+    onlinePayments: OnlinePaymentsHealth;
 }
 
 export default function AdminDashboard({
@@ -79,6 +90,7 @@ export default function AdminDashboard({
     recentUsers,
     recentTransactions,
     scheduler,
+    onlinePayments,
 }: AdminDashboardProps) {
     const formatCurrency = (amount: number) => {
         return new Intl.NumberFormat('en-MY', {
@@ -160,6 +172,36 @@ export default function AdminDashboard({
                         </Button>
                     </CardContent>
                 </Card>
+
+                {/* Online payments, all companies (G4-05) */}
+                {(onlinePayments.enabled || onlinePayments.connected_accounts > 0 || onlinePayments.needs_review > 0) && (
+                    <Card className={onlinePayments.needs_review > 0 ? 'border-destructive' : undefined}>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">Online payments (CHIP)</CardTitle>
+                            {onlinePayments.needs_review > 0 ? (
+                                <AlertTriangle className="h-4 w-4 text-destructive" />
+                            ) : (
+                                <Clock className="h-4 w-4 text-muted-foreground" />
+                            )}
+                        </CardHeader>
+                        <CardContent className="space-y-1 text-sm">
+                            <p className={onlinePayments.needs_review > 0 ? 'font-medium text-destructive' : undefined}>
+                                Held for review: {onlinePayments.needs_review}
+                                {onlinePayments.needs_review > 0 && ' (the company owners were emailed)'}
+                            </p>
+                            <p className="text-muted-foreground">
+                                Connected companies: {onlinePayments.connected_accounts} · Open purchases: {onlinePayments.open_requests}
+                                {!onlinePayments.enabled && ' · feature flag off'}
+                            </p>
+                            <p className="text-muted-foreground">
+                                Last CHIP callback:{' '}
+                                {onlinePayments.last_webhook_at ? new Date(onlinePayments.last_webhook_at).toLocaleString('en-MY') : 'never'}
+                                {' · '}Last sweep:{' '}
+                                {onlinePayments.last_sweep_at ? new Date(onlinePayments.last_sweep_at).toLocaleString('en-MY') : 'never'}
+                            </p>
+                        </CardContent>
+                    </Card>
+                )}
 
                 {/* Stats Grid */}
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
