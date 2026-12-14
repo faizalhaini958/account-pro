@@ -4,6 +4,7 @@ namespace App\Services\Messaging;
 
 use App\Models\Customer;
 use App\Models\Tenant;
+use App\Services\SubscriptionLimitService;
 
 /**
  * G2-02: who gets payment reminders, when, and how.
@@ -19,6 +20,12 @@ final class ReminderPolicy
     public const SETTING_SCHEDULE = 'reminders.schedule';
 
     public const SETTING_ATTACH_PDF = 'reminders.attach_pdf';
+
+    /** G2-03: email the owner after the daily run when WhatsApp reminders are waiting. Default on. */
+    public const SETTING_WHATSAPP_DIGEST = 'reminders.whatsapp_digest';
+
+    /** G2-03: WhatsApp reminder tasks nobody sent are skipped after this many days. */
+    public const TASK_LIFETIME_DAYS = 7;
 
     /** DG-12. Companies that had reminders on before G2-02 were migrated to [7, 14, 30]. */
     public const DEFAULT_SCHEDULE = [-3, 0, 7, 14, 30];
@@ -47,6 +54,17 @@ final class ReminderPolicy
     public static function attachPdf(?Tenant $tenant): bool
     {
         return (bool) data_get($tenant?->settings, self::SETTING_ATTACH_PDF, false);
+    }
+
+    public static function whatsappDigest(?Tenant $tenant): bool
+    {
+        return (bool) data_get($tenant?->settings, self::SETTING_WHATSAPP_DIGEST, true);
+    }
+
+    /** G2-03 / DG-11: the WhatsApp reminder queue is for paid plans. Without it, reminders go by email only. */
+    public static function whatsappQueueAvailable(Tenant $tenant): bool
+    {
+        return app(SubscriptionLimitService::class)->onPaidPlan($tenant);
     }
 
     /** @return list<int> */

@@ -133,6 +133,10 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
         Route::post('invoices/{invoice}/send/email', [\App\Http\Controllers\Sales\InvoiceSendController::class, 'email'])->middleware(['permission:sales.create', 'throttle:20,1'])->name('invoices.send.email');
         Route::get('invoices/{invoice}/send/whatsapp', [\App\Http\Controllers\Sales\InvoiceSendController::class, 'whatsappDraft'])->middleware('permission:sales.create')->name('invoices.send.whatsapp.draft');
         Route::post('invoices/{invoice}/send/whatsapp', [\App\Http\Controllers\Sales\InvoiceSendController::class, 'whatsapp'])->middleware(['permission:sales.create', 'throttle:30,1'])->name('invoices.send.whatsapp');
+        // G2-03: WhatsApp reminders waiting to be sent
+        Route::get('reminders', [\App\Http\Controllers\Sales\ReminderTaskController::class, 'index'])->name('reminders.index');
+        Route::post('reminders/{task}/send', [\App\Http\Controllers\Sales\ReminderTaskController::class, 'send'])->middleware(['permission:sales.create', 'throttle:60,1'])->name('reminders.send');
+        Route::post('reminders/{task}/skip', [\App\Http\Controllers\Sales\ReminderTaskController::class, 'skip'])->middleware('permission:sales.create')->name('reminders.skip');
 
         Route::resource('invoices', \App\Http\Controllers\Sales\SalesInvoiceController::class)->except(['create'])->permissions('sales');
         // D4: receipts are voided, never deleted (keeps the audit trail).

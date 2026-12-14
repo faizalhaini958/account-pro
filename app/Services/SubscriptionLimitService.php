@@ -182,6 +182,26 @@ class SubscriptionLimitService
     }
 
     /**
+     * G2-03 / DG-11: features for paying customers only (the WhatsApp reminder queue).
+     *
+     * Restricted only when we know the company is not paying: its owner has subscription history and
+     * no active paid plan (price > 0). Like isReadOnly(), companies with no owner, a super-admin
+     * owner, or an owner from before subscriptions existed are left alone.
+     */
+    public function onPaidPlan(Tenant $tenant): bool
+    {
+        $owner = $this->getTenantOwner($tenant);
+
+        if (! $owner || $owner->isSuperAdmin() || ! $owner->subscriptions()->exists()) {
+            return true;
+        }
+
+        $plan = $owner->activeSubscription?->plan;
+
+        return $plan !== null && ((float) $plan->price_monthly > 0 || (float) $plan->price_yearly > 0);
+    }
+
+    /**
      * Whether everything the user owns fits within a plan's limits (used to downgrade on expiry).
      */
     public function fitsPlan(User $user, \App\Models\SubscriptionPlan $plan): bool

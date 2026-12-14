@@ -133,7 +133,7 @@ Every channel (WhatsApp button, reminder email, statement, demand letter) points
 | ☐ | G1-02 | DuitNow QR on invoice / statement / demand PDFs and the public page | 0.5 d | G1-01, G0-01, coordinate with E2-07 |
 | ☑ | G2-01 | "Send via WhatsApp" button (wa.me + share link) | 0.5 d | G0-04, G0-05 |
 | ☑ | G2-02 | Reminder settings, templates (BM/EN) and email reminders v2 | 1.5 d | G0-03, G0-05 |
-| ☐ | G2-03 | WhatsApp reminder queue ("Reminders due today") | 1 d | G2-01, G2-02, DG-9 |
+| ☑ | G2-03 | WhatsApp reminder queue ("Reminders due today") | 1 d | G2-01, G2-02, DG-9 |
 | ☐ | G3-01 | `CustomerLedger`: as-of balances, statement lines, per-customer aging; fix AR aging + export | 1.5 d | — |
 | ☐ | G3-02 | Statement of Account: page, PDF, share, bulk monthly send | 1 d | G3-01, G0-04, G0-05 |
 | ☐ | G3-03 | Letter of Demand (Surat Tuntutan) | 1.5 d | G3-01, G0-03, DG-10 |
@@ -346,6 +346,14 @@ Every channel (WhatsApp button, reminder email, statement, demand letter) points
 - Optional daily email to the owner at 9:00: "You have 8 WhatsApp reminders to send" (setting).
 
 **Tests.** Daily run creates tasks only for whatsapp-channel customers; sending marks task and writes delivery; expiry job.
+
+**As built.** `ReminderTaskController` (`sales/reminders`: index `sales.view`; `POST {task}/send` and `{task}/skip`, `sales.create`), page `Sales/Reminders/Index.tsx`, sidebar item under Sales, dashboard banner ("WhatsApp reminders to send: n", only when n > 0 and the user can send).
+- **Send:** under a row lock, refuses a task already handled (409); a paid / void / zero-balance invoice marks the task `skipped` (`settled`) and returns 409. Otherwise a fresh customer link, the template for the task's offset (`reminder_before_due` / `_due` / `_overdue`, WhatsApp, customer's language), a delivery (`whatsapp`, `reminder`, `opened_wa`, `sent_by` = user, `meta.task_id`), task → `sent`, and the wa.me URL back. No message editing here; the user can still edit in WhatsApp.
+- **Send all:** a step-through dialog ("3 of 8"), one click per WhatsApp tab; Skip and Stop in the dialog. Pop-up blocked → an "Open WhatsApp" link.
+- **Expiry** runs at the start of `invoices:payment-reminders`, across all companies (also those that switched reminders off): open tasks for settled invoices → `skipped`/`settled`; open tasks with `due_on` more than 7 days ago → `skipped`/`expired`. The page also hides tasks for settled invoices straight away.
+- **Owner email:** sent **at the end of the 10:00 reminder run**, not at 9:00 as planned: tasks are created at 10:00, so a 9:00 email would always be a day behind. One `WhatsAppRemindersWaitingNotification` (bilingual) per company with open tasks, to the owner (`SubscriptionLimitService::getTenantOwner`). Setting `reminders.whatsapp_digest`, default on, on Settings → Reminders.
+- **Plan gating (DG-11):** `SubscriptionLimitService::onPaidPlan()` — the owner's active plan has a price > 0. Like `isReadOnly()`, companies with no owner, a super-admin owner, or an owner without any subscription history are not restricted. On other plans no tasks are created ("whatsapp" customers get nothing, "both" gets email), the page shows an upgrade note, send/skip return 403 and the dashboard shows nothing; Settings → Reminders explains this. There was no feature-flag mechanism (plan `features` are marketing text); this is the first paid-only check.
+- Tests: `ReminderTasksTest` (14).
 
 ---
 
