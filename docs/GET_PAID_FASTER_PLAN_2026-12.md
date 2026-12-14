@@ -141,7 +141,7 @@ Every channel (WhatsApp button, reminder email, statement, demand letter) points
 | ☑ | G4-02 | `ChipClient` shared by subscriptions and tenants | 0.5 d | — |
 | ☑ | G4-03 | Payment requests and the Pay now button | 1 d | G4-01, G4-02, G0-04, DG-2 |
 | ☑ | G4-04 | Webhook → receipt, idempotent, signature mandatory | 1.5 d | G4-03, G0-02, DG-4 |
-| ☐ | G4-05 | Missed-webhook sweeper, expiry, notifications | 0.5 d | G4-04 |
+| ☑ | G4-05 | Missed-webhook sweeper, expiry, notifications | 0.5 d | G4-04 |
 | ☐ | G4-06 | Pay-now link/QR on PDFs, payment history on the invoice page | 0.5 d | G4-03, G1-02, DG-8 |
 | ☐ | G4-07 | Sandbox run, pilot tenants, user manual (BM/EN) | 1 d | all G4 |
 
@@ -480,6 +480,12 @@ CHIP facts used here [S1]: purchases are created with `POST /purchases/` (Bearer
 - Admin dashboard: count of `needs_review` across tenants, last webhook received time.
 
 **Tests.** Sweeper records a paid purchase whose webhook never arrived; doesn't double-record when the webhook arrives later.
+
+**As built.** Stacked on G4-04.
+- **`payments:sync-chip`** (`--dry-run`), scheduled every 10 minutes (`onOneServer`, `withoutOverlapping`). For each `created` request 15 min – 3 days old it re-fetches the purchase with the company's own key (another brand is skipped): `paid` → `PurchasePaidHandler` (same lock and idempotency as the webhook, so a late or earlier webhook never makes a second receipt); `expired` → expired; `cancelled` → cancelled; `error` → failed; anything else → expired once our 24 h expiry has passed. Older `created` requests past expiry are expired without calling CHIP. Status changes only move a request out of `created`, never overwrite what the webhook did. CHIP errors are counted and retried next run. Disconnected accounts are still checked (DG-4).
+- **Notifications** need nothing new: payments the sweeper records or holds go through the same handler, which emails the owners and the customer (G4-04).
+- **Admin dashboard** card "Online payments (CHIP)" (shown when the flag is on, a company is connected or something is held): payments held for review across all companies (red when > 0), connected companies, open purchases, last verified CHIP callback, last sweep (`App\Support\OnlinePaymentsHealth`, cache keys `chip:last_webhook_at`, `chip:last_sweep_at`).
+- Tests: `SyncChipPaymentsTest` (5).
 
 ### G4-06 — Pay now on documents and in the app
 
