@@ -109,6 +109,13 @@ class AppServiceProvider extends ServiceProvider
         UserSubscription::observe(SubscriptionObserver::class);
         EInvoiceDocument::observe(EInvoiceDocumentObserver::class);
         // P3-09: payment emails come from TransactionObserver (#[ObservedBy] on Transaction).
+        // G3-03: a Letter of Demand is settled once every invoice in it is paid.
+        \App\Models\Invoice::saved(function (\App\Models\Invoice $invoice) {
+            if ($invoice->wasChanged(['outstanding_amount', 'status']) && (float) $invoice->outstanding_amount <= 0
+                && \App\Models\DemandLetter::where('customer_id', $invoice->customer_id)->where('status', 'issued')->exists()) {
+                app(\App\Services\Sales\DemandLetterService::class)->settleCovered((int) $invoice->customer_id);
+            }
+        });
 
         // Register policies
         foreach ($this->policies as $model => $policy) {

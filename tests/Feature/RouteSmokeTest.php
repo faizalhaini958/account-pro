@@ -53,6 +53,7 @@ class RouteSmokeTest extends TestCase
         'sales.receipts.evidence' => 'download; no evidence file in the fixture',
         'purchase.expenses.attachment' => 'download; no attachment in the fixture',
         'sales.cash-transactions.receipt' => 'download; no receipt file in the fixture',
+        'sales.demand-letters.pdf' => 'download; no stored letter PDF in the fixture',
         'subscription.payment.success' => 'CHIP return URL; redirects without a purchase id',
         'subscription.payment.failed' => 'CHIP return URL; redirects without a purchase id',
     ];
@@ -96,6 +97,8 @@ class RouteSmokeTest extends TestCase
         $quotation = Quotation::create($t + ['number' => 'QT-1', 'date' => $today, 'customer_id' => $customer->id]);
         $receipt = Receipt::create($t + ['number' => 'RCP-1', 'date' => $today, 'customer_id' => $customer->id, 'bank_account_id' => $bank->id, 'amount' => 10, 'payment_method' => 'Cash']);
         $creditNote = CreditNote::create($t + ['number' => 'CN-1', 'date' => $today, 'customer_id' => $customer->id]);
+        $demandLetter = \App\Models\DemandLetter::create($t + ['number' => 'LOD-2026-0001', 'customer_id' => $customer->id,
+            'issued_on' => $today, 'deadline_on' => $today, 'amount' => 100, 'invoices' => [], 'details' => [], 'locale' => 'ms', 'pdf_path' => 'x.pdf']);
         $deliveryOrder = DeliveryOrder::create($t + ['number' => 'DO-1', 'date' => $today, 'customer_id' => $customer->id]);
         $purchase = PurchaseInvoice::factory()->create($t + ['supplier_id' => $supplier->id]);
         $payment = SupplierPayment::create($t + ['number' => 'PV-1', 'date' => $today, 'supplier_id' => $supplier->id, 'amount' => 5, 'payment_method' => 'Cash', 'bank_account_id' => $bank->id]);
@@ -117,7 +120,7 @@ class RouteSmokeTest extends TestCase
             'cashTransaction' => $cash->id, 'cash_transaction' => $cash->id, 'category' => $productCategory->id,
             'chartOfAccount' => $asset->id, 'company' => $this->tenant->id, 'creditNote' => $creditNote->id,
             'credit_note' => $creditNote->id, 'customer' => $customer->id, 'deliveryOrder' => $deliveryOrder->id,
-            'delivery_order' => $deliveryOrder->id, 'document' => $document->id, 'expense' => $expense->id,
+            'delivery_order' => $deliveryOrder->id, 'demandLetter' => $demandLetter->id, 'document' => $document->id, 'expense' => $expense->id,
             'expense_category' => $expenseCategory->id, 'invoice' => $invoice->id, 'journal' => $journal->id,
             'product' => $product->id, 'purchaseInvoice' => $purchase->id, 'quotation' => $quotation->id,
             'receipt' => $receipt->id, 'supplier' => $supplier->id, 'supplierPayment' => $payment->id,

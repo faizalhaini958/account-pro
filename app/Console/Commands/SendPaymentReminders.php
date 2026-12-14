@@ -55,8 +55,12 @@ class SendPaymentReminders extends Command
         $sent = 0;
         $today = now()->startOfDay();
 
+        // G3-03: invoices under an open Letter of Demand get no more reminders.
+        $underDemand = \App\Services\Sales\DemandLetterService::invoiceIdsUnderOpenLetters();
+
         Invoice::query()
             ->whereIn('status', ['posted', 'partial'])
+            ->when($underDemand, fn ($q) => $q->whereNotIn('id', $underDemand))
             ->where('outstanding_amount', '>', 0)
             ->whereNotNull('due_date')
             ->whereDate('due_date', '<=', $today->copy()->subDays(min(self::MILESTONES)))

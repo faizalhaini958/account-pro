@@ -109,6 +109,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                     { title: t('sales.creditNotes'), url: "/sales/credit-notes", permission: 'sales.view' as Permission, module: 'credit_notes' },
                     { title: t('sales.deliveryOrders'), url: "/sales/delivery-orders", permission: 'sales.view' as Permission },
                     { title: t('sales.customers'), url: "/sales/customers", permission: 'sales.view' as Permission },
+                    { title: t('demand.listTitle'), url: "/sales/demand-letters", permission: 'sales.view' as Permission, module: 'demand_letters' },
                 ],
             },
             {

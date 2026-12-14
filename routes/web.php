@@ -121,6 +121,19 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
         Route::get('statements', [\App\Http\Controllers\Sales\CustomerStatementController::class, 'index'])->name('statements.index');
         Route::post('statements/send', [\App\Http\Controllers\Sales\CustomerStatementController::class, 'sendMonth'])->middleware(['permission:sales.create', 'throttle:5,1'])->name('statements.send');
         Route::post('statements/settings', [\App\Http\Controllers\Sales\CustomerStatementController::class, 'settings'])->middleware('permission:settings.edit')->name('statements.settings');
+        // G3-03: Letters of Demand (issue/send/withdraw need sales.approve, D9)
+        Route::post('customers/{customer}/dispute', [\App\Http\Controllers\Sales\DemandLetterController::class, 'dispute'])->middleware('permission:sales.edit')->name('customers.dispute');
+        Route::middleware('module:demand_letters')->group(function () {
+            Route::get('demand-letters', [\App\Http\Controllers\Sales\DemandLetterController::class, 'index'])->name('demand-letters.index');
+            Route::get('customers/{customer}/demand-letters/create', [\App\Http\Controllers\Sales\DemandLetterController::class, 'create'])->middleware('permission:sales.approve')->name('demand-letters.create');
+            Route::post('customers/{customer}/demand-letters', [\App\Http\Controllers\Sales\DemandLetterController::class, 'store'])->middleware(['permission:sales.approve', 'throttle:10,1'])->name('demand-letters.store');
+            Route::get('demand-letters/{demandLetter}', [\App\Http\Controllers\Sales\DemandLetterController::class, 'show'])->name('demand-letters.show');
+            Route::get('demand-letters/{demandLetter}/pdf', [\App\Http\Controllers\Sales\DemandLetterController::class, 'pdf'])->name('demand-letters.pdf');
+            Route::post('demand-letters/{demandLetter}/send/email', [\App\Http\Controllers\Sales\DemandLetterController::class, 'email'])->middleware(['permission:sales.approve', 'throttle:20,1'])->name('demand-letters.send.email');
+            Route::post('demand-letters/{demandLetter}/link', [\App\Http\Controllers\Sales\DemandLetterController::class, 'link'])->middleware('permission:sales.approve')->name('demand-letters.link');
+            Route::post('demand-letters/{demandLetter}/printed', [\App\Http\Controllers\Sales\DemandLetterController::class, 'printed'])->middleware('permission:sales.approve')->name('demand-letters.printed');
+            Route::post('demand-letters/{demandLetter}/withdraw', [\App\Http\Controllers\Sales\DemandLetterController::class, 'withdraw'])->middleware('permission:sales.approve')->name('demand-letters.withdraw');
+        });
         Route::get('receipts/{receipt}/pdf', [\App\Http\Controllers\Sales\ReceiptController::class, 'pdf'])->name('receipts.pdf');
         Route::get('receipts/{receipt}/evidence', [\App\Http\Controllers\Sales\ReceiptController::class, 'evidence'])->name('receipts.evidence');
         Route::get('invoices/{invoice}/pdf', [\App\Http\Controllers\Sales\SalesInvoiceController::class, 'pdf'])->name('invoices.pdf');

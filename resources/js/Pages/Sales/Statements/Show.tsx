@@ -16,7 +16,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useToast } from "@/hooks/use-toast"
 import { usePermissions } from "@/hooks/use-permissions"
 import { formatCurrency, formatDate } from "@/lib/format"
-import { ArrowLeft, ChevronDown, Download, Link2, Mail, Send } from "lucide-react"
+import { Alert, AlertDescription } from "@/Components/ui/alert"
+import { ArrowLeft, ChevronDown, Download, Flag, Link2, Mail, Scale, Send } from "lucide-react"
 import DeliveryLogCard, { InvoiceDelivery } from "../Invoices/DeliveryLogCard"
 
 // G3-02: Statement of Account for one customer. Live figures from CustomerLedger; sending freezes a
@@ -59,7 +60,9 @@ interface Statement {
 }
 
 interface Props {
-    customer: { id: number; name: string; email: string | null }
+    customer: { id: number; name: string; email: string | null; in_dispute: boolean; dispute_note: string | null }
+    demandLetter: { id: number; number: string; issued_on: string; deadline_on: string } | null
+    demandLettersEnabled: boolean
     filters: { from: string; to: string; format: Format; locale: Locale }
     statement: Statement
     emailDefaults: Record<Locale, { subject: string; body: string }>
@@ -72,7 +75,7 @@ const docRoute: Record<Line["type"], string> = {
     credit_note: "sales.credit-notes.edit",
 }
 
-export default function StatementShow({ customer, filters, statement, emailDefaults, deliveries }: Props) {
+export default function StatementShow({ customer, demandLetter, demandLettersEnabled, filters, statement, emailDefaults, deliveries }: Props) {
     const { t } = useTranslation()
     const { can } = usePermissions()
     const { toast } = useToast()
@@ -124,6 +127,17 @@ export default function StatementShow({ customer, filters, statement, emailDefau
         }
     }
 
+    // G3-03
+    const toggleDispute = () => {
+        if (customer.in_dispute) {
+            router.post(route("sales.customers.dispute", customer.id), { in_dispute: false }, { preserveScroll: true })
+            return
+        }
+        const note = window.prompt(t("demand.disputePrompt"))
+        if (note === null) return
+        router.post(route("sales.customers.dispute", customer.id), { in_dispute: true, note }, { preserveScroll: true })
+    }
+
     const s = statement
     const hasUnapplied = s.aging.unapplied !== 0
 
@@ -140,6 +154,20 @@ export default function StatementShow({ customer, filters, statement, emailDefau
                         </Link>
                     </Button>
                     <div className="flex flex-wrap gap-2">
+                        {can("sales.edit") && (
+                            <Button variant="ghost" onClick={toggleDispute}>
+                                <Flag className="mr-2 h-4 w-4" />
+                                {customer.in_dispute ? t("demand.clearDispute") : t("demand.markDispute")}
+                            </Button>
+                        )}
+                        {demandLettersEnabled && can("sales.approve") && !customer.in_dispute && s.summary.closing > 0 && (
+                            <Button variant="outline" asChild>
+                                <Link href={route("sales.demand-letters.create", customer.id)}>
+                                    <Scale className="mr-2 h-4 w-4" />
+                                    {t("demand.issueButton")}
+                                </Link>
+                            </Button>
+                        )}
                         <Button variant="outline" asChild>
                             <a href={route("sales.customers.statement.pdf", { customer: customer.id, ...current })} target="_blank">
                                 <Download className="mr-2 h-4 w-4" />
@@ -169,6 +197,26 @@ export default function StatementShow({ customer, filters, statement, emailDefau
                         )}
                     </div>
                 </div>
+
+                {customer.in_dispute && (
+                    <Alert>
+                        <Flag className="h-4 w-4" />
+                        <AlertDescription>
+                            {t("demand.inDispute")}
+                            {customer.dispute_note ? ` — ${customer.dispute_note}` : ""}
+                        </AlertDescription>
+                    </Alert>
+                )}
+                {demandLetter && (
+                    <Alert>
+                        <Scale className="h-4 w-4" />
+                        <AlertDescription>
+                            <Link href={route("sales.demand-letters.show", demandLetter.id)} className="font-medium hover:underline">
+                                {t("demand.openLetter", { number: demandLetter.number, issued: formatDate(demandLetter.issued_on), deadline: formatDate(demandLetter.deadline_on) })}
+                            </Link>
+                        </AlertDescription>
+                    </Alert>
+                )}
 
                 <Card>
                     <CardHeader>

@@ -37,6 +37,11 @@ class Modules
             'label' => 'e-Invoice',
             'description' => 'LHDN MyInvois e-Invoice documents and settings.',
         ],
+        // G3-03 (DG-11: paid plans). Plans have no feature enforcement yet, so this is the switch.
+        'demand_letters' => [
+            'label' => 'Letters of Demand',
+            'description' => 'Letters of Demand (Surat Tuntutan) issued to customers with overdue invoices.',
+        ],
     ];
 
     public static function enabled(string $key): bool

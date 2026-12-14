@@ -46,6 +46,7 @@ interface Props {
     }
     filters: { as_of: string; customer_id: number | null }
     customers: { id: number; name: string }[]
+    demandLetters: Record<number, { id: number; number: string; issued_on: string; deadline_on: string }>
 }
 
 const ALL = "all"
@@ -58,7 +59,7 @@ const bucketColour: Record<Bucket, string> = {
     over_90: "text-red-800",
 }
 
-export default function ARAging({ report, filters, customers }: Props) {
+export default function ARAging({ report, filters, customers, demandLetters }: Props) {
     const { t } = useTranslation()
     const { can } = usePermissions()
     const [asOf, setAsOf] = useState(filters.as_of)
@@ -203,6 +204,15 @@ export default function ARAging({ report, filters, customers }: Props) {
                                                                 className="ml-2 text-xs font-normal text-primary hover:underline"
                                                             >
                                                                 {t("statement.title")}
+                                                            </Link>
+                                                        )}
+                                                        {demandLetters[c.id] && (
+                                                            <Link
+                                                                href={route("sales.demand-letters.show", demandLetters[c.id].id)}
+                                                                onClick={(e) => e.stopPropagation()}
+                                                                className="ml-2 rounded border border-amber-200 bg-amber-50 px-1.5 text-xs font-normal text-amber-800 hover:underline"
+                                                            >
+                                                                {t("demand.agingBadge", { issued: demandLetters[c.id].issued_on, deadline: demandLetters[c.id].deadline_on })}
                                                             </Link>
                                                         )}
                                                     </span>

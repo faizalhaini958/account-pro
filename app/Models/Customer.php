@@ -17,6 +17,7 @@ class Customer extends Model
     protected $casts = [
         'einvoice_data' => 'array',
         'is_active' => 'boolean',
+        'in_dispute' => 'boolean',
         'credit_limit' => 'integer',
         'credit_days' => 'integer',
     ];
