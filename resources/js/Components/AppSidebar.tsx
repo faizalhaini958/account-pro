@@ -196,6 +196,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 icon: Users,
                 permission: 'users.view' as Permission,
             },
+            // G4-01: owner only, and only while the feature flag is on.
+            ...(pageProps.features?.online_payments && pageProps.auth?.role?.slug === 'owner'
+                ? [{ title: t('onlinePayments.nav'), url: "/master/settings/online-payments", icon: CreditCard, module: 'online_payments' as ModuleKey }]
+                : []),
         ] as MenuItem[],
     }
 

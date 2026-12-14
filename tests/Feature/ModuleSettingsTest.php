@@ -99,7 +99,7 @@ class ModuleSettingsTest extends TestCase
                 ->has('modules', count(Modules::ALL)));
 
         $this->actingAs($admin)->post(route('admin.settings.modules.update'), [
-            'modules' => ['credit_notes' => true, 'bills' => true, 'payments' => true, 'assets' => false, 'einvoice' => false, 'demand_letters' => true],
+            'modules' => ['credit_notes' => true, 'bills' => true, 'payments' => true, 'assets' => false, 'einvoice' => false, 'demand_letters' => true, 'online_payments' => true],
         ])->assertSessionHas('success')->assertSessionHasNoErrors();
 
         $this->assertFalse(Modules::enabled('assets'));

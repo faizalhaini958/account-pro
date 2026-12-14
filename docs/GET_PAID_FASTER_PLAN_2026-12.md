@@ -137,7 +137,7 @@ Every channel (WhatsApp button, reminder email, statement, demand letter) points
 | ☑ | G3-01 | `CustomerLedger`: as-of balances, statement lines, per-customer aging; fix AR aging + export | 1.5 d | — |
 | ☑ | G3-02 | Statement of Account: page, PDF, share, bulk monthly send | 1 d | G3-01, G0-04, G0-05 |
 | ☑ | G3-03 | Letter of Demand (Surat Tuntutan) | 1.5 d | G3-01, G0-03, DG-10 |
-| ☐ | G4-01 | Connect a company's own CHIP account | 1 d | DG-1 |
+| ☑ | G4-01 | Connect a company's own CHIP account | 1 d | DG-1 |
 | ☐ | G4-02 | `ChipClient` shared by subscriptions and tenants | 0.5 d | — |
 | ☐ | G4-03 | Payment requests and the Pay now button | 1 d | G4-01, G4-02, G0-04, DG-2 |
 | ☐ | G4-04 | Webhook → receipt, idempotent, signature mandatory | 1.5 d | G4-03, G0-02, DG-4 |
@@ -464,6 +464,15 @@ CHIP facts used here [S1]: purchases are created with `POST /purchases/` (Bearer
 
 **Tests.** Key stored encrypted, never in Inertia props (assert on the shared props JSON); test-connection success/failure with `Http::fake`; non-owner gets 403.
 
+**As built.** Built on `main`, independent of the G2/G3 branches.
+- **Flags:** `features.online_payments` (`FEATURE_ONLINE_PAYMENTS`, default **false**; the page 404s and the menu item is hidden while off) and site module `online_payments` (Admin → Modules). DG-11 per-plan gating: plan `features` are not enforced anywhere yet, so the module is the switch, as for demand letters.
+- **Table** `tenant_payment_accounts` (migration `2026_12_15_000012`): `uuid` (for the G4-04 webhook URL), tenant, provider `chip` (unique per tenant), brand_id, `api_key` (`encrypted` cast, `$hidden`), `api_key_last4`, `public_key` PEM (hidden), is_sandbox, clearing_bank_account_id, payment_methods JSON, status `active|disabled|error`, last_checked_at, last_error, connected_by. Model `TenantPaymentAccount::activeChipFor($tenantId)` is what G4-03 will ask.
+- **Client:** `App\Services\Payments\Chip\ChipClient` with only `getPublicKey()` and `paymentMethods()` so far (15 s timeout, one retry on connection errors, no secrets in logs, friendly `ChipException` messages). **G4-02** adds purchases and signature checks and moves the subscription `ChipGateway` onto it. ⚠ Response shapes of `/public_key/` and `/payment_methods/` still to confirm in the sandbox (G4-07).
+- **`ChipConnectionService`:** `connect()` tests the key (public key + methods) **before** saving anything, so a typo never replaces a working connection; `test()` refreshes key and methods or marks `error`; `disconnect()` sets `disabled` (G4-03 will also cancel open payment requests there); "Test and reconnect" re-enables. Clearing account (DG-3, gross): an existing bank account, or an auto-created "CHIP Clearing" bank account (`account_type = chip_clearing`, not printed on documents) on a new GL asset account `1150` under 1100 (next free `115x` if 1150 is taken).
+- **Screen** Settings → Online payments (`master/settings/online-payments`, `Settings/OnlinePayments.tsx`, sidebar item for owners while the flag is on): Brand ID, write-only secret key (blank keeps the saved one; only "ending wxyz" is ever shown), sandbox switch, clearing account, status, enabled methods, Test / Disconnect. Routes need `settings.view` / `settings.edit`; the controller also requires the **owner** role (it decides where customers' money goes).
+- **Not in G4-01:** the webhook URL is not shown to the user: G4-03 sends it with each purchase.
+- Tests: `ChipConnectionTest` (8); `RouteSmokeTest` turns the flag on; `ModuleSettingsTest` includes the new module.
+
 ### G4-02 — `ChipClient` shared by subscriptions and tenants
 
 **Changes.**
@@ -537,7 +546,7 @@ CHIP facts used here [S1]: purchases are created with `POST /purchases/` (Bearer
 | ID | Decision | Options | Recommendation | Blocks |
 |---|---|---|---|---|
 | **DG-0** | Tell tenants about the placeholder bank account on past PDFs? | Silent fix vs release note vs direct email | **Email all tenants who downloaded or emailed invoice PDFs**: "PDFs before 13 Dec showed a sample bank account; please check none of your customers paid into it." | G0-01 release |
-| **DG-1** 🔒 | Pay now money flow | (a) each company's own CHIP account; (b) Buku Kira collects for all companies and pays them out | **(a).** (b) means holding customer money for others, with licensing, KYC and payout liability (⚠ BNM e-money / payment facilitator rules not checked). (a) needs only a CHIP merchant account per company. | G4 |
+| **DG-1** 🔒 | Pay now money flow | (a) each company's own CHIP account; (b) Buku Kira collects for all companies and pays them out | ✅ **Accepted 2026-12-14: (a).** (b) means holding customer money for others, with licensing, KYC and payout liability (⚠ BNM e-money / payment facilitator rules not checked). (a) needs only a CHIP merchant account per company. | G4 |
 | **DG-2** 🔒 | What amount the Pay now link charges | Full outstanding only; customer chooses an amount; statement "pay all" | **Full outstanding of one invoice in v1.** A statement Pay now creates one purchase for the total and allocates oldest-first (v2). | G4-03 |
 | **DG-3** | Fees and settlement | Record receipt gross to a clearing account and fees at payout; or net | **Gross to "CHIP Clearing"**; the clerk records the payout transfer and the fee expense when CHIP settles (bank reconciliation already exists). No surcharge passed to customers (⚠ check card-scheme / BNM surcharge rules if a tenant asks). | G4-01, G4-04 |
 | **DG-4** 🔒 | Overpayment / paid twice / invoice voided after payment | Auto receipt with unallocated balance; or hold for review | **Hold as `needs_review`, notify owner.** Never create money silently. | G4-04 |

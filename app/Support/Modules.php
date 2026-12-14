@@ -45,6 +45,11 @@ class Modules
             'description' => 'Letters of Demand (Surat Tuntutan) issued to customers with overdue invoices. Off by default: turn on only after the letter wording has been reviewed by a lawyer (DG-10).',
             'default' => false,
         ],
+        // G4-01 (DG-11: paid plans). Plans have no feature enforcement yet, so this is the switch.
+        'online_payments' => [
+            'label' => 'Online Payments',
+            'description' => 'Companies connect their own CHIP account so customers can pay invoices online.',
+        ],
     ];
 
     public static function enabled(string $key): bool
