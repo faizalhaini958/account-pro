@@ -38,6 +38,7 @@ class DemandLetterTest extends TestCase
     {
         parent::setUp();
         Storage::fake('local');
+        Modules::save(['demand_letters' => true]); // off by default (DG-10)
         $this->travelTo(Carbon::parse('2026-12-14 10:00'));
 
         $this->tenant = Tenant::factory()->create(['name' => 'Kedai Contoh Sdn Bhd', 'email' => 'akaun@kedaicontoh.my']);
@@ -259,6 +260,23 @@ class DemandLetterTest extends TestCase
         Modules::save(['demand_letters' => false]);
         $this->postJson(route('sales.demand-letters.link', $letter))->assertForbidden();
         $this->get(route('sales.customers.statement', $c))->assertInertia(fn (Assert $page) => $page->where('demandLettersEnabled', false));
+    }
+
+    public function test_off_by_default_until_the_super_admin_turns_it_on(): void
+    {
+        $c = $this->customer();
+        $this->invoice($c, 800, '2026-09-01', '2026-09-30');
+        \App\Models\SystemSetting::where('group', Modules::GROUP)->where('key', 'demand_letters')->delete();
+        \Illuminate\Support\Facades\Cache::flush();
+
+        $this->assertFalse(Modules::enabled('demand_letters'));
+        $this->get(route('sales.demand-letters.create', $c))->assertRedirect(route('dashboard'));
+        $this->post(route('sales.demand-letters.store', $c), $this->payload([1]))->assertForbidden();
+        $this->get(route('sales.customers.statement', $c))->assertInertia(fn (Assert $page) => $page->where('demandLettersEnabled', false));
+        $this->assertSame(0, DemandLetter::count());
+
+        Modules::save(['demand_letters' => true]);
+        $this->get(route('sales.demand-letters.create', $c))->assertOk();
     }
 
     // ---- helpers -----------------------------------------------------------------------------------

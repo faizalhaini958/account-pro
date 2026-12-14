@@ -7,15 +7,16 @@ use App\Models\SystemSetting;
 /**
  * Site-wide switches for optional app modules, set by the super admin (Admin > Modules).
  *
- * Stored in system_settings under the "modules" group. A module with no stored value is enabled,
- * so a fresh install has everything on. Turning a module off hides its menu items and blocks its
+ * Stored in system_settings under the "modules" group. A module with no stored value uses its
+ * `default` (on unless the module says otherwise), so a fresh install has everything on except
+ * modules that must be switched on deliberately (Letters of Demand, DG-10). Turning a module off hides its menu items and blocks its
  * routes (see the "module" middleware); its data stays in the database and reports are unchanged.
  */
 class Modules
 {
     public const GROUP = 'modules';
 
-    /** key => [label, description] */
+    /** key => [label, description, default (optional, true when absent)] */
     public const ALL = [
         'credit_notes' => [
             'label' => 'Credit Notes',
@@ -37,10 +38,12 @@ class Modules
             'label' => 'e-Invoice',
             'description' => 'LHDN MyInvois e-Invoice documents and settings.',
         ],
-        // G3-03 (DG-11: paid plans). Plans have no feature enforcement yet, so this is the switch.
+        // G3-03. DG-10: OFF until a Malaysian lawyer has reviewed the BM/EN letter wording
+        // (lang/*/demand.php); the super admin switches it on here. DG-11 (paid plans) also rides on it.
         'demand_letters' => [
             'label' => 'Letters of Demand',
-            'description' => 'Letters of Demand (Surat Tuntutan) issued to customers with overdue invoices.',
+            'description' => 'Letters of Demand (Surat Tuntutan) issued to customers with overdue invoices. Off by default: turn on only after the letter wording has been reviewed by a lawyer (DG-10).',
+            'default' => false,
         ],
     ];
 
@@ -50,7 +53,13 @@ class Modules
             throw new \InvalidArgumentException("Unknown module [{$key}].");
         }
 
-        return (bool) (SystemSetting::getGroup(self::GROUP)[$key] ?? true);
+        return (bool) (SystemSetting::getGroup(self::GROUP)[$key] ?? self::default($key));
+    }
+
+    /** What a module is when the super admin has never set it. */
+    public static function default(string $key): bool
+    {
+        return (bool) (self::ALL[$key]['default'] ?? true);
     }
 
     /** @return array<string, bool> every module key with its current state */
@@ -59,7 +68,7 @@ class Modules
         $stored = SystemSetting::getGroup(self::GROUP);
 
         return collect(self::ALL)
-            ->mapWithKeys(fn ($meta, $key) => [$key => (bool) ($stored[$key] ?? true)])
+            ->mapWithKeys(fn ($meta, $key) => [$key => (bool) ($stored[$key] ?? self::default($key))])
             ->all();
     }
 

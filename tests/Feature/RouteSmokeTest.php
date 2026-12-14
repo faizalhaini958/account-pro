@@ -77,6 +77,7 @@ class RouteSmokeTest extends TestCase
         $this->owner = $this->memberWithRole($this->tenant, 'owner');
         $this->subscribe($this->owner);
         TenantContext::setTenant($this->tenant);
+        \App\Support\Modules::save(['demand_letters' => true]); // DG-10: off by default; visit its pages too
         $this->actingAs($this->owner);
         $this->buildFixture();
         TenantContext::clear();
