@@ -126,7 +126,7 @@ Every channel (WhatsApp button, reminder email, statement, demand letter) points
 |---|---|---|---|---|
 | ☑ | G0-01 | 🔴 Real bank details on documents (remove the hard-coded Maybank account) | 0.5 d | — |
 | ☑ | G0-02 | Extract `ReceiptRecorder` from `ReceiptController` | 0.5 d | — |
-| ☐ | G0-03 | Document language: tenant default + customer override, backend `lang/` | 1 d | — |
+| ☑ | G0-03 | Document language: tenant default + customer override, backend `lang/` | 1 d | — |
 | ☑ | G0-04 | Public document links (`document_shares`) and the `/d/{token}` page | 1.5 d | DG-5, DG-6 |
 | ☑ | G0-05 | Delivery log + "Send" menu on the invoice page (email wired up) | 1 d | G0-04 |
 | ☐ | G1-01 | DuitNow QR setup: upload, decode, validate | 1 d | DG-7 |
@@ -200,6 +200,14 @@ Every channel (WhatsApp button, reminder email, statement, demand letter) points
 - Extend the key checker script from P4-02 to check `lang/ms` and `lang/en` have the same keys.
 
 **Tests.** Invoice PDF for a BM customer shows "Invois" / "Jumlah Perlu Dibayar"; for an EN override shows "Invoice" / "Amount Due".
+
+**As built.** Stacked on G2-03: G2-02 already added `customers.preferred_locale`, the tenant setting `document_locale` (on Settings → Reminders, with a per-customer language on the customer page) and `App\Support\DocumentLocale::for()`, and emails/reminders use them. G0-03 adds the documents.
+- `lang/ms|en/documents.php`: invoice PDF labels, payment-details labels, PDF footer ("Dijana pada / Generated on"). The invoice PDF date uses the language's month names ("02 Disember 2026"). New rows under the total: Paid (receipts + credit notes), **Amount Due**, Due Date.
+- `InvoicePdf::make/html($invoice, ?$locale)`: renders in the given language or `DocumentLocale::for(customer)`, then restores the app locale. Signed-in download accepts `?lang=ms|en`; the email attachment follows the email's language; the public link page and its PDF open in the customer's language (`?lang` still switches).
+- `LangParityTest`: every file in `lang/ms` and `lang/en` has the same keys and `:placeholders` (React keeps `scripts/check-i18n.mjs`).
+- Not moved: the company language stays on Settings → Reminders (the Settings page is rewritten on the E1/E2 branch; move it to Profile after that merge). Other PDFs (quotation, receipt, credit note, delivery order) are still English. Statements (G3-02) and demand letters (G3-03) should default to `DocumentLocale::for()` instead of the per-send / company setting once G2 and G3 are merged.
+- **Merge notes:** `pdf/partials/payment-details.blade.php` and `InvoicePdf` are also rewritten by G4-06; keep G4-06's structure (bank QR, Pay online line, `viewData()`, LHDN-QR rule) with these `__('documents.*')` labels and the locale switch.
+- Tests: `DocumentLanguageTest` (6), `LangParityTest` (1).
 
 ### G0-04 — Public document links
 
