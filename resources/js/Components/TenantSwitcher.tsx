@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Building2, ChevronsUpDown, Check, Plus } from "lucide-react"
+import { ChevronsUpDown, Check, Plus, Sparkles } from "lucide-react"
 import { Avatar, AvatarImage, AvatarFallback } from "@/Components/ui/avatar"
 
 import {
@@ -17,7 +17,9 @@ import {
     SidebarMenuItem,
     useSidebar,
 } from "@/Components/ui/sidebar"
-import { usePage, router, useForm } from "@inertiajs/react"
+import { usePage, router, useForm, Link } from "@inertiajs/react"
+import { useToast } from "@/hooks/use-toast"
+import { ToastAction } from "@/Components/ui/toast"
 import { useTranslation } from "react-i18next"
 import {
     Dialog,
@@ -38,11 +40,41 @@ export function TenantSwitcher() {
     const { auth } = usePage<any>().props
     const activeTenant = auth.current_tenant
     const tenants = auth.tenants || []
+    const companyLimit: { allowed: boolean; message: string; current: number; limit: number } | null =
+        auth.company_limit ?? null
     const [open, setOpen] = React.useState(false)
+    // Set when the plan's company limit is reached: the dialog then suggests upgrading.
+    const [limitMessage, setLimitMessage] = React.useState<string | null>(null)
+    const { toast } = useToast()
 
-    const { data, setData, post, processing, errors, reset } = useForm({
+    const { data, setData, post, processing, errors, reset, clearErrors } = useForm({
         name: '',
     })
+
+    const showLimitReached = (message: string) => {
+        setLimitMessage(message)
+        setOpen(true)
+        toast({
+            title: t('company.limitReachedTitle', 'Company limit reached'),
+            description: message,
+            variant: "destructive",
+            action: (
+                <ToastAction altText={t('company.upgradePlan', 'Upgrade plan')} onClick={() => router.visit(route('profile.edit'))}>
+                    {t('company.upgradePlan', 'Upgrade plan')}
+                </ToastAction>
+            ),
+        })
+    }
+
+    const openCreate = () => {
+        if (companyLimit && !companyLimit.allowed) {
+            showLimitReached(companyLimit.message)
+            return
+        }
+        setLimitMessage(null)
+        clearErrors()
+        setOpen(true)
+    }
 
     const handleSwitch = (tenantId: number) => {
         router.post(route('tenant.switch'), { tenant_id: tenantId })
@@ -54,6 +86,12 @@ export function TenantSwitcher() {
             onSuccess: () => {
                 setOpen(false)
                 reset()
+            },
+            // The server refuses with an `error` message when the plan limit is reached.
+            onError: (errs: Record<string, string>) => {
+                if (errs.error) {
+                    showLimitReached(errs.error)
+                }
             },
         })
     }
@@ -116,7 +154,7 @@ export function TenantSwitcher() {
                                 </DropdownMenuItem>
                             ))}
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem className="gap-2 p-2" onSelect={() => setOpen(true)}>
+                            <DropdownMenuItem className="gap-2 p-2" onSelect={openCreate}>
                                 <div className="flex size-6 items-center justify-center rounded-md border bg-background">
                                     <Plus className="size-4" />
                                 </div>
@@ -126,6 +164,34 @@ export function TenantSwitcher() {
                     </DropdownMenu>
                 </SidebarMenuItem>
                 <DialogContent>
+                    {limitMessage ? (
+                        <>
+                            <DialogHeader>
+                                <DialogTitle>{t('company.limitReachedTitle', 'Company limit reached')}</DialogTitle>
+                                <DialogDescription>{limitMessage}</DialogDescription>
+                            </DialogHeader>
+                            {companyLimit && companyLimit.limit > 0 && (
+                                <p className="text-sm text-muted-foreground">
+                                    {t('company.limitUsage', 'Companies on your plan: {{current}} of {{limit}}', {
+                                        current: companyLimit.current,
+                                        limit: companyLimit.limit,
+                                    })}
+                                </p>
+                            )}
+                            <DialogFooter>
+                                <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                                    {t('common.cancel', 'Cancel')}
+                                </Button>
+                                <Button asChild>
+                                    <Link href={route('profile.edit')} onClick={() => setOpen(false)}>
+                                        <Sparkles className="mr-1 h-4 w-4" />
+                                        {t('company.upgradePlan', 'Upgrade plan')}
+                                    </Link>
+                                </Button>
+                            </DialogFooter>
+                        </>
+                    ) : (
+                    <>
                     <DialogHeader>
                         <DialogTitle>Create Company</DialogTitle>
                         <DialogDescription>
@@ -153,6 +219,8 @@ export function TenantSwitcher() {
                             </Button>
                         </DialogFooter>
                     </form>
+                    </>
+                    )}
                 </DialogContent>
             </Dialog>
         </SidebarMenu>

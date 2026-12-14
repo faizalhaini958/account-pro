@@ -78,6 +78,39 @@ class SubscriptionLimitTest extends TestCase
     }
 
     #[Test]
+    public function companies_the_user_was_invited_into_do_not_count_against_their_limit()
+    {
+        $freePlan = SubscriptionPlan::where('code', 'free')->first();
+        $this->createSubscription($this->user, $freePlan);
+
+        // A member who only belongs to someone else's company still has a free slot.
+        $staffRole = Role::create(['name' => 'Staff', 'slug' => 'staff']);
+        $member = User::factory()->create(['status' => 'active', 'is_super_admin' => true]);
+        $this->tenant->users()->attach($member->id, ['role_id' => $staffRole->id, 'is_active' => true]);
+        $member->update(['current_tenant_id' => $this->tenant->id]);
+        $this->createSubscription($member, $freePlan);
+
+        $this->actingAs($member)->post(route('companies.store'), ['name' => 'Member Own Company'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('dashboard'));
+
+        $this->assertEquals(2, $member->tenants()->count());
+    }
+
+    #[Test]
+    public function company_limit_is_shared_with_the_ui()
+    {
+        $freePlan = SubscriptionPlan::where('code', 'free')->first();
+        $this->createSubscription($this->user, $freePlan);
+
+        $this->actingAs($this->user)->get(route('companies.index'))
+            ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+                ->where('auth.company_limit.allowed', false)
+                ->where('auth.company_limit.current', 1)
+                ->where('auth.company_limit.limit', 1));
+    }
+
+    #[Test]
     public function basic_plan_user_can_create_up_to_three_companies()
     {
         // Assign basic plan

@@ -45,6 +45,13 @@ class HandleInertiaRequests extends Middleware
                 'subscription' => $user?->subscription?->only([
                     'id', 'plan_id', 'status', 'billing_cycle', 'starts_at', 'ends_at', 'trial_ends_at', 'cancelled_at',
                 ]),
+                // Lets the company switcher suggest an upgrade before showing the create form.
+                'company_limit' => fn () => $user
+                    ? \Illuminate\Support\Arr::only(
+                        app(\App\Services\SubscriptionLimitService::class)->canCreateCompany($user),
+                        ['allowed', 'message', 'current', 'limit'],
+                    )
+                    : null,
                 'read_only' => $user && ! $user->isSuperAdmin() && \App\Services\TenantContext::getTenant()
                     ? app(\App\Services\SubscriptionLimitService::class)->isReadOnly(\App\Services\TenantContext::getTenant())
                     : false,

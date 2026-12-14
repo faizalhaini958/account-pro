@@ -28,7 +28,9 @@ class SubscriptionLimitService
         }
 
         $plan = $subscription->plan;
-        $currentCount = $user->tenants()->count();
+        // Only companies the user owns count: being invited into someone else's company
+        // does not use up the user's own plan (same rule as fitsPlan()).
+        $currentCount = $this->ownedTenantCount($user);
         $limit = $plan->max_tenants;
 
         if ($currentCount >= $limit) {
@@ -204,6 +206,13 @@ class SubscriptionLimitService
     /**
      * Whether everything the user owns fits within a plan's limits (used to downgrade on expiry).
      */
+    public function ownedTenantCount(User $user): int
+    {
+        $ownerRoleId = \App\Models\Role::where('slug', 'owner')->value('id');
+
+        return $user->tenants()->wherePivot('role_id', $ownerRoleId)->count();
+    }
+
     public function fitsPlan(User $user, \App\Models\SubscriptionPlan $plan): bool
     {
         $ownerRoleId = \App\Models\Role::where('slug', 'owner')->value('id');
