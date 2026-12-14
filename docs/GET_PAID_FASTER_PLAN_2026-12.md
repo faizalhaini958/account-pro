@@ -135,7 +135,7 @@ Every channel (WhatsApp button, reminder email, statement, demand letter) points
 | ☐ | G2-02 | Reminder settings, templates (BM/EN) and email reminders v2 | 1.5 d | G0-03, G0-05 |
 | ☐ | G2-03 | WhatsApp reminder queue ("Reminders due today") | 1 d | G2-01, G2-02, DG-9 |
 | ☑ | G3-01 | `CustomerLedger`: as-of balances, statement lines, per-customer aging; fix AR aging + export | 1.5 d | — |
-| ☐ | G3-02 | Statement of Account: page, PDF, share, bulk monthly send | 1 d | G3-01, G0-04, G0-05 |
+| ☑ | G3-02 | Statement of Account: page, PDF, share, bulk monthly send | 1 d | G3-01, G0-04, G0-05 |
 | ☐ | G3-03 | Letter of Demand (Surat Tuntutan) | 1.5 d | G3-01, G0-03, DG-10 |
 | ☐ | G4-01 | Connect a company's own CHIP account | 1 d | DG-1 |
 | ☐ | G4-02 | `ChipClient` shared by subscriptions and tenants | 0.5 d | — |
@@ -367,6 +367,18 @@ Every channel (WhatsApp button, reminder email, statement, demand letter) points
 - Bulk: Reports → Statements → "Send statements for November 2026" to all customers with closing balance > 0 and an email (preview list, untick customers, then queue). Optional monthly schedule (1st of the month, tenant setting, off by default).
 
 **Tests.** Statement totals equal `CustomerLedger`; opening balance = balance as of `from − 1`; PDF renders in BM and EN; snapshot link unchanged after a later receipt; bulk send skips zero-balance and no-email customers.
+
+**As built.** Built on `feat/G3-01-customer-ledger` (needs `CustomerLedger`); independent of the open G2 branches.
+- **Figures:** `CustomerStatementBuilder::build()` (on `CustomerLedger`) returns one array used by the page, the PDF and the snapshot: summary (opening, invoiced, received, credited, closing), activity lines with running balance, open items as at `to`, aging as at `to`. Open items + unapplied = closing. Default period: 1st of the month of the oldest invoice unpaid today, else the last three calendar months, to today. At most 5 years.
+- **Snapshot:** migration `2026_12_15_000010` (`customer_statements`: customer, period, format `activity|open_items`, locale, closing_balance, `data` JSON, created_by). Created on every email or link, never changed. `DocumentShareService::isShareable()` accepts a `CustomerStatement`.
+- **Page** `sales/customers/{customer}/statement?from=&to=&format=&locale=` (`sales.view`), `Sales/Statements/Show.tsx`: period filter, "Open invoices only" switch, BM/EN, summary cards, transactions (linked to the documents), aging strip, **Send** menu (Email dialog, Copy customer link), "Sent to customer" card (reuses `DeliveryLogCard`). Linked from the customer row menu and each AR aging customer row (as-of date carried over).
+- **PDF** `pdf/customer-statement.blade.php` via `CustomerStatementPdf` (renders in the statement's language, restores the app locale): letterhead, "Penyata Akaun / Statement of Account", customer address (`address_line_*`, else `billing_address`, then postcode/city/state), period, table, aging, payment details (flagged bank accounts), 14-day discrepancy notice. Labels in `lang/ms|en/statement.php`.
+- **Send:** `StatementSender` (email / link) → snapshot + fresh share + `document_deliveries` row (`purpose = statement`, deliverable = the snapshot). `CustomerStatementMail` mirrors `InvoiceMail` (same delivery header, so `MarkDocumentDeliverySent` marks it sent; `failed()` marks failed); PDF attached from the snapshot. Email field is `recipient` (`to` is the period end in the query string). `sales.create`, `throttle:20,1`.
+- **Public link:** `/d/{token}` for a statement renders `Public/SharedStatement.tsx` from the snapshot (no customer address/email, no internal ids), `?lang=` switch, PDF from the snapshot. Shows "figures as at …".
+- **Bulk:** Reports → Statements of Account → `sales/statements?month=YYYY-MM` (`Sales/Statements/Index.tsx`): customers with balance > 0 at month end, no-email ones greyed out and skipped, untick, BM/EN, attach PDF, send (`sales.create`, `throttle:5,1`, max 500). Period = the calendar month. Recent sends listed.
+- **Monthly schedule:** `statements:send-monthly` (1st, 08:00, `--month`, `--tenant`, `--dry-run`), only for tenants with `settings.statements.monthly_auto` (off by default; toggle + language on the bulk page, `settings.edit`). Once per month and tenant (batch `auto-statements-YYYY-MM`). Language from `settings.statements.locale` until G0-03 gives a document locale.
+- **Not yet:** WhatsApp button (add when G2-01 merges, same as invoices), DuitNow QR (G1-02), Pay now (G4). The PDF footer ("Generated on …") comes from the shared layout and is English.
+- Tests: `CustomerStatementTest` (11).
 
 ### G3-03 — Letter of Demand (Surat Tuntutan)
 
