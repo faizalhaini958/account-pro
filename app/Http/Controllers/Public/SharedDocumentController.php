@@ -29,7 +29,7 @@ class SharedDocumentController extends Controller
 
         $this->shares->recordView($share);
 
-        $locale = $this->locale($request);
+        $locale = $this->locale($request, $invoice);
 
         $props = TenantContext::run($share->tenant, function () use ($invoice, $share) {
             $invoice->loadMissing(['customer', 'items']);
@@ -80,11 +80,12 @@ class SharedDocumentController extends Controller
         ]);
     }
 
-    public function pdf(string $token): HttpResponse
+    public function pdf(Request $request, string $token): HttpResponse
     {
         ['share' => $share, 'document' => $invoice] = $this->resolveOr404($token);
 
-        return TenantContext::run($share->tenant, fn () => app(InvoicePdf::class)->make($invoice)
+        // G0-03: the language the page is shown in (?lang), else the customer's document language.
+        return TenantContext::run($share->tenant, fn () => app(InvoicePdf::class)->make($invoice, $request->query('lang'))
             ->download(InvoicePdf::filename($invoice)));
     }
 
@@ -93,11 +94,17 @@ class SharedDocumentController extends Controller
         return $this->shares->resolve($token) ?? abort(404);
     }
 
-    private function locale(Request $request): string
+    /** G0-03: ?lang wins; otherwise the customer's document language (no longer always BM). */
+    private function locale(Request $request, ?Invoice $invoice = null): string
     {
         $lang = $request->query('lang');
+        if (in_array($lang, self::LOCALES, true)) {
+            return $lang;
+        }
 
-        return in_array($lang, self::LOCALES, true) ? $lang : 'ms';
+        return $invoice
+            ? TenantContext::run($invoice->tenant, fn () => \App\Support\DocumentLocale::for($invoice->customer, $invoice->tenant))
+            : \App\Support\DocumentLocale::DEFAULT;
     }
 
     /** paid / partial / overdue / unpaid, as the customer would describe it. */

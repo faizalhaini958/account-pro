@@ -389,12 +389,13 @@ class SalesInvoiceController extends Controller
         return response()->json($invoice->load('items'));
     }
 
-    public function pdf(Invoice $invoice)
+    public function pdf(Request $request, Invoice $invoice)
     {
         $this->authorize('sales.view');
 
         // G0-04: shared with the public link so both downloads are identical.
-        return app(\App\Services\Sales\InvoicePdf::class)->make($invoice)
+        // G0-03: in the customer's language; ?lang=ms|en to print the other one.
+        return app(\App\Services\Sales\InvoicePdf::class)->make($invoice, $request->query('lang'))
             ->download(\App\Services\Sales\InvoicePdf::filename($invoice));
     }
 

@@ -75,7 +75,8 @@ class InvoiceMail extends Mailable implements ShouldQueue
         }
 
         return [
-            Attachment::fromData(fn () => app(InvoicePdf::class)->make($this->invoice)->output(), InvoicePdf::filename($this->invoice))
+            // G0-03: the PDF in the email's language (the mailer sets the app locale while building).
+            Attachment::fromData(fn () => app(InvoicePdf::class)->make($this->invoice, $this->locale ?? app()->getLocale())->output(), InvoicePdf::filename($this->invoice))
                 ->withMime('application/pdf'),
         ];
     }

@@ -1,6 +1,6 @@
 @extends('pdf.layouts.master')
 
-@section('title', 'Invoice ' . $invoice->reference_number)
+@section('title', __('documents.invoice').' '.$invoice->number)
 
 @section('content')
     {{-- Header Section: Logo & Document Info --}}
@@ -18,11 +18,11 @@
             <td width="50%" style="text-align: right; vertical-align: middle;">
                 <table width="100%">
                     <tr>
-                        <td class="text-right text-muted uppercase text-xs">Date</td>
-                        <td class="text-right text-muted uppercase text-xs" style="padding-left: 20px;">Invoice #</td>
+                        <td class="text-right text-muted uppercase text-xs">{{ __('documents.date') }}</td>
+                        <td class="text-right text-muted uppercase text-xs" style="padding-left: 20px;">{{ __('documents.invoice_no') }}</td>
                     </tr>
                     <tr>
-                        <td class="text-right font-bold" style="font-size: 14px;">{{ $invoice->date->format('F d, Y') }}</td>
+                        <td class="text-right font-bold" style="font-size: 14px;">{{ $invoice->date->locale(app()->getLocale())->translatedFormat('d F Y') }}</td>
                         <td class="text-right font-bold text-primary" style="font-size: 14px;">{{ $invoice->number }}</td>
                     </tr>
                 </table>
@@ -35,7 +35,7 @@
         <table class="info-table">
             <tr>
                 <td width="50%" style="vertical-align: top; padding-right: 20px;">
-                    <div class="text-xs uppercase font-bold text-muted mb-2">Supplier</div>
+                    <div class="text-xs uppercase font-bold text-muted mb-2">{{ __('documents.supplier') }}</div>
                     <div class="font-bold text-sm" style="margin-bottom: 2px;">{{ $tenant->name ?? config('app.name') }}</div>
 
                     <div class="text-sm text-muted" style="line-height: 1.4;">
@@ -51,7 +51,7 @@
                     </div>
                 </td>
                 <td width="50%" style="vertical-align: top; text-align: right; padding-left: 20px;">
-                    <div class="text-xs uppercase font-bold text-muted mb-2">Customer</div>
+                    <div class="text-xs uppercase font-bold text-muted mb-2">{{ __('documents.customer') }}</div>
                     <div class="font-bold text-sm" style="margin-bottom: 2px;">{{ $invoice->customer->name }}</div>
                      <div class="text-sm text-muted" style="line-height: 1.4;">
                          @if($invoice->customer->address)
@@ -74,11 +74,11 @@
         <thead>
             <tr>
                 <th width="5%" class="text-center">#</th>
-                <th width="40%">Product Details</th>
-                <th width="15%" class="text-right">Price</th>
-                <th width="10%" class="text-right">Qty.</th>
-                <th width="10%" class="text-center">Tax</th>
-                <th width="20%" class="text-right">Subtotal</th>
+                <th width="40%">{{ __('documents.product_details') }}</th>
+                <th width="15%" class="text-right">{{ __('documents.price') }}</th>
+                <th width="10%" class="text-right">{{ __('documents.qty') }}</th>
+                <th width="10%" class="text-center">{{ __('documents.tax') }}</th>
+                <th width="20%" class="text-right">{{ __('documents.subtotal') }}</th>
             </tr>
         </thead>
         <tbody>
@@ -109,11 +109,11 @@
     <div class="totals-block">
         <table width="100%">
             <tr>
-                 <td class="text-right text-muted total-line">Net Total:</td>
+                 <td class="text-right text-muted total-line">{{ __('documents.net_total') }}:</td>
                  <td class="text-right total-line font-bold" style="color: {{ $tenant->settings['primary_color'] ?? '#475569' }};">{{ number_format($invoice->subtotal, 2) }}</td>
             </tr>
             <tr>
-                 <td class="text-right text-muted total-line">Tax:</td>
+                 <td class="text-right text-muted total-line">{{ __('documents.tax') }}:</td>
                  <td class="text-right total-line font-bold" style="color: {{ $tenant->settings['primary_color'] ?? '#475569' }};">{{ number_format($invoice->tax_amount, 2) }}</td>
             </tr>
         </table>
@@ -121,11 +121,33 @@
         <div class="grand-total-box">
             <table width="100%">
                  <tr>
-                    <td class="text-left" style="color: white;">Total:</td>
+                    <td class="text-left" style="color: white;">{{ __('documents.total') }}:</td>
                     <td class="text-right" style="color: white; font-size: 16px;">{{ number_format($invoice->total, 2) }}</td>
                 </tr>
             </table>
         </div>
+
+        {{-- G0-03: what is still owed (after receipts and credit notes). --}}
+        @if(in_array($invoice->status, ['posted', 'partial', 'paid'], true))
+            <table width="100%" style="margin-top: 6px;">
+                @if((float) $invoice->paid_amount + (float) $invoice->credited_amount > 0)
+                    <tr>
+                        <td class="text-right text-muted total-line">{{ __('documents.paid') }}:</td>
+                        <td class="text-right total-line">{{ number_format((float) $invoice->paid_amount + (float) $invoice->credited_amount, 2) }}</td>
+                    </tr>
+                @endif
+                <tr>
+                    <td class="text-right total-line font-bold">{{ __('documents.amount_due') }}:</td>
+                    <td class="text-right total-line font-bold">{{ number_format((float) $invoice->outstanding_amount, 2) }}</td>
+                </tr>
+                @if($invoice->due_date)
+                    <tr>
+                        <td class="text-right text-muted total-line">{{ __('documents.due_date') }}:</td>
+                        <td class="text-right total-line">{{ $invoice->due_date->format('d/m/Y') }}</td>
+                    </tr>
+                @endif
+            </table>
+        @endif
     </div>
 
     <div class="clear"></div>
@@ -145,7 +167,7 @@
 
         @if($invoice->notes)
         <div>
-            <div class="text-xs uppercase font-bold text-primary mb-2">Notes</div>
+            <div class="text-xs uppercase font-bold text-primary mb-2">{{ __('documents.notes') }}</div>
             <div class="text-sm text-muted italic">
                 {!! nl2br(e($invoice->notes)) !!}
             </div>
@@ -155,7 +177,7 @@
          {{-- Validation Info --}}
         @if(isset($eInvoiceDocument) && $eInvoiceDocument->uuid)
              <div style="margin-top: 20px; font-size: 10px; color: #16a34a;">
-                LHDN Validated: {{ Str::limit($eInvoiceDocument->uuid, 30) }}
+                {{ __('documents.lhdn_validated') }}: {{ Str::limit($eInvoiceDocument->uuid, 30) }}
             </div>
         @endif
     </div>
@@ -172,13 +194,13 @@
                 @if($invoice->signature_name)
                     <div class="font-bold text-sm">{{ $invoice->signature_name }}</div>
                 @endif
-                <div class="text-xs text-muted">Authorized Signatory</div>
+                <div class="text-xs text-muted">{{ __('documents.authorized_signatory') }}</div>
             </div>
         @else
             <div style="display: inline-block; text-align: center; padding: 20px; border: 1px dashed #e5e7eb; background-color: #f9fafb;">
                 <div class="text-sm text-muted" style="font-style: italic;">
-                    This is a computer-generated document.<br>
-                    No signature is required.
+                    {{ __('documents.computer_generated') }}<br>
+                    {{ __('documents.no_signature') }}
                 </div>
             </div>
         @endif
