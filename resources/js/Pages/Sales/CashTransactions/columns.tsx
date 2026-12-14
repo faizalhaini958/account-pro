@@ -53,19 +53,20 @@ const StatusCell = ({ status }: { status: string }) => {
     return getStatusBadge(status, t)
 }
 
-const getTypeBadge = (type: string) => {
+const TypeBadge = ({ type }: { type: string }) => {
+    const { t } = useTranslation()
     if (type === "cash_sale") {
         return (
-            <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100">
+            <Badge className="bg-green-100 text-green-800 hover:bg-green-100">
                 <TrendingUp className="mr-1 h-3 w-3" />
-                Sale
+                {t("cashTransactions.cashSale", "Cash Receipt")}
             </Badge>
         )
     }
     return (
-        <Badge className="bg-orange-100 text-orange-800 hover:bg-orange-100">
+        <Badge className="bg-red-100 text-red-800 hover:bg-red-100">
             <TrendingDown className="mr-1 h-3 w-3" />
-            Expense
+            {t("cashTransactions.cashExpense", "Cash Payment")}
         </Badge>
     )
 }
@@ -93,7 +94,7 @@ export const columns: ColumnDef<CashTransaction>[] = [
     {
         accessorKey: "type",
         header: "Type",
-        cell: ({ row }) => getTypeBadge(row.getValue("type")),
+        cell: ({ row }) => <TypeBadge type={row.getValue("type")} />,
     },
     {
         accessorKey: "date",

@@ -143,14 +143,14 @@ export default function Show({ transaction }: ShowProps) {
                                 <h2 className="text-3xl font-bold tracking-tight">{transaction.number}</h2>
                                 {getStatusBadge(transaction.status, t)}
                                 {isSale ? (
-                                    <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100">
+                                    <Badge className="bg-green-100 text-green-800 hover:bg-green-100">
                                         <TrendingUp className="mr-1 h-3 w-3" />
-                                        Cash Sale
+                                        {t("cashTransactions.cashSale", "Cash Receipt")}
                                     </Badge>
                                 ) : (
-                                    <Badge className="bg-orange-100 text-orange-800 hover:bg-orange-100">
+                                    <Badge className="bg-red-100 text-red-800 hover:bg-red-100">
                                         <TrendingDown className="mr-1 h-3 w-3" />
-                                        Cash Expense
+                                        {t("cashTransactions.cashExpense", "Cash Payment")}
                                     </Badge>
                                 )}
                             </div>

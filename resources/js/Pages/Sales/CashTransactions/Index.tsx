@@ -265,21 +265,31 @@ export default function Index({
                                 <div className="flex gap-2">
                                     <Button
                                         type="button"
-                                        variant={transactionType === "cash_sale" ? "default" : "outline"}
-                                        className="flex-1"
+                                        variant="outline"
+                                        className={cn(
+                                            "flex-1",
+                                            transactionType === "cash_sale"
+                                                ? "border-green-600 bg-green-600 text-white hover:bg-green-700 hover:text-white"
+                                                : "border-green-600/40 text-green-600 hover:bg-green-600/10 hover:text-green-600"
+                                        )}
                                         onClick={() => handleTransactionTypeChange("cash_sale")}
                                     >
                                         <TrendingUp className="mr-2 h-4 w-4" />
-                                        {t("cashTransactions.cashSale", "Cash Sale")}
+                                        {t("cashTransactions.cashSale", "Cash Receipt")}
                                     </Button>
                                     <Button
                                         type="button"
-                                        variant={transactionType === "cash_expense" ? "default" : "outline"}
-                                        className="flex-1"
+                                        variant="outline"
+                                        className={cn(
+                                            "flex-1",
+                                            transactionType === "cash_expense"
+                                                ? "border-red-600 bg-red-600 text-white hover:bg-red-700 hover:text-white"
+                                                : "border-red-600/40 text-red-600 hover:bg-red-600/10 hover:text-red-600"
+                                        )}
                                         onClick={() => handleTransactionTypeChange("cash_expense")}
                                     >
                                         <TrendingDown className="mr-2 h-4 w-4" />
-                                        {t("cashTransactions.cashExpense", "Cash Expense")}
+                                        {t("cashTransactions.cashExpense", "Cash Payment")}
                                     </Button>
                                 </div>
 
@@ -640,12 +650,12 @@ export default function Index({
                     <TabsList>
                         <TabsTrigger value="all">{t("common.all", "All")}</TabsTrigger>
                         <TabsTrigger value="cash_sale">
-                            <TrendingUp className="mr-2 h-4 w-4" />
-                            {t("cashTransactions.cashSales", "Cash Sales")}
+                            <TrendingUp className="mr-2 h-4 w-4 text-green-600" />
+                            {t("cashTransactions.cashSales", "Cash Receipts")}
                         </TabsTrigger>
                         <TabsTrigger value="cash_expense">
-                            <TrendingDown className="mr-2 h-4 w-4" />
-                            {t("cashTransactions.cashExpenses", "Cash Expenses")}
+                            <TrendingDown className="mr-2 h-4 w-4 text-red-600" />
+                            {t("cashTransactions.cashExpenses", "Cash Payments")}
                         </TabsTrigger>
                     </TabsList>
                 </Tabs>
