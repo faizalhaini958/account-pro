@@ -392,6 +392,22 @@ export default function Register({ plans, selectedPlan }: RegisterProps) {
                                             {t('landing.footer.terms')}
                                         </Link>
                                     </li>
+                                    <li>
+                                        <Link
+                                            href={route('refund')}
+                                            className="hover:text-foreground transition-colors"
+                                        >
+                                            {t('landing.footer.refund')}
+                                        </Link>
+                                    </li>
+                                    <li>
+                                        <Link
+                                            href={route('shipping')}
+                                            className="hover:text-foreground transition-colors"
+                                        >
+                                            {t('landing.footer.shipping')}
+                                        </Link>
+                                    </li>
                                 </ul>
                             </div>
                         </div>

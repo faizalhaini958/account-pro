@@ -352,6 +352,8 @@ const resources = {
             'landing.footer.legal': 'Legal',
             'landing.footer.privacy': 'Privacy Policy',
             'landing.footer.terms': 'Terms of Use',
+            'landing.footer.refund': 'Refund Policy',
+            'landing.footer.shipping': 'Shipping & Delivery Policy',
             'landing.footer.copyright': '© {{year}} Buku Kira. All rights reserved.',
 
             // About Page
@@ -1936,6 +1938,8 @@ const resources = {
             'landing.footer.legal': 'Undang-Undang',
             'landing.footer.privacy': 'Dasar Privasi',
             'landing.footer.terms': 'Terma Penggunaan',
+            'landing.footer.refund': 'Dasar Bayaran Balik',
+            'landing.footer.shipping': 'Dasar Penghantaran',
             'landing.footer.copyright': '© {{year}} Buku Kira. Hak cipta terpelihara.',
 
             // About Page

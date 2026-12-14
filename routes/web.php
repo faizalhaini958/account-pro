@@ -37,6 +37,14 @@ Route::get('/terms', function () {
     return Inertia::render('TermsOfUse');
 })->name('terms');
 
+Route::get('/refund-policy', function () {
+    return Inertia::render('RefundPolicy');
+})->name('refund');
+
+Route::get('/shipping-policy', function () {
+    return Inertia::render('ShippingPolicy');
+})->name('shipping');
+
 Route::get('/dashboard', [\App\Http\Controllers\DashboardController::class, 'index'])
     ->middleware(['auth', 'verified', 'subscription.active'])
     ->name('dashboard');
