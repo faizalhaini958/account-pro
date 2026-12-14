@@ -111,7 +111,7 @@ class PurchaseInvoiceController extends Controller
         });
 
         return redirect()->route('purchase.invoices.index')
-            ->with('success', 'Purchase Invoice created successfully.');
+            ->with('success', 'Credit purchase created successfully.');
     }
 
     /**
@@ -231,7 +231,7 @@ class PurchaseInvoiceController extends Controller
         });
 
         return redirect()->route('purchase.invoices.index')
-            ->with('success', 'Purchase Invoice updated successfully.');
+            ->with('success', 'Credit purchase updated successfully.');
     }
 
     public function destroy(PurchaseInvoice $purchaseInvoice)
@@ -245,7 +245,7 @@ class PurchaseInvoiceController extends Controller
         $purchaseInvoice->delete();
 
         return redirect()->route('purchase.invoices.index')
-            ->with('success', 'Purchase Invoice deleted successfully.');
+            ->with('success', 'Credit purchase deleted successfully.');
     }
 
     public function markAsPosted(PurchaseInvoice $purchaseInvoice, PostingService $postingService, GLAccountResolver $glResolver)
@@ -281,7 +281,7 @@ class PurchaseInvoiceController extends Controller
             $invoice->recalculateBalance();
         });
 
-        return redirect()->back()->with('success', 'Purchase Invoice posted successfully.');
+        return redirect()->back()->with('success', 'Credit purchase posted successfully.');
     }
 
     public function markAsVoid(PurchaseInvoice $purchaseInvoice, PostingService $postingService)
@@ -315,6 +315,6 @@ class PurchaseInvoiceController extends Controller
             $invoice->recalculateBalance();
         });
 
-        return redirect()->back()->with('success', 'Purchase Invoice voided successfully.');
+        return redirect()->back()->with('success', 'Credit purchase voided successfully.');
     }
 }

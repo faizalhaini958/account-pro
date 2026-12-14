@@ -23,12 +23,12 @@ class Modules
             'description' => 'Sales credit notes issued against customer invoices.',
         ],
         'bills' => [
-            'label' => 'Bills',
-            'description' => 'Supplier bills (purchase invoices).',
+            'label' => 'Credit Purchase',
+            'description' => 'Purchases from suppliers on credit (supplier bills), paid later.',
         ],
         'payments' => [
             'label' => 'Payments',
-            'description' => 'Payments made to suppliers against bills.',
+            'description' => 'Payments made to suppliers against credit purchases.',
         ],
         'assets' => [
             'label' => 'Assets',
