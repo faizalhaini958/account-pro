@@ -1,9 +1,13 @@
 import DashboardLayout from "@/Layouts/DashboardLayout"
 import { Head, Link } from "@inertiajs/react"
+import { useTranslation } from "react-i18next"
+import { usePermissions } from "@/hooks/use-permissions"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/Components/ui/card"
-import { FileText, TrendingUp, Scale, Clock, DollarSign, Truck, Package, History } from "lucide-react"
+import { FileText, TrendingUp, Scale, Clock, DollarSign, Truck, Package, History, Mail } from "lucide-react"
 
 export default function ReportsIndex() {
+    const { t } = useTranslation()
+    const { can } = usePermissions()
     const reports = [
         {
             name: "Profit & Loss",
@@ -33,6 +37,18 @@ export default function ReportsIndex() {
             href: route('reports.ar-aging'),
             color: "text-orange-600",
         },
+        // G3-02
+        ...(can("sales.view")
+            ? [
+                  {
+                      name: t("statements.reportName"),
+                      description: t("statements.reportDesc"),
+                      icon: Mail,
+                      href: route("sales.statements.index"),
+                      color: "text-orange-500",
+                  },
+              ]
+            : []),
         {
             name: "AP Aging",
             description: "Accounts payable aging report",

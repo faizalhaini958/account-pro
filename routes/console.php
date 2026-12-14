@@ -29,6 +29,9 @@ Schedule::command('subscriptions:trial-reminders')->dailyAt('09:00')->onOneServe
 // Overdue invoice reminders to customers (P3-08).
 Schedule::command('invoices:payment-reminders')->dailyAt('10:00')->onOneServer()->withoutOverlapping();
 
+// G3-02: last month's statements of account, for companies that opted in (off by default).
+Schedule::command('statements:send-monthly')->monthlyOn(1, '08:00')->onOneServer()->withoutOverlapping();
+
 // P2-12: nightly stock integrity check (reports drift, changes nothing).
 Schedule::command('inventory:verify')->dailyAt('02:30')->onOneServer()->withoutOverlapping();
 

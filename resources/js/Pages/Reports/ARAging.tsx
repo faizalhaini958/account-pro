@@ -196,6 +196,15 @@ export default function ARAging({ report, filters, customers }: Props) {
                                                         {open.has(c.id) ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                                                         {c.name}
                                                         <span className="text-xs text-muted-foreground">({c.invoices.length})</span>
+                                                        {can("sales.view") && (
+                                                            <Link
+                                                                href={route("sales.customers.statement", { customer: c.id, to: report.as_of })}
+                                                                onClick={(e) => e.stopPropagation()}
+                                                                className="ml-2 text-xs font-normal text-primary hover:underline"
+                                                            >
+                                                                {t("statement.title")}
+                                                            </Link>
+                                                        )}
                                                     </span>
                                                 </TableCell>
                                                 {BUCKETS.map((b) => (
