@@ -14,7 +14,9 @@ import {
     TrendingDown,
     DollarSign,
     Receipt,
+    PlusCircle,
 } from "lucide-react"
+import { CreateCustomerModal } from "@/Components/Sales/CreateCustomerModal"
 import { useState } from "react"
 import {
     Dialog,
@@ -106,6 +108,9 @@ export default function Index({
     const { t } = useTranslation()
     const { can } = usePermissions()
     const [open, setOpen] = useState(false)
+    // New customers added from the form join the list without reloading the page.
+    const [customersList, setCustomersList] = useState(customers)
+    const [showCreateCustomerModal, setShowCreateCustomerModal] = useState(false)
     const [transactionType, setTransactionType] = useState<"cash_sale" | "cash_expense">("cash_sale")
     const [receiptFile, setReceiptFile] = useState<File | null>(null)
 
@@ -212,6 +217,18 @@ export default function Index({
         <DashboardLayout header={t("cashTransactions.title", "Cash Transactions")}>
             <Head title={t("cashTransactions.title", "Cash Transactions")} />
 
+            <CreateCustomerModal
+                open={showCreateCustomerModal}
+                onOpenChange={setShowCreateCustomerModal}
+                onSuccess={(newCustomer) => {
+                    setCustomersList((prev) =>
+                        [...prev, { id: newCustomer.id, name: newCustomer.name }].sort((a, b) => a.name.localeCompare(b.name)),
+                    )
+                    setData("customer_id", newCustomer.id.toString())
+                    setShowCreateCustomerModal(false)
+                }}
+            />
+
             <div className="flex-1 space-y-4 p-8 pt-6">
                 {/* Header */}
                 <div className="flex items-center justify-between space-y-2">
@@ -317,12 +334,27 @@ export default function Index({
                                         <>
                                             <div className="space-y-2">
                                                 <Label>{t("sales.customer", "Customer")} ({t("common.optional", "Optional")})</Label>
-                                                <Select value={data.customer_id} onValueChange={(v) => setData("customer_id", v)}>
+                                                <Select
+                                                    value={data.customer_id}
+                                                    onValueChange={(v) => {
+                                                        if (v === "_new_") {
+                                                            setShowCreateCustomerModal(true)
+                                                        } else {
+                                                            setData("customer_id", v)
+                                                        }
+                                                    }}
+                                                >
                                                     <SelectTrigger>
                                                         <SelectValue placeholder={t("sales.selectCustomer", "Select customer")} />
                                                     </SelectTrigger>
                                                     <SelectContent>
-                                                        {customers.map((customer) => (
+                                                        <SelectItem value="_new_" className="text-primary font-medium bg-primary/10 hover:bg-primary/20 cursor-pointer">
+                                                            <span className="flex items-center">
+                                                                <PlusCircle className="w-4 h-4 mr-2" />
+                                                                {t("customers.new", "New Customer")}
+                                                            </span>
+                                                        </SelectItem>
+                                                        {customersList.map((customer) => (
                                                             <SelectItem key={customer.id} value={customer.id.toString()}>
                                                                 {customer.name}
                                                             </SelectItem>
