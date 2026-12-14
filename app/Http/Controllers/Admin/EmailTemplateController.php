@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\EmailTemplate;
+use Database\Seeders\EmailTemplateSeeder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -187,9 +188,6 @@ class EmailTemplateController extends Controller
      */
     private function getDefaultTemplates(): array
     {
-        return [
-            // Will be populated with defaults - placeholder for now
-            // In practice, this would load from the seeder or a config file
-        ];
+        return EmailTemplateSeeder::templates();
     }
 }

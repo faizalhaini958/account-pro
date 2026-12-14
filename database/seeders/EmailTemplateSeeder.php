@@ -8,11 +8,43 @@ use Illuminate\Database\Seeder;
 class EmailTemplateSeeder extends Seeder
 {
     /**
-     * Run the database seeder.
+     * Run the database seeder. Re-running it restores every template to its default.
      */
     public function run(): void
     {
-        $templates = [
+        foreach (self::templates() as $template) {
+            EmailTemplate::updateOrCreate(
+                ['key' => $template['key']],
+                $template
+            );
+        }
+    }
+
+    /**
+     * Seed only the templates that are missing, leaving edited ones alone.
+     */
+    public static function seedMissing(): int
+    {
+        $created = 0;
+
+        foreach (self::templates() as $template) {
+            if (! EmailTemplate::where('key', $template['key'])->exists()) {
+                EmailTemplate::create($template + ['is_active' => true]);
+                $created++;
+            }
+        }
+
+        return $created;
+    }
+
+    /**
+     * The default platform email templates.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function templates(): array
+    {
+        return [
             // Authentication Templates
             [
                 'key' => 'verify-email',
@@ -301,12 +333,5 @@ class EmailTemplateSeeder extends Seeder
 </ol>',
             ],
         ];
-
-        foreach ($templates as $template) {
-            EmailTemplate::updateOrCreate(
-                ['key' => $template['key']],
-                $template
-            );
-        }
     }
 }

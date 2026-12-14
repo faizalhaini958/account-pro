@@ -18,6 +18,7 @@ class DatabaseSeeder extends Seeder
             RoleSeeder::class,
             DefaultCompanySeeder::class,
             ProductSeeder::class,
+            EmailTemplateSeeder::class,
         ]);
     }
 }
