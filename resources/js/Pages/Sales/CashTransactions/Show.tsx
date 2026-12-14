@@ -253,13 +253,19 @@ export default function Show({ transaction }: ShowProps) {
                                     </div>
                                 )}
 
-                                {transaction.bank_account && (
+                                {(transaction.bank_account || transaction.payment_method === "cash") && (
                                     <div className="flex items-center gap-3">
                                         <Building2 className="h-5 w-5 text-muted-foreground" />
                                         <div>
-                                            <p className="text-sm text-muted-foreground">{t("accounting.bankAccount", "Bank Account")}</p>
+                                            <p className="text-sm text-muted-foreground">
+                                                {isSale
+                                                    ? t("cashTransactions.toAccount", "To Account")
+                                                    : t("cashTransactions.fromAccount", "From Account")}
+                                            </p>
                                             <p className="font-medium">
-                                                {transaction.bank_account.bank_name} - {transaction.bank_account.account_number}
+                                                {transaction.bank_account
+                                                    ? `${transaction.bank_account.name || transaction.bank_account.bank_name} · ${transaction.bank_account.bank_name} ${transaction.bank_account.account_number}`
+                                                    : t("cashTransactions.cashInHand", "Cash in Hand")}
                                             </p>
                                         </div>
                                     </div>

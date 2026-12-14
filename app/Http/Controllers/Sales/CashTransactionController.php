@@ -85,7 +85,7 @@ class CashTransactionController extends Controller
             'amount' => 'required|numeric|min:0.01',
             'tax_amount' => 'nullable|numeric|min:0',
             'payment_method' => 'required|in:cash,bank_transfer,cheque,credit_card,e_wallet',
-            'bank_account_id' => 'nullable|tenant_exists:bank_accounts,id',
+            'bank_account_id' => 'nullable|required_unless:payment_method,cash|tenant_exists:bank_accounts,id',
             'reference_number' => 'nullable|string|max:100',
             'notes' => 'nullable|string',
             'receipt' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120', // 5MB max
@@ -96,6 +96,8 @@ class CashTransactionController extends Controller
             // For cash expenses
             'supplier_id' => 'nullable|tenant_exists:suppliers,id',
             'expense_category_id' => 'nullable|tenant_exists:expense_categories,id',
+        ], [
+            'bank_account_id.required_unless' => 'Select the bank account for a non-cash payment method.',
         ]);
 
         $transaction = DB::transaction(function () use ($validated, $request) {
@@ -202,7 +204,7 @@ class CashTransactionController extends Controller
             'amount' => 'required|numeric|min:0.01',
             'tax_amount' => 'nullable|numeric|min:0',
             'payment_method' => 'required|in:cash,bank_transfer,cheque,credit_card,e_wallet',
-            'bank_account_id' => 'nullable|tenant_exists:bank_accounts,id',
+            'bank_account_id' => 'nullable|required_unless:payment_method,cash|tenant_exists:bank_accounts,id',
             'reference_number' => 'nullable|string|max:100',
             'notes' => 'nullable|string',
             'receipt' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
@@ -211,6 +213,8 @@ class CashTransactionController extends Controller
             'quantity' => 'nullable|numeric|min:0.01',
             'supplier_id' => 'nullable|tenant_exists:suppliers,id',
             'expense_category_id' => 'nullable|tenant_exists:expense_categories,id',
+        ], [
+            'bank_account_id.required_unless' => 'Select the bank account for a non-cash payment method.',
         ]);
 
         DB::transaction(function () use ($validated, $request, $cashTransaction) {

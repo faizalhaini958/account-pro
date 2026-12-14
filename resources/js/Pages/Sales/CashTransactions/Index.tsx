@@ -94,6 +94,9 @@ interface IndexProps {
     sstRate: number
 }
 
+// Select value standing for "no bank account": the money goes through Cash in Hand (1101).
+const CASH_IN_HAND = "_cash_in_hand_"
+
 export default function Index({
     transactions,
     summary,
@@ -131,6 +134,14 @@ export default function Index({
         expense_category_id: "",
         receipt: null as File | null,
     })
+
+    // Non-cash methods must name a bank account; with only one set up, pick it for the user.
+    const handlePaymentMethodChange = (method: string) => {
+        const bankAccountId = method !== "cash" && !data.bank_account_id && bankAccounts.length === 1
+            ? bankAccounts[0].id.toString()
+            : data.bank_account_id
+        setData({ ...data, payment_method: method, bank_account_id: bankAccountId })
+    }
 
     const handleTransactionTypeChange = (type: "cash_sale" | "cash_expense") => {
         setTransactionType(type)
@@ -325,7 +336,7 @@ export default function Index({
                                     {/* Payment Method */}
                                     <div className="space-y-2">
                                         <Label>{t("common.paymentMethod", "Payment Method")}</Label>
-                                        <Select value={data.payment_method} onValueChange={(v) => setData("payment_method", v)}>
+                                        <Select value={data.payment_method} onValueChange={handlePaymentMethodChange}>
                                             <SelectTrigger>
                                                 <SelectValue placeholder={t("common.selectPaymentMethod", "Select method")} />
                                             </SelectTrigger>
@@ -337,6 +348,40 @@ export default function Index({
                                                 <SelectItem value="e_wallet">{t("paymentMethods.eWallet", "E-Wallet")}</SelectItem>
                                             </SelectContent>
                                         </Select>
+                                    </div>
+
+                                    {/* To Account (receipt) / From Account (payment): where the money lands or leaves */}
+                                    <div className="space-y-2">
+                                        <Label>
+                                            {transactionType === "cash_sale"
+                                                ? t("cashTransactions.toAccount", "To Account")
+                                                : t("cashTransactions.fromAccount", "From Account")}
+                                            {data.payment_method !== "cash" && " *"}
+                                        </Label>
+                                        <Select
+                                            value={data.bank_account_id || (data.payment_method === "cash" ? CASH_IN_HAND : "")}
+                                            onValueChange={(v) => setData("bank_account_id", v === CASH_IN_HAND ? "" : v)}
+                                        >
+                                            <SelectTrigger>
+                                                <SelectValue placeholder={t("accounting.selectBankAccount", "Select bank account")} />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {data.payment_method === "cash" && (
+                                                    <SelectItem value={CASH_IN_HAND}>{t("cashTransactions.cashInHand", "Cash in Hand")}</SelectItem>
+                                                )}
+                                                {bankAccounts.map((account) => (
+                                                    <SelectItem key={account.id} value={account.id.toString()}>
+                                                        {account.name || account.bank_name} · {account.bank_name} {account.account_number}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        {bankAccounts.length === 0 && (
+                                            <p className="text-xs text-muted-foreground">
+                                                {t("cashTransactions.noBankAccounts", "No bank accounts yet. Add one under Accounting → Bank Reconciliation.")}
+                                            </p>
+                                        )}
+                                        {errors.bank_account_id && <p className="text-sm text-destructive">{errors.bank_account_id}</p>}
                                     </div>
 
                                     {/* Conditional: Customer or Supplier */}
@@ -449,25 +494,6 @@ export default function Index({
                                                 </Select>
                                             </div>
                                         </>
-                                    )}
-
-                                    {/* Bank Account (if not cash) */}
-                                    {data.payment_method !== "cash" && (
-                                        <div className="space-y-2">
-                                            <Label>{t("accounting.bankAccount", "Bank Account")}</Label>
-                                            <Select value={data.bank_account_id} onValueChange={(v) => setData("bank_account_id", v)}>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder={t("accounting.selectBankAccount", "Select account")} />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {bankAccounts.map((account) => (
-                                                        <SelectItem key={account.id} value={account.id.toString()}>
-                                                            {account.bank_name} - {account.account_number}
-                                                        </SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
-                                        </div>
                                     )}
 
                                     {/* Reference Number */}

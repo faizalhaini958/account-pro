@@ -68,4 +68,34 @@ class CashTransactionPostingRuleTest extends TestCase
             ['account_id' => 10, 'debit' => 0, 'credit' => '106.00'],
         ], (new CashTransactionPostingRule($accounts))->getJournalLines($expense));
     }
+
+    public function test_cash_method_with_a_chosen_bank_account_posts_to_that_bank(): void
+    {
+        $accounts = $this->createMock(GLAccountResolver::class);
+        $accounts->expects($this->never())->method('getAccount');
+        $accounts->method('getAccountId')->with('sales_account')->willReturn(40);
+
+        $sale = (new CashTransaction)->forceFill([
+            'type' => 'cash_sale', 'payment_method' => 'cash',
+            'amount' => 80, 'tax_amount' => 0, 'total' => 80,
+        ]);
+        $sale->setRelation('bankAccount', (new BankAccount)->forceFill(['account_id' => 12]));
+
+        $lines = (new CashTransactionPostingRule($accounts))->getJournalLines($sale);
+        $this->assertSame(12, $lines[0]['account_id']);
+    }
+
+    public function test_non_cash_method_without_bank_account_is_refused(): void
+    {
+        $accounts = $this->createMock(GLAccountResolver::class);
+
+        $payment = (new CashTransaction)->forceFill([
+            'type' => 'cash_expense', 'payment_method' => 'bank_transfer',
+            'amount' => 30, 'tax_amount' => 0, 'total' => 30,
+        ]);
+        $payment->setRelation('bankAccount', null);
+
+        $this->expectException(\RuntimeException::class);
+        (new CashTransactionPostingRule($accounts))->getJournalLines($payment);
+    }
 }
