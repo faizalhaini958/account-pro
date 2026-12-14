@@ -18,3 +18,21 @@ export function formatDate(date: string | Date | null | undefined): string {
         day: 'numeric',
     }).format(d)
 }
+
+// G4-04: receipt payment methods, including CHIP's (keep in step with App\Support\PaymentMethods).
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+    cash: 'Cash',
+    bank_transfer: 'Bank Transfer',
+    cheque: 'Cheque',
+    credit_card: 'Credit Card',
+    fpx: 'FPX',
+    duitnow_qr: 'DuitNow QR',
+    card: 'Card',
+    ewallet: 'e-Wallet',
+    online: 'Online payment',
+}
+
+export function paymentMethodLabel(method: string | null | undefined): string {
+    if (!method) return '-'
+    return PAYMENT_METHOD_LABELS[method] ?? method.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+}

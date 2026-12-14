@@ -7,7 +7,7 @@ import { Badge } from "@/Components/ui/badge"
 import { Checkbox } from "@/Components/ui/checkbox"
 import { Button } from "@/Components/ui/button"
 import { MoreHorizontal, ArrowUpDown } from "lucide-react"
-import { formatCurrency } from "@/lib/format"
+import { formatCurrency, paymentMethodLabel } from "@/lib/format"
 import { format } from "date-fns"
 import {
     DropdownMenu,
@@ -26,6 +26,7 @@ export type Receipt = {
     reference_number: string
     amount: number
     payment_method: string
+    source?: string
     status?: 'posted' | 'void'
     evidence_path?: string | null
     customer: {
@@ -93,7 +94,7 @@ export const columns: ColumnDef<Receipt>[] = [
         },
         cell: ({ row }) => {
             const method = row.getValue("payment_method") as string
-            return <span className="capitalize">{method.replace(/_/g, ' ')}</span>
+            return <span>{paymentMethodLabel(method)}{row.original.source === 'chip' ? ' · CHIP' : ''}</span>
         }
     },
     {

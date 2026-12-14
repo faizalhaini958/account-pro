@@ -87,13 +87,13 @@ class ChipClient
     public function getPurchase(string $id): array
     {
         if (! preg_match('/^[A-Za-z0-9-]{1,100}$/', $id)) {
-            throw new ChipException('Invalid CHIP purchase id.');
+            throw new ChipException('Invalid CHIP purchase id.', 422);
         }
 
         $data = $this->send('get', '/purchases/'.$id.'/')->json();
 
         if (! is_array($data) || ($data['id'] ?? null) !== $id) {
-            throw new ChipException('CHIP returned a different purchase than the one asked for.');
+            throw new ChipException('CHIP returned a different purchase than the one asked for.', 422);
         }
 
         return $data;

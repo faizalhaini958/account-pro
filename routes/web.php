@@ -59,10 +59,11 @@ Route::middleware([\App\Http\Middleware\PublicDocumentHeaders::class, 'throttle:
         ->name('public.documents.pay');
 });
 
-// G4-03 sends this URL to CHIP with each purchase. G4-04 replaces the handler with the signed-webhook
-// controller (signature mandatory); until then nothing is recorded (and the feature flag is off).
-Route::post('/webhooks/chip/{account}', fn () => abort(404))
+// G4-04: CHIP's callback for a company's own account (sent with each purchase, G4-03). No login,
+// CSRF-exempt (bootstrap/app.php); the signature is mandatory.
+Route::post('/webhooks/chip/{account}', \App\Http\Controllers\Public\ChipWebhookController::class)
     ->whereUuid('account')
+    ->middleware('throttle:120,1')
     ->name('webhooks.chip.tenant');
 
 // Profile stays reachable before the email is verified, so a mistyped address can be corrected.

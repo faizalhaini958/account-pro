@@ -1,7 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/Components/ui/card"
 import { Badge } from "@/Components/ui/badge"
-import { History, Link2, Mail } from "lucide-react"
-import { formatDate } from "@/lib/format"
+import { CreditCard, History, Link2, Mail } from "lucide-react"
+import { formatCurrency, formatDate } from "@/lib/format"
 
 // G0-05: what was sent to the customer, how and by whom.
 
@@ -16,6 +16,7 @@ export interface InvoiceDelivery {
     error: string | null
     link_views: number
     link_first_viewed_at: string | null
+    payment?: { method: string; amount: number; receipt_number: string | null } | null
 }
 
 const statusLabel: Record<string, { text: string; className: string }> = {
@@ -42,7 +43,9 @@ export default function DeliveryLogCard({ deliveries }: { deliveries: InvoiceDel
                             const status = statusLabel[d.status] ?? { text: d.status, className: "" }
                             return (
                                 <li key={d.id} className="flex gap-2">
-                                    {d.channel === "email" ? (
+                                    {d.channel === "chip" ? (
+                                        <CreditCard className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
+                                    ) : d.channel === "email" ? (
                                         <Mail className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                                     ) : (
                                         <Link2 className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
@@ -50,7 +53,11 @@ export default function DeliveryLogCard({ deliveries }: { deliveries: InvoiceDel
                                     <div className="min-w-0 space-y-0.5">
                                         <div className="flex flex-wrap items-center gap-2">
                                             <span className="font-medium">
-                                                {d.channel === "email" ? `Emailed to ${d.recipient}` : "Customer link copied"}
+                                                {d.channel === "chip" && d.payment
+                                                    ? `Paid online via CHIP (${d.payment.method}): ${formatCurrency(d.payment.amount)}`
+                                                    : d.channel === "email"
+                                                      ? `Emailed to ${d.recipient}`
+                                                      : "Customer link copied"}
                                             </span>
                                             {d.channel === "email" && (
                                                 <Badge variant="outline" className={status.className}>
@@ -61,9 +68,13 @@ export default function DeliveryLogCard({ deliveries }: { deliveries: InvoiceDel
                                         <div className="text-xs text-muted-foreground">
                                             {formatDate(d.sent_at ?? d.created_at)}
                                             {d.sent_by ? ` · by ${d.sent_by}` : ""}
-                                            {d.link_views > 0
-                                                ? ` · opened ${d.link_views}× (first ${formatDate(d.link_first_viewed_at)})`
-                                                : " · not opened yet"}
+                                            {d.channel === "chip"
+                                                ? d.payment?.receipt_number
+                                                    ? ` · receipt ${d.payment.receipt_number}`
+                                                    : ""
+                                                : d.link_views > 0
+                                                  ? ` · opened ${d.link_views}× (first ${formatDate(d.link_first_viewed_at)})`
+                                                  : " · not opened yet"}
                                         </div>
                                         {d.error && <div className="break-words text-xs text-red-600">{d.error}</div>}
                                     </div>
