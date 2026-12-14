@@ -132,7 +132,7 @@ Every channel (WhatsApp button, reminder email, statement, demand letter) points
 | ☐ | G1-01 | DuitNow QR setup: upload, decode, validate | 1 d | DG-7 |
 | ☐ | G1-02 | DuitNow QR on invoice / statement / demand PDFs and the public page | 0.5 d | G1-01, G0-01, coordinate with E2-07 |
 | ☑ | G2-01 | "Send via WhatsApp" button (wa.me + share link) | 0.5 d | G0-04, G0-05 |
-| ☐ | G2-02 | Reminder settings, templates (BM/EN) and email reminders v2 | 1.5 d | G0-03, G0-05 |
+| ☑ | G2-02 | Reminder settings, templates (BM/EN) and email reminders v2 | 1.5 d | G0-03, G0-05 |
 | ☐ | G2-03 | WhatsApp reminder queue ("Reminders due today") | 1 d | G2-01, G2-02, DG-9 |
 | ☐ | G3-01 | `CustomerLedger`: as-of balances, statement lines, per-customer aging; fix AR aging + export | 1.5 d | — |
 | ☐ | G3-02 | Statement of Account: page, PDF, share, bulk monthly send | 1 d | G3-01, G0-04, G0-05 |
@@ -300,7 +300,7 @@ Every channel (WhatsApp button, reminder email, statement, demand letter) points
 **As built.** `App\Services\Messaging\WhatsAppLink` (`numberFor`, `forCustomer`, `to`); `rawurlencode`, `\r\n` → `\n`. `InvoiceSendController::whatsappDraft` (`GET sales/invoices/{invoice}/send/whatsapp`: number, messages BM/EN, `can_save_phone`) and `::whatsapp` (`POST …/send/whatsapp`, `sales.create`, `throttle:30,1`): creates a share + a delivery (`channel = whatsapp`, `status = opened_wa`, `recipient` = E.164 or null, `meta.locale`) and returns the wa.me URL as JSON. Shared `WhatsAppSendDialog.tsx` used from the Send menu and the invoice list row menu ("Send via WhatsApp", posted/partial/paid only); the "Sent to customer" card shows WhatsApp rows.
 - **Number:** `mobile` first, then `phone`. Not `phone_e164`: E0-03 derives it from `phone`, which is often a landline. `App\Support\Phone` and its test are copied **byte-for-byte** from the E0-02 branch so the E-branch merge is a clean add/add.
 - The dialog lets the user edit the number (empty = choose in WhatsApp) and, if the customer has no mobile and the user has `sales.edit`, tick "Save as the customer's mobile number" (saved as typed). An unreadable number is a validation error.
-- Message from `lang/ms|en/whatsapp.php` (`invoice`, and `invoice_paid` so paid invoices don't say "RM 0.00 due"), editable in the dialog, max 1,000 characters. `{link}` is replaced by the fresh link; if the user deletes it, the link is appended. Per-tenant wording moves to `message_templates` in G2-02.
+- Message from `lang/ms|en/whatsapp.php` (`invoice`, and `invoice_paid` so paid invoices don't say "RM 0.00 due"), editable in the dialog, max 1,000 characters. *(G2-02 moved these into `message_templates` keys `invoice_share` / `invoice_paid`.)* `{link}` is replaced by the fresh link; if the user deletes it, the link is appended. Per-tenant wording moves to `message_templates` in G2-02.
 - Pop-ups: the tab is opened synchronously in the click and pointed at the URL when the POST returns; if the browser blocked it, the dialog shows an "Open WhatsApp" link instead.
 - Statements (G3-02) and demand letters (G3-03) reuse `WhatsAppLink` and the dialog pattern when they're built.
 - Tests: `InvoiceWhatsAppTest` (16), `WhatsAppLinkTest` (6), `PhoneTest` (from E0-02).
@@ -323,6 +323,19 @@ Every channel (WhatsApp button, reminder email, statement, demand letter) points
 - Retire the unused `email_templates` row `payment-reminder` (or point it at the new defaults) so there aren't two sources of wording.
 
 **Tests.** Schedule offsets produce the right milestone per day; before-due reminder fires at −3 and not again; catch-up after missed days sends one; locale respected; customers with `none` skipped; delivery rows written; dry-run lists without sending.
+
+**As built.** Migration `2026_12_15_000009`: `message_templates`, `reminder_tasks`, `customers.reminder_channel` + `preferred_locale`, `invoices.reminder_offset`. `App\Services\Messaging\ReminderPolicy` (settings, schedule, milestone, template key, channel per customer) and `MessageTemplates` (get / default / render / placeholder check / values for an invoice). `SendPaymentReminders` rewritten; `PaymentReminderMail` and its view deleted — reminder emails are `InvoiceMail` (company name, Reply-To, link button, optional PDF, delivery header) with `purpose = reminder`, `sent_by = null`.
+- **Schedule:** `settings.reminders.schedule`, default DG-12 (−3, 0, 7, 14, 30), −30…365, max 8 steps. **Companies that had reminders on keep [7, 14, 30]** (set by the migration): their settings screen promised exactly that, and before-due emails to their customers would be a surprise. They can switch on the new default from the Reminders page.
+- **De-duplication:** `invoices.reminder_offset` (signed; the plan's "index into the schedule" would break when the schedule is edited). Copied from `reminder_level`, which is no longer written.
+- **Channel:** `customers.reminder_channel` null = automatic (email if an address, else WhatsApp if a readable number, else none), worked out on each run rather than fixed at migration, so adding an email later just works. "Email" with no address and "none" don't advance the offset.
+- **WhatsApp:** creates a `reminder_tasks` row (one per invoice × offset; a newer offset marks an older open task `skipped`, reason `superseded`). No link is made until a person sends it (G2-03). Paid-plan gating (DG-11) belongs to G2-03.
+- **Timing rules added:** no reminder on the invoice's own date (it may not have been sent yet), and none within 24 h of a person sending the invoice (email / WhatsApp / link); the next run picks it up.
+- **Templates:** defaults in `lang/ms|en/templates.php`, not system rows in the table (`tenant_id` is NOT NULL; versioned with the code). Keys `invoice_share`, `invoice_paid`, `reminder_before_due`, `reminder_due`, `reminder_overdue` × `email` / `whatsapp` × `ms` / `en`. The G0-05 email dialog and the G2-01 WhatsApp dialog now read them too. `{days_overdue}` is 0 before the due date. Statement and demand templates come with G3.
+- **Language (part of G0-03):** `App\Support\DocumentLocale::for($customer)` = `customers.preferred_locale` → `settings.document_locale` → `ms`. The company setting is on the Reminders page for now; G0-03 moves it to Settings → Profile and adds translated PDFs. The send dialogs open in this language.
+- **UI** on separate pages and a separate form because the E1/E2 branch rewrites `SettingsController`, Settings/Index and the customer form: **Settings → Reminders** (`master/settings/reminders`: switch, schedule editor, PDF, language, customers per channel, unsent WhatsApp count), **Settings → Message templates** (`master/settings/message-templates`: per message/channel/language, placeholder buttons, live preview, "Use default"), and a **WhatsApp & reminders** card on the customer edit page (`PUT master/customers/{customer}/messaging`, `sales.edit`: mobile number, channel, language — the main customer form has no mobile field). The Settings page's reminder card now links to both pages.
+- The platform `email_templates` row `payment-reminder` is deleted by the migration and removed from the seeder and admin preview.
+- **Not yet:** pausing reminders while a Letter of Demand is open (G3-03).
+- Tests: `PaymentRemindersV2Test` (16), `ReminderSettingsAndTemplatesTest` (13); the three P3-08 reminder tests in `ScheduledCommandsTest` moved there. Migration backfill checked by hand on MySQL (legacy tenant → [7, 14, 30], `reminder_level` 14 → `reminder_offset` 14, platform row removed, rollback clean).
 
 ### G2-03 — WhatsApp reminder queue
 

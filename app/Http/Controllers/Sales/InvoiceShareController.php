@@ -34,7 +34,7 @@ class InvoiceShareController extends Controller
             'deliverable_type' => $invoice->getMorphClass(),
             'deliverable_id' => $invoice->id,
             'channel' => DocumentDelivery::CHANNEL_LINK,
-            'purpose' => 'invoice',
+            'purpose' => DocumentDelivery::PURPOSE_INVOICE,
             'share_id' => $share->id,
             'sent_by' => auth()->id(),
             'status' => DocumentDelivery::STATUS_SENT,

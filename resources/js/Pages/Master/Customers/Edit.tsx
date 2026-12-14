@@ -7,6 +7,7 @@ import { Input } from "@/Components/ui/input"
 import { Label } from "@/Components/ui/label"
 import { Textarea } from "@/Components/ui/textarea"
 import { Switch } from "@/Components/ui/switch"
+import CustomerMessagingCard from "./CustomerMessagingCard"
 
 interface Customer {
     id: number
@@ -208,6 +209,8 @@ export default function Edit({ customer }: { customer: Customer }) {
                         <Button type="submit" disabled={processing}>{t('common.saveChanges')}</Button>
                     </div>
                 </form>
+
+                <CustomerMessagingCard customer={customer} />
             </div>
         </DashboardLayout>
     )

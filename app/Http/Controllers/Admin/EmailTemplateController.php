@@ -160,15 +160,6 @@ class EmailTemplateController extends Controller
                 'total_amount' => 'RM 1,250.00',
                 'currency' => 'MYR',
             ]),
-            'payment-reminder' => array_merge($baseData, [
-                'customer_name' => 'ABC Corporation',
-                'invoice_number' => 'INV-2026-0001',
-                'invoice_date' => now()->subDays(37)->format('F j, Y'),
-                'due_date' => now()->subDays(7)->format('F j, Y'),
-                'days_overdue' => '7',
-                'amount_due' => 'RM 1,250.00',
-                'currency' => 'MYR',
-            ]),
             'einvoice-submitted' => array_merge($baseData, [
                 'invoice_number' => 'INV-2026-0001',
                 'uuid' => 'ABC123-DEF456-GHI789',

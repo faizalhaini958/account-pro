@@ -289,12 +289,19 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
         // Settings - requires settings permission
         Route::get('settings', [\App\Http\Controllers\Master\SettingsController::class, 'index'])->middleware('permission:settings.view')->name('settings.index');
         Route::post('settings', [\App\Http\Controllers\Master\SettingsController::class, 'update'])->middleware('permission:settings.edit')->name('settings.update');
+        // G2-02: reminders and message templates
+        Route::get('settings/reminders', [\App\Http\Controllers\Master\ReminderSettingsController::class, 'index'])->middleware('permission:settings.view')->name('settings.reminders');
+        Route::put('settings/reminders', [\App\Http\Controllers\Master\ReminderSettingsController::class, 'update'])->middleware('permission:settings.edit')->name('settings.reminders.update');
+        Route::get('settings/message-templates', [\App\Http\Controllers\Master\MessageTemplateController::class, 'index'])->middleware('permission:settings.view')->name('settings.message-templates');
+        Route::put('settings/message-templates', [\App\Http\Controllers\Master\MessageTemplateController::class, 'update'])->middleware('permission:settings.edit')->name('settings.message-templates.update');
+        Route::delete('settings/message-templates', [\App\Http\Controllers\Master\MessageTemplateController::class, 'destroy'])->middleware('permission:settings.edit')->name('settings.message-templates.destroy');
 
         // User management (role-escalation rules live in TenantUserPolicy, P3-04)
         Route::resource('users', \App\Http\Controllers\Master\TenantUserController::class)->except(['create', 'show'])->permissions('users');
 
         // Customer/Product management - part of sales/inventory
         Route::resource('customers', \App\Http\Controllers\Master\CustomerController::class)->except(['create', 'show'])->permissions('sales');
+        Route::put('customers/{customer}/messaging', [\App\Http\Controllers\Master\CustomerMessagingController::class, 'update'])->middleware('permission:sales.edit')->name('customers.messaging.update');
         Route::post('products/{product}/adjust-stock', [\App\Http\Controllers\Master\ProductController::class, 'adjustStock'])->name('products.adjust-stock')->middleware('permission:inventory.edit');
         // D10: store is decided in the controller (inventory.create, or sales.create for non-stock items).
         Route::resource('products', \App\Http\Controllers\Master\ProductController::class)->except(['create', 'show'])->permissions('inventory', ['store' => null]);

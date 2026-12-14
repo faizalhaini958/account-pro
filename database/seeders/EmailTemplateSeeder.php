@@ -227,28 +227,7 @@ class EmailTemplateSeeder extends Seeder
 
 <p class="text-muted">A PDF copy of this invoice is attached to this email.</p>',
             ],
-            [
-                'key' => 'payment-reminder',
-                'name' => 'Payment Reminder',
-                'category' => 'invoice',
-                'subject' => 'Payment Reminder - Invoice #{{invoice_number}}',
-                'variables' => ['customer_name', 'invoice_number', 'invoice_date', 'due_date', 'days_overdue', 'amount_due', 'currency', 'app_name'],
-                'description' => 'Sent for overdue invoices',
-                'content' => '<h1>Payment Reminder - Invoice #{{invoice_number}}</h1>
-
-<p>Hello {{customer_name}},</p>
-
-<p>This is a friendly reminder that payment for the following invoice is now overdue:</p>
-
-<div class="info-box" style="border-left-color: #f59e0b;">
-    <p style="margin: 0;"><strong>Invoice Number:</strong> {{invoice_number}}</p>
-    <p style="margin: 4px 0;"><strong>Due Date:</strong> {{due_date}}</p>
-    <p style="margin: 4px 0;"><strong>Days Overdue:</strong> {{days_overdue}}</p>
-    <p style="margin: 4px 0;"><strong>Amount Due:</strong> {{currency}} {{amount_due}}</p>
-</div>
-
-<p>Please arrange for payment at your earliest convenience. If you have already made this payment, please disregard this reminder.</p>',
-            ],
+            // G2-02: 'payment-reminder' retired; reminder wording is per company (message_templates).
 
             // e-Invoice Templates
             [
