@@ -136,7 +136,7 @@ Every channel (WhatsApp button, reminder email, statement, demand letter) points
 | ☐ | G2-03 | WhatsApp reminder queue ("Reminders due today") | 1 d | G2-01, G2-02, DG-9 |
 | ☑ | G3-01 | `CustomerLedger`: as-of balances, statement lines, per-customer aging; fix AR aging + export | 1.5 d | — |
 | ☑ | G3-02 | Statement of Account: page, PDF, share, bulk monthly send | 1 d | G3-01, G0-04, G0-05 |
-| ☐ | G3-03 | Letter of Demand (Surat Tuntutan) | 1.5 d | G3-01, G0-03, DG-10 |
+| ☑ | G3-03 | Letter of Demand (Surat Tuntutan) | 1.5 d | G3-01, G0-03, DG-10 |
 | ☐ | G4-01 | Connect a company's own CHIP account | 1 d | DG-1 |
 | ☐ | G4-02 | `ChipClient` shared by subscriptions and tenants | 0.5 d | — |
 | ☐ | G4-03 | Payment requests and the Pay now button | 1 d | G4-01, G4-02, G0-04, DG-2 |
@@ -395,6 +395,18 @@ Every channel (WhatsApp button, reminder email, statement, demand letter) points
 - AR aging and customer page show "LOD issued 13 Dec, deadline 27 Dec".
 
 **Tests.** Pre-check refusals; number sequence per tenant; PDF frozen (regenerating after a receipt doesn't change the stored file); settled on full payment; BM/EN; interest clause absent unless configured.
+
+**As built.** Stacked on G3-02 (statement page is the entry point). ⚠ **DG-10 still open: the BM/EN wording in `lang/ms|en/demand.php` must be reviewed by a lawyer before release.**
+- **Tables:** migration `2026_12_15_000011`: `demand_letters` (number unique per tenant, customer, issued_on, deadline_on, amount, `invoices` JSON snapshot, `details` JSON with customer + company letterhead + payment accounts + deadline days + interest + signatory, locale, status `issued|settled|withdrawn`, pdf_path, issued_by, settled/withdrawn fields) and `customers.in_dispute` + `dispute_note`.
+- **Numbering:** `demand_letter` → `LOD-{Y}-{n}` in `NumberingService`.
+- **`DemandLetterService`:** `check()` refuses when the customer is in dispute, owes nothing, or has no invoice ≥ `settings.demand.min_days_overdue` (default 30) days overdue; warns on a reminder/letter in the last 7 days or an open letter. `issue()` re-checks inside a transaction with the customer row locked, accepts only that customer's overdue invoices, snapshots everything, numbers it, renders the PDF once and stores it on the private `local` disk (`demand-letters/{tenant}/{number}.pdf`). Every later view, download, email and link serves that file. `settleCovered()` marks a letter settled when all its invoices are paid or voided (called from an `Invoice::saved` hook, the letter page and the public page). `withdraw()` needs a reason.
+- **Template** `pdf/demand-letter.blade.php`: letterhead (name, SSM/BRN, address), Rujukan, Tarikh, "Pos Berdaftar / E-mel", customer name and address, "TUNTUTAN BAYARAN HUTANG SEBANYAK RM…", invoice table, demand to pay within N days (7–30, default 14) with the date, interest sentence only when a rate **and** basis are entered, payment details, legal-proceedings-and-costs notice, "if already paid" line, signatory (optional company signature image). No "without prejudice", no small-claims wording, no report footer. Disclaimer "Buku Kira provides a template, not legal advice" on screen only.
+- **Screens:** "Issue Letter of Demand" and "Mark in dispute" on the customer statement; issue form `Sales/DemandLetters/Create.tsx` (refusals block, warnings shown, overdue invoices pre-ticked, not-yet-due ones disabled); letter page `Show.tsx` (View PDF, Send → Email / Copy customer link / Print for registered post, delivery log, Withdraw); list `Index.tsx` (status filter) in the Sales menu. AR aging customer rows and the statement page show the open letter ("LOD issued …, deadline …").
+- **Delivery:** all logged in `document_deliveries` (`purpose = demand`; channels email, link, print). `DemandLetterMail` attaches the stored PDF and uses the shared delivery header. Public `/d/{token}` → `Public/SharedDemandLetter.tsx` (summary from the snapshot, stored PDF); withdrawing a letter makes its links 404.
+- **Reminders:** `invoices:payment-reminders` skips invoices under an open letter; they resume after withdrawal. **When G2-02 merges,** move that rule into its v2 command (G2-02 already lists it).
+- **Permissions / gating:** issue, send, print and withdraw need `sales.approve` (D9); dispute flag `sales.edit`; viewing `sales.view`. DG-11 says paid plans only, but plan `features` are display strings with no enforcement, so the feature sits behind a site module `demand_letters` (Admin → Modules, on by default). Per-plan gating still needs building.
+- **Not yet:** WhatsApp (G2-01), DuitNow QR (G1-02), Pay now (G4), customer-language default (G0-03).
+- Tests: `DemandLetterTest` (9); `RouteSmokeTest` and `ModuleSettingsTest` updated for the new routes and module.
 
 ---
 
