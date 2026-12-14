@@ -3,7 +3,6 @@
 namespace Tests\Feature\Sales;
 
 use App\Mail\InvoiceMail;
-use App\Mail\PaymentReminderMail;
 use App\Models\Customer;
 use App\Models\DemandLetter;
 use App\Models\DocumentDelivery;
@@ -209,10 +208,10 @@ class DemandLetterTest extends TestCase
         $letter = $this->issue($c, [$inv->id]);
         $url = $this->postJson(route('sales.demand-letters.link', $letter))->json('url');
 
-        // Reminders pause while the letter is open.
+        // Reminders pause while the letter is open. (G2-02 sends reminders as InvoiceMail.)
         $this->artisan('invoices:payment-reminders')->assertSuccessful();
-        Mail::assertNotQueued(PaymentReminderMail::class);
-        Mail::assertNotSent(PaymentReminderMail::class);
+        Mail::assertNotQueued(\App\Mail\InvoiceMail::class);
+        Mail::assertNotSent(\App\Mail\InvoiceMail::class);
 
         TenantContext::setTenant($this->tenant);
         $this->post(route('sales.demand-letters.withdraw', $letter), ['reason' => 'Pelanggan membayar secara ansuran'])->assertSessionHas('success');
@@ -220,7 +219,7 @@ class DemandLetterTest extends TestCase
         $this->post(route('sales.demand-letters.send.email', $letter), ['to' => 'a@b.my', 'subject' => 's', 'body' => 'b'])->assertStatus(422);
 
         $this->artisan('invoices:payment-reminders')->assertSuccessful();
-        Mail::assertQueued(PaymentReminderMail::class, 1);
+        Mail::assertQueued(\App\Mail\InvoiceMail::class, fn ($m) => $m->hasTo($c->email));
 
         $this->asGuest();
         $this->get($url)->assertNotFound();

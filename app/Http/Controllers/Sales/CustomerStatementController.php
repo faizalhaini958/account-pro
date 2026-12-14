@@ -194,7 +194,8 @@ class CustomerStatementController extends Controller
             $from,
             $to,
             $validated['format'] ?? CustomerStatement::FORMAT_ACTIVITY,
-            $validated['locale'] ?? self::tenantLocale(),
+            // G0-03: the customer's document language unless one is chosen.
+            $validated['locale'] ?? \App\Support\DocumentLocale::for($customer),
         ];
     }
 }

@@ -74,7 +74,7 @@ class DemandLetterController extends Controller
                 'min_deadline_days' => DemandLetterService::MIN_DEADLINE_DAYS,
                 'max_deadline_days' => DemandLetterService::MAX_DEADLINE_DAYS,
                 'min_days_overdue' => DemandLetterService::minDaysOverdue(),
-                'locale' => CustomerStatementController::tenantLocale(),
+                'locale' => \App\Support\DocumentLocale::for($customer), // G0-03
                 'signatory_name' => $tenant->signature_name ?: auth()->user()->name,
                 'has_signature' => (bool) $tenant->signature_path,
             ],
