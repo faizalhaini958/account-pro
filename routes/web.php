@@ -284,6 +284,13 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
 
     // Master Data / Settings
     Route::prefix('master')->name('master.')->group(function () {
+        // G4-01: the company's own CHIP account. settings.* here, and owner only in the controller.
+        Route::middleware('module:online_payments')->group(function () {
+            Route::get('settings/online-payments', [\App\Http\Controllers\Settings\OnlinePaymentsController::class, 'show'])->middleware('permission:settings.view')->name('settings.online-payments');
+            Route::post('settings/online-payments', [\App\Http\Controllers\Settings\OnlinePaymentsController::class, 'store'])->middleware(['permission:settings.edit', 'throttle:10,1'])->name('settings.online-payments.store');
+            Route::post('settings/online-payments/test', [\App\Http\Controllers\Settings\OnlinePaymentsController::class, 'test'])->middleware(['permission:settings.edit', 'throttle:10,1'])->name('settings.online-payments.test');
+            Route::delete('settings/online-payments', [\App\Http\Controllers\Settings\OnlinePaymentsController::class, 'destroy'])->middleware('permission:settings.edit')->name('settings.online-payments.destroy');
+        });
         // Settings - requires settings permission
         Route::get('settings', [\App\Http\Controllers\Master\SettingsController::class, 'index'])->middleware('permission:settings.view')->name('settings.index');
         Route::post('settings', [\App\Http\Controllers\Master\SettingsController::class, 'update'])->middleware('permission:settings.edit')->name('settings.update');

@@ -37,6 +37,11 @@ class Modules
             'label' => 'e-Invoice',
             'description' => 'LHDN MyInvois e-Invoice documents and settings.',
         ],
+        // G4-01 (DG-11: paid plans). Plans have no feature enforcement yet, so this is the switch.
+        'online_payments' => [
+            'label' => 'Online Payments',
+            'description' => 'Companies connect their own CHIP account so customers can pay invoices online.',
+        ],
     ];
 
     public static function enabled(string $key): bool

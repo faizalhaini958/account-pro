@@ -70,6 +70,7 @@ class RouteSmokeTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['features.online_payments' => true]); // G4-01: visit the page behind the flag too
         $this->seedRoles();
         $this->seed(\Database\Seeders\SubscriptionPlanSeeder::class);
         $this->tenant = Tenant::factory()->create();

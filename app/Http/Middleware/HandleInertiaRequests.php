@@ -51,6 +51,7 @@ class HandleInertiaRequests extends Middleware
             ],
             'features' => [
                 'einvoice_submission' => (bool) config('features.einvoice_submission'),
+                'online_payments' => (bool) config('features.online_payments'),
             ],
             // Site-wide module switches (Admin > Modules); the menus hide what is off.
             'modules' => fn () => \App\Support\Modules::states(),
