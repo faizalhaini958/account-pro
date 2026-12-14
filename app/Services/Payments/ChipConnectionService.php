@@ -93,8 +93,10 @@ class ChipConnectionService
     /** Stops offering Pay now. The key stays (encrypted) so reconnecting needs only a passing test. */
     public function disconnect(TenantPaymentAccount $account): void
     {
-        // G4-03: open payment requests for this account are cancelled here once they exist.
         $account->update(['status' => TenantPaymentAccount::STATUS_DISABLED]);
+        // G4-03: unpaid purchases are no longer offered. One a customer already has open may still
+        // be paid at CHIP; the webhook (G4-04) records it for review.
+        app(PayNowService::class)->cancelOpenFor($account);
     }
 
     /** Re-enable a disabled connection after a passing test. */

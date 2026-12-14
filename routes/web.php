@@ -52,7 +52,18 @@ Route::middleware([\App\Http\Middleware\PublicDocumentHeaders::class, 'throttle:
     Route::get('/d/{token}/pdf', [\App\Http\Controllers\Public\SharedDocumentController::class, 'pdf'])
         ->where('token', \App\Services\Sharing\DocumentShareService::TOKEN_PATTERN)
         ->name('public.documents.pdf');
+    // G4-03: Pay now (10 a minute per link, on top of the per-IP limit).
+    Route::post('/d/{token}/pay', [\App\Http\Controllers\Public\SharedDocumentController::class, 'pay'])
+        ->where('token', \App\Services\Sharing\DocumentShareService::TOKEN_PATTERN)
+        ->middleware('throttle:document-pay')
+        ->name('public.documents.pay');
 });
+
+// G4-03 sends this URL to CHIP with each purchase. G4-04 replaces the handler with the signed-webhook
+// controller (signature mandatory); until then nothing is recorded (and the feature flag is off).
+Route::post('/webhooks/chip/{account}', fn () => abort(404))
+    ->whereUuid('account')
+    ->name('webhooks.chip.tenant');
 
 // Profile stays reachable before the email is verified, so a mistyped address can be corrected.
 Route::middleware('auth')->group(function () {

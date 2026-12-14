@@ -99,6 +99,10 @@ class AppServiceProvider extends ServiceProvider
                 ->exists();
         }, 'The selected :attribute is invalid.');
 
+        // G4-03: Pay now creates CHIP purchases; cap it per shared link so nobody burns through them.
+        \Illuminate\Support\Facades\RateLimiter::for('document-pay', fn (\Illuminate\Http\Request $request) => \Illuminate\Cache\RateLimiting\Limit::perMinute(10)
+            ->by('pay:'.hash('sha256', (string) $request->route('token'))));
+
         // P3-14: queued jobs run as the company they were dispatched from.
         \App\Support\QueueTenantContext::register();
 

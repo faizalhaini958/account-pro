@@ -33,4 +33,15 @@ return [
     'status_unpaid' => 'Belum Dibayar',
     'switch_language' => 'English',
     'powered_by' => 'Dijana oleh Buku Kira',
+    // G4-03: Pay now
+    'pay_now' => 'Bayar Sekarang',
+    'pay_now_hint' => 'FPX, DuitNow atau kad melalui CHIP. Resit dihantar secara automatik.',
+    'paying' => 'Membuka halaman bayaran...',
+    'payment_confirming' => 'Kami sedang mengesahkan bayaran anda. Halaman ini dikemas kini sendiri.',
+    'payment_confirming_slow' => 'Pengesahan mengambil masa lebih lama daripada biasa. Jika anda telah dibayar, tidak perlu bayar lagi: :company akan mengesahkannya.',
+    'payment_received' => 'Bayaran diterima. Terima kasih!',
+    'payment_failed' => 'Bayaran tidak selesai. Anda boleh cuba lagi.',
+    'payment_error' => 'Halaman bayaran tidak dapat dibuka sekarang. Sila cuba sebentar lagi atau gunakan butiran bank di bawah.',
+    'payment_unavailable' => 'Bayaran dalam talian tidak tersedia untuk invois ini. Sila gunakan butiran bank di bawah.',
+    'or_bank_transfer' => 'Atau bayar melalui pindahan bank:',
 ];

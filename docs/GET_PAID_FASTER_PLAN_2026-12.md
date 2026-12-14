@@ -139,7 +139,7 @@ Every channel (WhatsApp button, reminder email, statement, demand letter) points
 | ☑ | G3-03 | Letter of Demand (Surat Tuntutan) | 1.5 d | G3-01, G0-03, DG-10 |
 | ☑ | G4-01 | Connect a company's own CHIP account | 1 d | DG-1 |
 | ☑ | G4-02 | `ChipClient` shared by subscriptions and tenants | 0.5 d | — |
-| ☐ | G4-03 | Payment requests and the Pay now button | 1 d | G4-01, G4-02, G0-04, DG-2 |
+| ☑ | G4-03 | Payment requests and the Pay now button | 1 d | G4-01, G4-02, G0-04, DG-2 |
 | ☐ | G4-04 | Webhook → receipt, idempotent, signature mandatory | 1.5 d | G4-03, G0-02, DG-4 |
 | ☐ | G4-05 | Missed-webhook sweeper, expiry, notifications | 0.5 d | G4-04 |
 | ☐ | G4-06 | Pay-now link/QR on PDFs, payment history on the invoice page | 0.5 d | G4-03, G1-02, DG-8 |
@@ -508,6 +508,14 @@ CHIP facts used here [S1]: purchases are created with `POST /purchases/` (Bearer
 
 **Tests.** Purchase payload (amount in cents, reference, callback URL with the account uuid); reuse vs new request; paid / void invoice shows no button; disconnected account shows no button.
 
+**As built.** Stacked on G4-02.
+- **Table** `payment_requests` (migration `2026_12_15_000013`): tenant, invoice, payment_account_id, share_id (the link it came from), `provider_purchase_id` (unique), amount_cents, currency, status `created|paid|failed|expired|cancelled|needs_review`, checkout_url, expires_at, paid_at, payment_method, receipt_id, last_payload.
+- **`PayNowService`:** `accountFor($invoice)` decides whether Pay now is offered: feature flag + `online_payments` module + an active CHIP account with a stored public key + invoice `posted`/`partial` with a balance + a payer email (the customer's, else the company's, since CHIP needs one). `start()` locks the invoice row, reuses an open purchase for the same amount with ≥ 15 min left, otherwise cancels older open requests (a part payment changed the amount) and creates a new 24 h purchase (DG-5): `client` = payer email + name, one product "Invois/Invoice {number}" at the outstanding amount in cents, `reference` = invoice number, `due` = expiry, `success_callback` = `/webhooks/chip/{account uuid}`, `success_redirect` / `failure_redirect` / `cancel_redirect` back to `/d/{token}?payment=return|failed`. ⚠ `due` and `cancel_redirect` to confirm in the sandbox.
+- **Public page:** `POST /d/{token}/pay` (CSRF, `throttle:60,1` per IP plus the named limiter `document-pay`, 10/min per link) → `Inertia::location(checkout_url)`; CHIP errors come back as `?payment=error`, an invoice that can no longer be paid online as `?payment=unavailable`. `SharedInvoice.tsx`: **Pay now** button above the bank details ("Or pay by bank transfer"), and a status line: `paid` only when a request is `paid` (set by the webhook, G4-04), `confirming` after `?payment=return` with a 3 s poll for about 2 minutes then a "taking longer, don't pay again" note, `failed`, `error`, `unavailable`. Labels in `lang/ms|en/share.php`.
+- **Disconnect** (G4-01) now cancels the account's open requests. A purchase a customer already has open at CHIP can still be paid there; G4-04 must record such a payment for review rather than drop it.
+- **Webhook route** `POST /webhooks/chip/{account uuid}` exists (named `webhooks.chip.tenant`, sent with each purchase) but answers 404 until G4-04 adds the signed handler. Keep `features.online_payments` off until then.
+- Tests: `PayNowTest` (8).
+
 ### G4-04 — Webhook → receipt
 
 **Changes.**
@@ -555,7 +563,7 @@ CHIP facts used here [S1]: purchases are created with `POST /purchases/` (Bearer
 |---|---|---|---|---|
 | **DG-0** | Tell tenants about the placeholder bank account on past PDFs? | Silent fix vs release note vs direct email | **Email all tenants who downloaded or emailed invoice PDFs**: "PDFs before 13 Dec showed a sample bank account; please check none of your customers paid into it." | G0-01 release |
 | **DG-1** 🔒 | Pay now money flow | (a) each company's own CHIP account; (b) Buku Kira collects for all companies and pays them out | ✅ **Accepted 2026-12-14: (a).** (b) means holding customer money for others, with licensing, KYC and payout liability (⚠ BNM e-money / payment facilitator rules not checked). (a) needs only a CHIP merchant account per company. | G4 |
-| **DG-2** 🔒 | What amount the Pay now link charges | Full outstanding only; customer chooses an amount; statement "pay all" | **Full outstanding of one invoice in v1.** A statement Pay now creates one purchase for the total and allocates oldest-first (v2). | G4-03 |
+| **DG-2** 🔒 | What amount the Pay now link charges | Full outstanding only; customer chooses an amount; statement "pay all" | ✅ **Accepted 2026-12-14: full outstanding of one invoice.** A statement Pay now creates one purchase for the total and allocates oldest-first (v2). | G4-03 |
 | **DG-3** | Fees and settlement | Record receipt gross to a clearing account and fees at payout; or net | **Gross to "CHIP Clearing"**; the clerk records the payout transfer and the fee expense when CHIP settles (bank reconciliation already exists). No surcharge passed to customers (⚠ check card-scheme / BNM surcharge rules if a tenant asks). | G4-01, G4-04 |
 | **DG-4** 🔒 | Overpayment / paid twice / invoice voided after payment | Auto receipt with unallocated balance; or hold for review | **Hold as `needs_review`, notify owner.** Never create money silently. | G4-04 |
 | **DG-5** 🔒 | Share link lifetime | 7 / 30 / 90 days / until paid | ✅ **Accepted 2026-12-13.** **30 days default**, tenant setting 7–90; links stay viewable (read-only, "Paid") after payment; revoked on void. CHIP purchase expiry 24 h, recreated on next click. | G0-04, G4-03 |

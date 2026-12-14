@@ -1,10 +1,13 @@
-import { Head } from "@inertiajs/react"
+import { useEffect, useState } from "react"
+import { Head, router } from "@inertiajs/react"
 import { Button } from "@/Components/ui/button"
 import { Badge } from "@/Components/ui/badge"
-import { Download, Languages } from "lucide-react"
+import { CheckCircle2, CreditCard, Download, Languages, Loader2 } from "lucide-react"
 import { formatCurrency } from "@/lib/format"
 
 // G0-04: the page a customer opens from a shared invoice link. No login, no app chrome.
+// G4-03: Pay now (CHIP) when the company is connected. "Paid" is shown only once the signed webhook
+// recorded the payment; after the redirect back the page polls for that.
 
 type Status = "paid" | "partial" | "overdue" | "unpaid"
 
@@ -30,7 +33,12 @@ interface Props {
     labels: Record<string, string>
     pdf_url: string
     switch_url: string
+    pay_url: string | null
+    payment_state: "paid" | "confirming" | "failed" | "error" | "unavailable" | null
 }
+
+const POLL_MS = 3000
+const POLL_MAX = 40 // about 2 minutes
 
 const statusStyle: Record<Status, string> = {
     paid: "bg-green-100 text-green-800 border-green-200",
@@ -39,7 +47,7 @@ const statusStyle: Record<Status, string> = {
     unpaid: "bg-slate-100 text-slate-800 border-slate-200",
 }
 
-export default function SharedInvoice({ company, invoice, payment_accounts, locale, labels, pdf_url, switch_url }: Props) {
+export default function SharedInvoice({ company, invoice, payment_accounts, locale, labels, pdf_url, switch_url, pay_url, payment_state }: Props) {
     const l = (key: string, replace: Record<string, string> = {}) =>
         Object.entries(replace).reduce((text, [k, v]) => text.replace(`:${k}`, v), labels[key] ?? key)
 
@@ -48,7 +56,46 @@ export default function SharedInvoice({ company, invoice, payment_accounts, loca
             ? new Intl.DateTimeFormat(locale === "ms" ? "ms-MY" : "en-MY", { day: "numeric", month: "long", year: "numeric" }).format(new Date(value))
             : "-"
 
-    const isOpen = invoice.status !== "paid"
+    const paidOnline = payment_state === "paid"
+    const isOpen = invoice.status !== "paid" && !paidOnline
+    const [paying, setPaying] = useState(false)
+    const [polls, setPolls] = useState(0)
+
+    // Back from CHIP: reload until the webhook has recorded the payment (or give up quietly).
+    useEffect(() => {
+        if (payment_state !== "confirming" || polls >= POLL_MAX) return
+        const timer = setTimeout(() => {
+            router.reload({ only: ["payment_state", "invoice", "pay_url"], onFinish: () => setPolls((n) => n + 1) })
+        }, POLL_MS)
+        return () => clearTimeout(timer)
+    }, [payment_state, polls])
+
+    const payNow = () => {
+        if (!pay_url) return
+        setPaying(true)
+        router.post(pay_url, {}, { onFinish: () => setPaying(false) })
+    }
+
+    const notice = (() => {
+        switch (payment_state) {
+            case "paid":
+                return { className: "border-green-200 bg-green-50 text-green-800", icon: <CheckCircle2 className="h-4 w-4" />, text: l("payment_received") }
+            case "confirming":
+                return {
+                    className: "border-amber-200 bg-amber-50 text-amber-800",
+                    icon: <Loader2 className={`h-4 w-4 ${polls < POLL_MAX ? "animate-spin" : ""}`} />,
+                    text: polls < POLL_MAX ? l("payment_confirming") : l("payment_confirming_slow", { company: company.name }),
+                }
+            case "failed":
+                return { className: "border-slate-200 bg-slate-50 text-slate-700", icon: null, text: l("payment_failed") }
+            case "error":
+                return { className: "border-red-200 bg-red-50 text-red-800", icon: null, text: l("payment_error") }
+            case "unavailable":
+                return { className: "border-slate-200 bg-slate-50 text-slate-700", icon: null, text: l("payment_unavailable") }
+            default:
+                return null
+        }
+    })()
 
     return (
         <div className="min-h-screen bg-muted/40 py-6 sm:py-10 px-4">
@@ -63,6 +110,13 @@ export default function SharedInvoice({ company, invoice, payment_accounts, loca
                         {l("switch_language")}
                     </a>
                 </div>
+
+                {notice && (
+                    <div role="status" className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-sm ${notice.className}`}>
+                        {notice.icon}
+                        {notice.text}
+                    </div>
+                )}
 
                 <div className="rounded-2xl border bg-card shadow-sm">
                     {/* Header */}
@@ -80,8 +134,8 @@ export default function SharedInvoice({ company, invoice, payment_accounts, loca
                         <div className="space-y-2 sm:text-right">
                             <div className="text-xs uppercase tracking-wide text-muted-foreground">{l("invoice")}</div>
                             <div className="text-xl font-bold">{invoice.number}</div>
-                            <Badge variant="outline" className={statusStyle[invoice.status]}>
-                                {l(`status_${invoice.status}`)}
+                            <Badge variant="outline" className={statusStyle[paidOnline ? "paid" : invoice.status]}>
+                                {l(`status_${paidOnline ? "paid" : invoice.status}`)}
                             </Badge>
                         </div>
                     </div>
@@ -100,7 +154,16 @@ export default function SharedInvoice({ company, invoice, payment_accounts, loca
                         </div>
                         <div className="sm:text-right">
                             <div className="text-xs text-muted-foreground">{l("amount_due")}</div>
-                            <div className="text-2xl font-bold">{formatCurrency(invoice.outstanding_amount)}</div>
+                            <div className="text-2xl font-bold">{formatCurrency(paidOnline ? 0 : invoice.outstanding_amount)}</div>
+                            {pay_url && isOpen && payment_state !== "confirming" && (
+                                <div className="mt-3 space-y-1">
+                                    <Button onClick={payNow} disabled={paying} className="w-full sm:w-auto">
+                                        {paying ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CreditCard className="mr-2 h-4 w-4" />}
+                                        {paying ? l("paying") : l("pay_now")}
+                                    </Button>
+                                    <div className="text-xs text-muted-foreground">{l("pay_now_hint")}</div>
+                                </div>
+                            )}
                             <Button asChild variant="outline" size="sm" className="mt-3">
                                 <a href={pdf_url}>
                                     <Download className="mr-2 h-4 w-4" />
@@ -152,7 +215,7 @@ export default function SharedInvoice({ company, invoice, payment_accounts, loca
                             <div className="mb-2 text-sm font-semibold">{l("payment_details")}</div>
                             {payment_accounts.length > 0 ? (
                                 <div className="space-y-3 text-sm">
-                                    <div className="text-muted-foreground">{l("pay_to")}</div>
+                                    <div className="text-muted-foreground">{pay_url ? l("or_bank_transfer") : l("pay_to")}</div>
                                     {payment_accounts.map((a, i) => (
                                         <div key={i} className="rounded-lg border bg-card p-3">
                                             <div className="font-medium">{a.holder}</div>
