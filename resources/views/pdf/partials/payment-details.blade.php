@@ -7,14 +7,14 @@
 
 @if($paymentAccounts->isNotEmpty())
     <div class="mb-6">
-        <div class="text-xs uppercase font-bold text-primary mb-2">Payment Details</div>
+        <div class="text-xs uppercase font-bold text-primary mb-2">{{ __('documents.payment_details') }}</div>
         <div class="text-sm text-muted">
-            Please make payment to:<br>
+            {{ __('documents.pay_to') }}<br>
             @foreach($paymentAccounts as $account)
                 <div style="margin-top: 4px;">
                     <strong>{{ $account->account_holder_name ?: $holderName }}</strong><br>
-                    Bank: {{ $account->bank_name }}<br>
-                    Account: {{ $account->account_number }}
+                    {{ __('documents.bank') }}: {{ $account->bank_name }}<br>
+                    {{ __('documents.account') }}: {{ $account->account_number }}
                 </div>
             @endforeach
         </div>

@@ -144,7 +144,7 @@
 
     <div class="footer">
         @yield('footer')
-        {{ isset($tenant) ? $tenant->name : config('app.name') }} | Generated on {{ now()->format('d/m/Y') }}
+        {{ isset($tenant) ? $tenant->name : config('app.name') }} | {{ __('documents.generated_on', ['date' => now()->format('d/m/Y')]) }}
     </div>
 </body>
 </html>
