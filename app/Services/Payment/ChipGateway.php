@@ -5,8 +5,9 @@ namespace App\Services\Payment;
 use App\Models\PaymentGateway;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Services\Payments\Chip\ChipClient;
+use App\Services\Payments\Chip\ChipException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -22,6 +23,10 @@ use Illuminate\Support\Facades\Log;
  *
  * Note: For basic payment processing, only brand_id and api_key are required.
  * The webhook_secret is only needed if you're using webhooks for payment notifications.
+ *
+ * G4-02: HTTP calls and signature checks go through ChipClient, shared with companies' own CHIP
+ * accounts. Behaviour is unchanged, including skipping the signature check when no key is stored
+ * (acceptable for the platform's own row; company callbacks always require it, G4-04).
  */
 class ChipGateway implements PaymentGatewayInterface
 {
@@ -33,7 +38,7 @@ class ChipGateway implements PaymentGatewayInterface
 
     protected ?string $webhookSecret;
 
-    protected string $baseUrl;
+    protected ChipClient $client;
 
     public function __construct(PaymentGateway $gatewayModel)
     {
@@ -41,10 +46,7 @@ class ChipGateway implements PaymentGatewayInterface
         $this->brandId = $gatewayModel->getDecryptedConfig('brand_id');
         $this->apiKey = $gatewayModel->getDecryptedConfig('api_key');
         $this->webhookSecret = $gatewayModel->getDecryptedConfig('webhook_secret');
-
-        // CHIP uses the same API endpoint for both sandbox and production
-        // The environment is determined by the Brand ID and API Key you use
-        $this->baseUrl = 'https://gate.chip-in.asia/api/v1';
+        $this->client = ChipClient::fromGateway($gatewayModel);
     }
 
     public function createPayment(User $user, float $amount, string $currency, array $metadata = []): array
@@ -123,22 +125,19 @@ class ChipGateway implements PaymentGatewayInterface
                 ];
             }
 
-            $response = Http::withToken($this->apiKey)
-                ->post("{$this->baseUrl}/purchases/", $payloadData);
-
-            if ($response->successful()) {
-                $data = $response->json();
-
-                // Return URL and Transaction ID if possible
-                return [
-                    'redirect_url' => $data['checkout_url'],
-                    'transaction_id' => $data['id'],
-                    'metadata' => $data,
-                ];
+            try {
+                $data = $this->client->createPurchase($payloadData);
+            } catch (ChipException $e) {
+                Log::error('Chip Payment Error: '.$e->getMessage());
+                throw new \Exception('Failed to initiate payment with Chip.', 0, $e);
             }
 
-            Log::error('Chip Payment Error: '.$response->body());
-            throw new \Exception('Failed to initiate payment with Chip.');
+            // Return URL and Transaction ID if possible
+            return [
+                'redirect_url' => $data['checkout_url'],
+                'transaction_id' => $data['id'],
+                'metadata' => $data,
+            ];
         } catch (\Exception $e) {
             Log::error('Chip Payment Exception: '.$e->getMessage());
             throw $e;
@@ -165,18 +164,13 @@ class ChipGateway implements PaymentGatewayInterface
     {
 
         // Verify payment status with CHIP API to ensure authenticity
-        $response = Http::withToken($this->apiKey)
-            ->get("{$this->baseUrl}/purchases/{$id}/");
-
-        if (! $response->successful()) {
-            Log::error('CHIP: Failed to verify transaction', [
-                'purchase_id' => $id,
-                'response' => $response->body(),
-            ]);
-            throw new \Exception('Failed to verify transaction with CHIP');
+        try {
+            $data = $this->client->getPurchase($id);
+        } catch (ChipException $e) {
+            Log::error('CHIP: Failed to verify transaction', ['purchase_id' => $id, 'error' => $e->getMessage()]);
+            throw new \Exception('Failed to verify transaction with CHIP', 0, $e);
         }
 
-        $data = $response->json();
         if (($data['id'] ?? null) !== $id || ! isset($data['payment']['amount'])) {
             throw new \Exception('Invalid CHIP purchase response');
         }
@@ -202,39 +196,28 @@ class ChipGateway implements PaymentGatewayInterface
      */
     protected function verifyWebhookSignature(Request $request): void
     {
-        $signature = $request->header('X-Signature');
+        $signature = $request->header(ChipClient::SIGNATURE_HEADER);
 
         if (! $signature) {
             Log::warning('CHIP: callback received without signature');
             throw new \Exception('Missing webhook signature');
         }
 
-        $publicKey = openssl_pkey_get_public(self::normalisePublicKey((string) $this->webhookSecret));
-        if ($publicKey === false) {
+        if (! ChipClient::isValidPublicKey((string) $this->webhookSecret)) {
             Log::error('CHIP: configured public key (webhook_secret) is not a valid PEM public key');
             throw new \Exception('Invalid CHIP public key configuration');
         }
 
-        $rawSignature = base64_decode($signature, true);
-        $valid = $rawSignature !== false
-            && openssl_verify($request->getContent(), $rawSignature, $publicKey, OPENSSL_ALGO_SHA256) === 1;
-
-        if (! $valid) {
+        if (! ChipClient::verifySignature($request->getContent(), $signature, (string) $this->webhookSecret)) {
             Log::warning('CHIP: callback signature verification failed', ['ip' => $request->ip()]);
             throw new \Exception('Invalid webhook signature');
         }
     }
 
-    /**
-     * Accepts the key as pasted into a one-line admin field: rebuilds a valid PEM block
-     * (64-character lines between the BEGIN/END markers), also from literal "\n" sequences.
-     */
+    /** Kept for callers of the old name; the implementation lives in ChipClient (G4-02). */
     public static function normalisePublicKey(string $key): string
     {
-        // Removes the markers, literal backslash-n sequences and all whitespace (real line breaks).
-        $body = preg_replace('/-----(BEGIN|END) PUBLIC KEY-----|\\\\n|\s+/', '', $key);
-
-        return "-----BEGIN PUBLIC KEY-----\n".chunk_split((string) $body, 64, "\n")."-----END PUBLIC KEY-----\n";
+        return ChipClient::normalisePublicKey($key);
     }
 
     protected function mapStatus($chipStatus): string
