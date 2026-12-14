@@ -1,15 +1,15 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/Components/ui/card"
 import { Badge } from "@/Components/ui/badge"
-import { History, Link2, Mail } from "lucide-react"
+import { History, Link2, Mail, MessageCircle } from "lucide-react"
 import { formatDate } from "@/lib/format"
 
-// G0-05: what was sent to the customer, how and by whom.
+// G0-05: what was sent to the customer, how and by whom. G2-01: WhatsApp.
 
 export interface InvoiceDelivery {
     id: number
-    channel: "email" | "link" | string
+    channel: "email" | "link" | "whatsapp" | string
     recipient: string | null
-    status: "queued" | "sent" | "failed" | string
+    status: "queued" | "sent" | "failed" | "opened_wa" | string
     sent_by: string | null
     created_at: string | null
     sent_at: string | null
@@ -22,6 +22,18 @@ const statusLabel: Record<string, { text: string; className: string }> = {
     queued: { text: "Queued", className: "bg-slate-100 text-slate-700 border-slate-200" },
     sent: { text: "Sent", className: "bg-green-100 text-green-800 border-green-200" },
     failed: { text: "Failed", className: "bg-red-100 text-red-800 border-red-200" },
+}
+
+// We only know WhatsApp was opened with the message, not that the user pressed Send.
+function deliveryTitle(d: InvoiceDelivery): string {
+    switch (d.channel) {
+        case "email":
+            return `Emailed to ${d.recipient}`
+        case "whatsapp":
+            return d.recipient ? `WhatsApp opened for ${d.recipient}` : "WhatsApp opened (contact chosen in WhatsApp)"
+        default:
+            return "Customer link copied"
+    }
 }
 
 export default function DeliveryLogCard({ deliveries }: { deliveries: InvoiceDelivery[] }) {
@@ -44,14 +56,14 @@ export default function DeliveryLogCard({ deliveries }: { deliveries: InvoiceDel
                                 <li key={d.id} className="flex gap-2">
                                     {d.channel === "email" ? (
                                         <Mail className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                                    ) : d.channel === "whatsapp" ? (
+                                        <MessageCircle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                                     ) : (
                                         <Link2 className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                                     )}
                                     <div className="min-w-0 space-y-0.5">
                                         <div className="flex flex-wrap items-center gap-2">
-                                            <span className="font-medium">
-                                                {d.channel === "email" ? `Emailed to ${d.recipient}` : "Customer link copied"}
-                                            </span>
+                                            <span className="font-medium">{deliveryTitle(d)}</span>
                                             {d.channel === "email" && (
                                                 <Badge variant="outline" className={status.className}>
                                                     {status.text}

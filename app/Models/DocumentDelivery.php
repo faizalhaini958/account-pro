@@ -16,11 +16,16 @@ class DocumentDelivery extends Model
 
     public const CHANNEL_LINK = 'link';
 
+    public const CHANNEL_WHATSAPP = 'whatsapp';
+
     public const STATUS_QUEUED = 'queued';
 
     public const STATUS_SENT = 'sent';
 
     public const STATUS_FAILED = 'failed';
+
+    /** G2-01: the user opened WhatsApp with the message; whether they pressed send is not known. */
+    public const STATUS_OPENED_WA = 'opened_wa';
 
     protected $guarded = ['id'];
 

@@ -131,6 +131,8 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
         Route::delete('invoices/{invoice}/shares/{share}', [\App\Http\Controllers\Sales\InvoiceShareController::class, 'destroy'])->middleware('permission:sales.create')->name('invoices.shares.destroy');
         // G0-05: Send menu
         Route::post('invoices/{invoice}/send/email', [\App\Http\Controllers\Sales\InvoiceSendController::class, 'email'])->middleware(['permission:sales.create', 'throttle:20,1'])->name('invoices.send.email');
+        Route::get('invoices/{invoice}/send/whatsapp', [\App\Http\Controllers\Sales\InvoiceSendController::class, 'whatsappDraft'])->middleware('permission:sales.create')->name('invoices.send.whatsapp.draft');
+        Route::post('invoices/{invoice}/send/whatsapp', [\App\Http\Controllers\Sales\InvoiceSendController::class, 'whatsapp'])->middleware(['permission:sales.create', 'throttle:30,1'])->name('invoices.send.whatsapp');
 
         Route::resource('invoices', \App\Http\Controllers\Sales\SalesInvoiceController::class)->except(['create'])->permissions('sales');
         // D4: receipts are voided, never deleted (keeps the audit trail).

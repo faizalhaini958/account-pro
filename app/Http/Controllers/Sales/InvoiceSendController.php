@@ -6,19 +6,31 @@ use App\Http\Controllers\Controller;
 use App\Mail\InvoiceMail;
 use App\Models\DocumentDelivery;
 use App\Models\Invoice;
+use App\Services\Messaging\WhatsAppLink;
 use App\Services\Sharing\DocumentShareService;
+use App\Support\Phone;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
 
 /**
  * G0-05: the invoice page's Send menu. Email queues InvoiceMail with a fresh customer link and
  * (optionally) the PDF, and logs a delivery. "Copy link" goes through InvoiceShareController.
+ *
+ * G2-01: WhatsApp. The server creates the link and the delivery and returns a wa.me URL; the browser
+ * opens it from the user's click (WhatsApp Web or the app). We can't see whether the message was then
+ * sent, so the delivery status is `opened_wa`.
  */
 class InvoiceSendController extends Controller
 {
     public const LOCALES = ['ms', 'en'];
+
+    /** WhatsApp previews the link; longer messages get cut off in the chat list and notifications. */
+    public const WHATSAPP_MAX_LENGTH = 1000;
 
     public function __construct(private readonly DocumentShareService $shares) {}
 
@@ -83,19 +95,138 @@ class InvoiceSendController extends Controller
         $invoice->loadMissing(['customer', 'tenant']);
 
         return collect(self::LOCALES)->mapWithKeys(function (string $locale) use ($invoice) {
-            $replace = [
-                'number' => $invoice->number,
-                'company' => $invoice->tenant->name,
-                'customer' => $invoice->customer?->name ?? '',
-                'amount' => 'RM '.number_format((float) $invoice->outstanding_amount, 2),
-                'due_date' => $invoice->due_date?->format('d/m/Y') ?? __('mail.no_due_date', [], $locale),
-            ];
+            $replace = self::placeholders($invoice, $locale);
 
             return [$locale => [
                 'subject' => __('mail.invoice_subject', $replace, $locale),
                 'body' => __('mail.invoice_body', $replace, $locale),
             ]];
         })->all();
+    }
+
+    /** G2-01: what the WhatsApp dialog needs: the customer's number and the default message per language. */
+    public function whatsappDraft(Invoice $invoice): JsonResponse
+    {
+        $this->authorize('sales.create');
+        $invoice->loadMissing('customer');
+        $customer = $invoice->customer;
+
+        return response()->json([
+            'customer_name' => $customer?->name,
+            // As saved on the customer, so the user recognises it; the server normalises on send.
+            'phone' => filled($customer?->mobile) ? $customer->mobile : ($customer?->phone ?: null),
+            'number' => $customer ? WhatsAppLink::numberFor($customer) : null,
+            'has_mobile' => filled($customer?->mobile),
+            'can_save_phone' => $customer !== null && Gate::allows('sales.edit'),
+            'messages' => self::whatsappDefaults($invoice),
+            'max_length' => self::WHATSAPP_MAX_LENGTH,
+            'can_send' => $this->shares->isShareable($invoice),
+        ]);
+    }
+
+    /**
+     * G2-01: creates a customer link and a delivery and returns the wa.me URL to open.
+     * `phone` sent but empty means "choose the contact in WhatsApp"; left out, the customer's number is used.
+     */
+    public function whatsapp(Request $request, Invoice $invoice): JsonResponse
+    {
+        $this->authorize('sales.create');
+
+        if (! $this->shares->isShareable($invoice)) {
+            return response()->json([
+                'message' => 'Hanya invois yang telah dipos boleh dihantar. (Only posted invoices can be sent.)',
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'locale' => 'nullable|in:'.implode(',', self::LOCALES),
+            'message' => 'nullable|string|max:'.self::WHATSAPP_MAX_LENGTH,
+            'phone' => 'nullable|string|max:30',
+            'save_phone' => 'boolean',
+        ]);
+
+        $invoice->loadMissing('customer');
+        $customer = $invoice->customer;
+        $locale = $validated['locale'] ?? 'ms';
+
+        if ($request->has('phone')) {
+            $phoneInput = trim((string) ($validated['phone'] ?? ''));
+            $number = Phone::toE164($phoneInput);
+            if ($phoneInput !== '' && $number === null) {
+                throw ValidationException::withMessages([
+                    'phone' => 'Nombor telefon tidak sah. Contoh: 012-345 6789. (Invalid phone number.)',
+                ]);
+            }
+        } else {
+            $phoneInput = '';
+            $number = $customer ? WhatsAppLink::numberFor($customer) : null;
+        }
+
+        $savePhone = (bool) ($validated['save_phone'] ?? false) && $number !== null && $customer !== null;
+        if ($savePhone) {
+            $this->authorize('sales.edit');
+        }
+
+        $message = filled($validated['message'] ?? null)
+            ? $validated['message']
+            : self::whatsappDefaults($invoice)[$locale];
+
+        $url = DB::transaction(function () use ($invoice, $customer, $locale, $message, $number, $phoneInput, $savePhone) {
+            ['share' => $share, 'url' => $shareUrl] = $this->shares->create($invoice);
+
+            // The link always goes in: where the user put {link}, otherwise at the end.
+            $text = str_contains($message, '{link}')
+                ? str_replace('{link}', $shareUrl, $message)
+                : rtrim($message)."\n\n".$shareUrl;
+
+            if ($savePhone) {
+                $customer->update(['mobile' => $phoneInput]);
+            }
+
+            DocumentDelivery::create([
+                'tenant_id' => $invoice->tenant_id,
+                'deliverable_type' => $invoice->getMorphClass(),
+                'deliverable_id' => $invoice->id,
+                'channel' => DocumentDelivery::CHANNEL_WHATSAPP,
+                'purpose' => 'invoice',
+                'recipient' => $number,
+                'share_id' => $share->id,
+                'sent_by' => auth()->id(),
+                'status' => DocumentDelivery::STATUS_OPENED_WA,
+                'sent_at' => now(),
+                'meta' => array_filter([
+                    'locale' => $locale,
+                    'phone_saved' => $savePhone ?: null,
+                ], fn ($v) => $v !== null),
+            ]);
+
+            return WhatsAppLink::to($number, $text);
+        });
+
+        return response()->json(['url' => $url, 'number' => $number], 201);
+    }
+
+    /** G2-01: default WhatsApp text per language, with a {link} placeholder. */
+    public static function whatsappDefaults(Invoice $invoice): array
+    {
+        $invoice->loadMissing(['customer', 'tenant']);
+        $key = $invoice->status === 'paid' ? 'whatsapp.invoice_paid' : 'whatsapp.invoice';
+
+        return collect(self::LOCALES)
+            ->mapWithKeys(fn (string $locale) => [$locale => __($key, self::placeholders($invoice, $locale), $locale)])
+            ->all();
+    }
+
+    /** Values for :number, :company, :customer, :amount and :due_date in customer messages. */
+    private static function placeholders(Invoice $invoice, string $locale): array
+    {
+        return [
+            'number' => $invoice->number,
+            'company' => $invoice->tenant->name,
+            'customer' => $invoice->customer?->name ?? '',
+            'amount' => 'RM '.number_format((float) $invoice->outstanding_amount, 2),
+            'due_date' => $invoice->due_date?->format('d/m/Y') ?? __('mail.no_due_date', [], $locale),
+        ];
     }
 
     /** Delivery history for the invoice page, newest first. */

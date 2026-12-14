@@ -14,9 +14,10 @@ import {
 } from "@/Components/ui/dropdown-menu"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/Components/ui/dialog"
 import { useToast } from "@/hooks/use-toast"
-import { ChevronDown, Link2, Mail, Send } from "lucide-react"
+import { ChevronDown, Link2, Mail, MessageCircle, Send } from "lucide-react"
+import WhatsAppSendDialog from "./WhatsAppSendDialog"
 
-// G0-05: the invoice page's Send menu. WhatsApp joins it in G2-01.
+// G0-05: the invoice page's Send menu. G2-01: WhatsApp.
 
 type Locale = "ms" | "en"
 
@@ -29,6 +30,7 @@ interface Props {
 export default function InvoiceSendMenu({ invoiceId, customerEmail, emailDefaults }: Props) {
     const { toast } = useToast()
     const [emailOpen, setEmailOpen] = useState(false)
+    const [whatsAppOpen, setWhatsAppOpen] = useState(false)
 
     const form = useForm({
         to: customerEmail ?? "",
@@ -81,12 +83,23 @@ export default function InvoiceSendMenu({ invoiceId, customerEmail, emailDefault
                         <Mail className="mr-2 h-4 w-4" />
                         Email
                     </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setWhatsAppOpen(true)}>
+                        <MessageCircle className="mr-2 h-4 w-4" />
+                        WhatsApp
+                    </DropdownMenuItem>
                     <DropdownMenuItem onSelect={copyLink}>
                         <Link2 className="mr-2 h-4 w-4" />
                         Copy customer link
                     </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
+
+            <WhatsAppSendDialog
+                invoiceId={invoiceId}
+                open={whatsAppOpen}
+                onOpenChange={setWhatsAppOpen}
+                onSent={() => router.reload({ only: ["shares", "deliveries"] })}
+            />
 
             <Dialog open={emailOpen} onOpenChange={setEmailOpen}>
                 <DialogContent className="sm:max-w-xl">
