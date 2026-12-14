@@ -15,7 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
             at: \App\Support\TrustedProxies::all(),
             headers: \Illuminate\Http\Request::HEADER_X_FORWARDED_FOR | \Illuminate\Http\Request::HEADER_X_FORWARDED_PROTO,
         );
-        $middleware->validateCsrfTokens(except: ['checkout/callback/*']);
+        $middleware->validateCsrfTokens(except: ['checkout/callback/*', 'webhooks/chip/*']);
         $middleware->web(append: [
             \App\Http\Middleware\HandleInertiaRequests::class,
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,

@@ -244,6 +244,12 @@ class InvoiceSendController extends Controller
                 'error' => $d->status === DocumentDelivery::STATUS_FAILED ? $d->error : null,
                 'link_views' => $d->share?->view_count ?? 0,
                 'link_first_viewed_at' => $d->share?->first_viewed_at?->toIso8601String(),
+                // G4-04: online payments show method, amount and receipt.
+                'payment' => $d->channel === 'chip' ? [
+                    'method' => \App\Support\PaymentMethods::label($d->meta['method'] ?? null),
+                    'amount' => (float) ($d->meta['amount'] ?? 0),
+                    'receipt_number' => $d->meta['receipt_number'] ?? null,
+                ] : null,
             ])
             ->all();
     }

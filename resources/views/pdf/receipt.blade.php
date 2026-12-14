@@ -33,7 +33,7 @@
                     </tr>
                     <tr>
                         <td colspan="2" class="text-right text-xs text-muted" style="padding-top: 5px;">
-                            Payment Method: {{ ucwords(str_replace('_', ' ', $receipt->payment_method)) }}
+                            Payment Method: {{ \App\Support\PaymentMethods::label($receipt->payment_method) }}@if($receipt->source === 'chip') (CHIP)@endif
                             @if($receipt->reference_number)
                                 <br>Ref: {{ $receipt->reference_number }}
                             @endif

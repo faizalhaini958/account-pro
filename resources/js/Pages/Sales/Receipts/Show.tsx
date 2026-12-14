@@ -3,7 +3,7 @@ import { Head, Link } from "@inertiajs/react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/Components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/Components/ui/card"
-import { formatCurrency } from "@/lib/format"
+import { paymentMethodLabel, formatCurrency } from "@/lib/format"
 import { format } from "date-fns"
 import { Separator } from "@/Components/ui/separator"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/Components/ui/table"
@@ -67,8 +67,13 @@ export default function Show({ receipt }: Props) {
                             </div>
                             <div className="flex justify-between">
                                 <span className="text-muted-foreground">{t('receipts.paymentMethod')}</span>
-                                <span>{receipt.payment_method}</span>
+                                <span>{paymentMethodLabel(receipt.payment_method)}</span>
                             </div>
+                            {receipt.source === 'chip' && (
+                                <p className="text-xs text-muted-foreground">
+                                    Direkod secara automatik daripada CHIP. (Recorded automatically from CHIP.)
+                                </p>
+                            )}
                             <Separator />
                             <div className="flex justify-between">
                                 <span className="text-muted-foreground">{t('receipts.amountReceived')}</span>
