@@ -378,6 +378,8 @@ class SalesInvoiceController extends Controller
             // G0-05: Send menu and delivery history.
             'emailDefaults' => \App\Http\Controllers\Sales\InvoiceSendController::emailDefaults($invoice),
             'deliveries' => \App\Http\Controllers\Sales\InvoiceSendController::deliveriesFor($invoice),
+            // G4-06: online payments for this invoice, incl. ones held for review.
+            'onlinePayments' => \App\Http\Controllers\Sales\InvoicePaymentRequestController::listFor($invoice),
         ]);
     }
 
@@ -393,7 +395,10 @@ class SalesInvoiceController extends Controller
         $this->authorize('sales.view');
 
         // G0-04: shared with the public link so both downloads are identical.
-        return app(\App\Services\Sales\InvoicePdf::class)->make($invoice)
+        // G4-06: a "Pay online" link only for people who may create customer links.
+        $payUrl = auth()->user()->can('sales.create') ? \App\Services\Sales\InvoicePdf::payUrlFor($invoice) : null;
+
+        return app(\App\Services\Sales\InvoicePdf::class)->make($invoice, $payUrl)
             ->download(\App\Services\Sales\InvoicePdf::filename($invoice));
     }
 

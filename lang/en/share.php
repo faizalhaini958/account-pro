@@ -44,4 +44,7 @@ return [
     'payment_error' => 'The payment page could not be opened right now. Please try again shortly or use the bank details below.',
     'payment_unavailable' => 'Online payment is not available for this invoice. Please use the bank details below.',
     'or_bank_transfer' => 'Or pay by bank transfer:',
+    // G4-06: bank payment QR
+    'qr_caption' => 'Scan with your banking or e-wallet app. Enter :amount and reference :number.',
+    'save_qr' => 'Save QR image',
 ];

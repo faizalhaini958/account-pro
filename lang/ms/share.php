@@ -44,4 +44,7 @@ return [
     'payment_error' => 'Halaman bayaran tidak dapat dibuka sekarang. Sila cuba sebentar lagi atau gunakan butiran bank di bawah.',
     'payment_unavailable' => 'Bayaran dalam talian tidak tersedia untuk invois ini. Sila gunakan butiran bank di bawah.',
     'or_bank_transfer' => 'Atau bayar melalui pindahan bank:',
+    // G4-06: bank payment QR
+    'qr_caption' => 'Imbas dengan aplikasi bank atau e-dompet anda. Masukkan :amount dan rujukan :number.',
+    'save_qr' => 'Simpan imej QR',
 ];

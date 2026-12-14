@@ -23,12 +23,22 @@ class PaymentRequest extends Model
 
     public const STATUS_NEEDS_REVIEW = 'needs_review';
 
+    /** G4-06: a held payment the company refunded outside Buku Kira. */
+    public const STATUS_REFUNDED = 'refunded';
+
+    /** The amount CHIP says was paid (may differ from what was asked), in cents. */
+    public function paidCents(): int
+    {
+        return (int) ($this->last_payload['payment']['amount'] ?? $this->amount_cents);
+    }
+
     protected $guarded = ['id'];
 
     protected $casts = [
         'amount_cents' => 'integer',
         'expires_at' => 'datetime',
         'paid_at' => 'datetime',
+        'resolved_at' => 'datetime',
         'last_payload' => 'array',
     ];
 
@@ -40,6 +50,11 @@ class PaymentRequest extends Model
     public function paymentAccount(): BelongsTo
     {
         return $this->belongsTo(TenantPaymentAccount::class, 'payment_account_id');
+    }
+
+    public function resolver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'resolved_by');
     }
 
     public function receipt(): BelongsTo

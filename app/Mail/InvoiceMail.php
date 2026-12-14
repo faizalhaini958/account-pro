@@ -75,7 +75,11 @@ class InvoiceMail extends Mailable implements ShouldQueue
         }
 
         return [
-            Attachment::fromData(fn () => app(InvoicePdf::class)->make($this->invoice)->output(), InvoicePdf::filename($this->invoice))
+            Attachment::fromData(fn () => app(InvoicePdf::class)->make(
+                $this->invoice,
+                // G4-06: the link in this email doubles as the "Pay online" line when Pay now is offered.
+                app(\App\Services\Payments\PayNowService::class)->accountFor($this->invoice) ? $this->shareUrl : null,
+            )->output(), InvoicePdf::filename($this->invoice))
                 ->withMime('application/pdf'),
         ];
     }

@@ -99,8 +99,47 @@ class BankAccountController extends Controller
 
         return Inertia::render('Accounting/BankAccounts/Edit', [
             'bankAccount' => $bankAccount->load('chartOfAccount'),
+            'paymentQrUrl' => $bankAccount->paymentQrUrl(), // G4-06
             'chartOfAccounts' => $chartOfAccounts,
         ]);
+    }
+
+    /**
+     * G4-06: upload the payment QR the bank gave the company (e.g. DuitNow QR). Printed as uploaded
+     * beside this account on invoices and the public invoice page when the account is "Print on
+     * invoices". PNG/JPG only (what DomPDF prints), up to 2 MB.
+     */
+    public function uploadQr(Request $request, BankAccount $bankAccount)
+    {
+        $this->authorize('accounting.edit');
+
+        $validated = $request->validate([
+            'qr' => 'required|file|mimes:png,jpg,jpeg|mimetypes:image/png,image/jpeg|max:2048|dimensions:min_width=150,min_height=150,max_width=4000,max_height=4000',
+            'label' => 'nullable|string|max:60',
+        ]);
+
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        $old = $bankAccount->payment_qr_path;
+        $path = $request->file('qr')->store('payment-qr/'.$bankAccount->tenant_id, 'public');
+
+        $bankAccount->update(['payment_qr_path' => $path, 'payment_qr_label' => $validated['label'] ?? null]);
+        if ($old && $old !== $path) {
+            $disk->delete($old);
+        }
+
+        return back()->with('success', 'Kod QR bayaran disimpan. (Payment QR saved.)');
+    }
+
+    public function removeQr(BankAccount $bankAccount)
+    {
+        $this->authorize('accounting.edit');
+
+        if ($bankAccount->payment_qr_path) {
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($bankAccount->payment_qr_path);
+        }
+        $bankAccount->update(['payment_qr_path' => null, 'payment_qr_label' => null]);
+
+        return back()->with('success', 'Kod QR bayaran dibuang. (Payment QR removed.)');
     }
 
     public function update(Request $request, BankAccount $bankAccount)
@@ -241,6 +280,7 @@ class BankAccountController extends Controller
 
         return Inertia::render('Accounting/BankAccounts/Reconciliation', [
             'bankAccount' => $bankAccount->load('chartOfAccount'),
+            'paymentQrUrl' => $bankAccount->paymentQrUrl(), // G4-06
             'worksheet' => $this->reconciliationService->worksheet($bankAccount, $date ? Carbon::parse($date) : null),
         ]);
     }
@@ -319,6 +359,7 @@ class BankAccountController extends Controller
 
         return Inertia::render('Accounting/BankAccounts/Statement', [
             'bankAccount' => $bankAccount->load('chartOfAccount'),
+            'paymentQrUrl' => $bankAccount->paymentQrUrl(), // G4-06
             'summary' => $summary,
             'filters' => [
                 'start_date' => $startDate->format('Y-m-d'),
