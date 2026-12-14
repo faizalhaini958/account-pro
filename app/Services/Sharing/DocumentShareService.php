@@ -3,6 +3,7 @@
 namespace App\Services\Sharing;
 
 use App\Models\CustomerStatement;
+use App\Models\DemandLetter;
 use App\Models\DocumentShare;
 use App\Models\Invoice;
 use App\Models\Tenant;
@@ -18,7 +19,7 @@ use Illuminate\Database\Eloquent\Model;
  * - Every failure (unknown, expired, revoked, void document) looks the same to the visitor: 404.
  * - The tenant comes from the share row, never from the URL.
  * - Lifetime: tenant setting `sharing.link_days`, default 30, clamped to 7–90 (DG-5).
- * - DG-6: a link shows one document only: an invoice, or a frozen Statement of Account (G3-02).
+ * - DG-6: a link shows one document only: an invoice, a frozen Statement of Account (G3-02) or a Letter of Demand (G3-03).
  */
 class DocumentShareService
 {
@@ -121,6 +122,10 @@ class DocumentShareService
         // G3-02: a statement snapshot is frozen, so it is always shareable (until the link expires).
         if ($document instanceof CustomerStatement) {
             return true;
+        }
+        // G3-03: a letter stays viewable once settled; withdrawing it kills its links.
+        if ($document instanceof DemandLetter) {
+            return $document->status !== DemandLetter::STATUS_WITHDRAWN;
         }
 
         return $document instanceof Invoice

@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Public;
 use App\Http\Controllers\Controller;
 use App\Models\BankAccount;
 use App\Models\CustomerStatement;
+use App\Models\DemandLetter;
 use App\Models\DocumentShare;
 use App\Models\Invoice;
 use App\Services\Sales\CustomerStatementPdf;
+use App\Services\Sales\DemandLetterService;
 use App\Services\Sales\InvoicePdf;
 use App\Services\Sharing\DocumentShareService;
 use App\Services\TenantContext;
@@ -34,6 +36,9 @@ class SharedDocumentController extends Controller
 
         if ($invoice instanceof CustomerStatement) {
             return $this->showStatement($request, $token, $share, $invoice);
+        }
+        if ($invoice instanceof DemandLetter) {
+            return $this->showDemandLetter($request, $token, $share, $invoice);
         }
 
         $locale = $this->locale($request, $invoice);
@@ -91,6 +96,16 @@ class SharedDocumentController extends Controller
     {
         ['share' => $share, 'document' => $invoice] = $this->resolveOr404($token);
 
+        if ($invoice instanceof DemandLetter) {
+            // The stored letter, exactly as issued.
+            $pdf = TenantContext::run($share->tenant, fn () => app(DemandLetterService::class)->pdfContents($invoice));
+
+            return response($pdf, 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="'.$invoice->filename().'"',
+            ]);
+        }
+
         if ($invoice instanceof CustomerStatement) {
             $locale = $request->query('lang');
             $locale = in_array($locale, self::LOCALES, true) ? $locale : $invoice->locale;
@@ -133,6 +148,41 @@ class SharedDocumentController extends Controller
             'locale' => $locale,
             'labels' => trans('statement', [], $locale),
             'pdf_url' => route('public.documents.pdf', ['token' => $token, 'lang' => $locale]),
+            'switch_url' => route('public.documents.show', ['token' => $token, 'lang' => $locale === 'ms' ? 'en' : 'ms']),
+        ]);
+    }
+
+    /** G3-03: a Letter of Demand. The page summarises it; the PDF is the stored letter. */
+    private function showDemandLetter(Request $request, string $token, DocumentShare $share, DemandLetter $letter): Response
+    {
+        $tenant = $share->tenant;
+        $lang = $request->query('lang');
+        $locale = in_array($lang, self::LOCALES, true) ? $lang : $letter->locale;
+        $settled = TenantContext::run($tenant, fn () => app(DemandLetterService::class)->settleCovered($letter->customer_id));
+        if ($settled) {
+            $letter->refresh();
+        }
+
+        return Inertia::render('Public/SharedDemandLetter', [
+            'company' => [
+                'name' => $tenant->name,
+                'logo_url' => $tenant->logo_path ? $tenant->logo_url : null,
+                'phone' => $tenant->phone,
+                'email' => $tenant->email,
+            ],
+            'letter' => [
+                'number' => $letter->number,
+                'issued_on' => $letter->issued_on->toDateString(),
+                'deadline_on' => $letter->deadline_on->toDateString(),
+                'amount' => (float) $letter->amount,
+                'status' => $letter->status,
+                'customer_name' => $letter->details['customer']['name'] ?? null,
+                'invoices' => array_map(fn ($i) => collect($i)->only(['number', 'date', 'due_date', 'outstanding'])->all(), $letter->invoices),
+            ],
+            'payment_accounts' => $letter->details['payment_accounts'] ?? [],
+            'locale' => $locale,
+            'labels' => trans('demand', [], $locale) + ['letter_language' => $letter->locale === 'ms' ? 'Bahasa Melayu' : 'English'],
+            'pdf_url' => route('public.documents.pdf', ['token' => $token]),
             'switch_url' => route('public.documents.show', ['token' => $token, 'lang' => $locale === 'ms' ? 'en' : 'ms']),
         ]);
     }

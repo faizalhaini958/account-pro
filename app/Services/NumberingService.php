@@ -28,6 +28,7 @@ class NumberingService
         'receipt' => ['receipts', 'REC-{Ymd}-{n}', 4, []],
         'delivery_order' => ['delivery_orders', 'DO-{Y}-{n}', 4, []],
         'credit_note' => ['credit_notes', 'CN-{Y}-{n}', 4, []],
+        'demand_letter' => ['demand_letters', 'LOD-{Y}-{n}', 4, []], // G3-03
         'purchase_invoice' => ['purchase_invoices', 'BILL-{n}', 5, []],
         'supplier_payment' => ['supplier_payments', 'PV-{n}', 5, []],
         'expense' => ['expenses', 'EXP-{n}', 5, []],

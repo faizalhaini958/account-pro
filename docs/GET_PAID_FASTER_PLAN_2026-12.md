@@ -136,7 +136,7 @@ Every channel (WhatsApp button, reminder email, statement, demand letter) points
 | ☑ | G2-03 | WhatsApp reminder queue ("Reminders due today") | 1 d | G2-01, G2-02, DG-9 |
 | ☑ | G3-01 | `CustomerLedger`: as-of balances, statement lines, per-customer aging; fix AR aging + export | 1.5 d | — |
 | ☑ | G3-02 | Statement of Account: page, PDF, share, bulk monthly send | 1 d | G3-01, G0-04, G0-05 |
-| ☐ | G3-03 | Letter of Demand (Surat Tuntutan) | 1.5 d | G3-01, G0-03, DG-10 |
+| ☑ | G3-03 | Letter of Demand (Surat Tuntutan) | 1.5 d | G3-01, G0-03, DG-10 |
 | ☐ | G4-01 | Connect a company's own CHIP account | 1 d | DG-1 |
 | ☐ | G4-02 | `ChipClient` shared by subscriptions and tenants | 0.5 d | — |
 | ☐ | G4-03 | Payment requests and the Pay now button | 1 d | G4-01, G4-02, G0-04, DG-2 |
@@ -433,6 +433,18 @@ Every channel (WhatsApp button, reminder email, statement, demand letter) points
 
 **Tests.** Pre-check refusals; number sequence per tenant; PDF frozen (regenerating after a receipt doesn't change the stored file); settled on full payment; BM/EN; interest clause absent unless configured.
 
+**As built.** Stacked on G3-02 (statement page is the entry point). ⚠ **DG-10 still open: the BM/EN wording in `lang/ms|en/demand.php` must be reviewed by a lawyer before release.**
+- **Tables:** migration `2026_12_15_000011`: `demand_letters` (number unique per tenant, customer, issued_on, deadline_on, amount, `invoices` JSON snapshot, `details` JSON with customer + company letterhead + payment accounts + deadline days + interest + signatory, locale, status `issued|settled|withdrawn`, pdf_path, issued_by, settled/withdrawn fields) and `customers.in_dispute` + `dispute_note`.
+- **Numbering:** `demand_letter` → `LOD-{Y}-{n}` in `NumberingService`.
+- **`DemandLetterService`:** `check()` refuses when the customer is in dispute, owes nothing, or has no invoice ≥ `settings.demand.min_days_overdue` (default 30) days overdue; warns on a reminder/letter in the last 7 days or an open letter. `issue()` re-checks inside a transaction with the customer row locked, accepts only that customer's overdue invoices, snapshots everything, numbers it, renders the PDF once and stores it on the private `local` disk (`demand-letters/{tenant}/{number}.pdf`). Every later view, download, email and link serves that file. `settleCovered()` marks a letter settled when all its invoices are paid or voided (called from an `Invoice::saved` hook, the letter page and the public page). `withdraw()` needs a reason.
+- **Template** `pdf/demand-letter.blade.php`: letterhead (name, SSM/BRN, address), Rujukan, Tarikh, "Pos Berdaftar / E-mel", customer name and address, "TUNTUTAN BAYARAN HUTANG SEBANYAK RM…", invoice table, demand to pay within N days (7–30, default 14) with the date, interest sentence only when a rate **and** basis are entered, payment details, legal-proceedings-and-costs notice, "if already paid" line, signatory (optional company signature image). No "without prejudice", no small-claims wording, no report footer. Disclaimer "Buku Kira provides a template, not legal advice" on screen only.
+- **Screens:** "Issue Letter of Demand" and "Mark in dispute" on the customer statement; issue form `Sales/DemandLetters/Create.tsx` (refusals block, warnings shown, overdue invoices pre-ticked, not-yet-due ones disabled); letter page `Show.tsx` (View PDF, Send → Email / Copy customer link / Print for registered post, delivery log, Withdraw); list `Index.tsx` (status filter) in the Sales menu. AR aging customer rows and the statement page show the open letter ("LOD issued …, deadline …").
+- **Delivery:** all logged in `document_deliveries` (`purpose = demand`; channels email, link, print). `DemandLetterMail` attaches the stored PDF and uses the shared delivery header. Public `/d/{token}` → `Public/SharedDemandLetter.tsx` (summary from the snapshot, stored PDF); withdrawing a letter makes its links 404.
+- **Reminders:** `invoices:payment-reminders` skips invoices under an open letter; they resume after withdrawal. **When G2-02 merges,** move that rule into its v2 command (G2-02 already lists it).
+- **Permissions / gating:** issue, send, print and withdraw need `sales.approve` (D9); dispute flag `sales.edit`; viewing `sales.view`. The feature sits behind the site module `demand_letters` (Admin → Modules), which is **off by default** (DG-10: a module can now declare `'default' => false` in `Modules::ALL`; the others stay on). While off, the menu item, the "Issue Letter of Demand" button and all routes are gone. DG-11 (paid plans only) also rides on this switch: plan `features` are display strings with no enforcement, so per-plan gating still needs building.
+- **Not yet:** WhatsApp (G2-01), DuitNow QR (G1-02), Pay now (G4), customer-language default (G0-03).
+- Tests: `DemandLetterTest` (9); `RouteSmokeTest` and `ModuleSettingsTest` updated for the new routes and module.
+
 ---
 
 ## 8. Phase G4 — "Pay now" through the company's own CHIP account
@@ -534,7 +546,7 @@ CHIP facts used here [S1]: purchases are created with `POST /purchases/` (Bearer
 | **DG-7** | How the DuitNow QR is stored | Decoded payload re-rendered; or original image | **Payload**, validated; original kept for support. | G1-01 |
 | **DG-8** | Which QR on a PDF when both DuitNow and CHIP are set up | DuitNow static QR; QR to the Pay now page; both | **Tenant setting, default: QR to the Pay now page when CHIP is connected** (FPX/DuitNow/card *and* automatic receipt), DuitNow static QR otherwise. Never two payment QRs on one page. | G4-06 |
 | **DG-9** | WhatsApp automation | wa.me click-to-chat only; WhatsApp Business Cloud API | **wa.me only in this plan.** Revisit the Cloud API after measuring how many reminder tasks go unsent. | G2-03 |
-| **DG-10** 🔒 | Letter of Demand wording | Write ourselves; have a lawyer review the BM and EN templates | **Lawyer review before release** (one-off fee). Default deadline 14 days. Interest clause only when the tenant enters a contractual rate. | G3-03 |
+| **DG-10** 🔒 | Letter of Demand wording | Write ourselves; have a lawyer review the BM and EN templates | **Lawyer review before release** (one-off fee). Default deadline 14 days. Interest clause only when the tenant enters a contractual rate. ✅ **2026-12-14: the feature ships switched OFF (site module `demand_letters`, Admin → Modules); the super admin turns it on after the review.** | G3-03 |
 | **DG-11** | Plan gating | All plans; paid plans only | Bank details fix, DuitNow QR, WhatsApp button, statements: **all plans** (they make the product sticky). Pay now, demand letters, bulk statements, WhatsApp reminder queue: **paid plans**. | G2-03, G3-03, G4-01 |
 | **DG-12** | Default reminder schedule | Today's 7/14/30 overdue; add before-due | **−3, 0, +7, +14, +30** days; tenants can edit. | G2-02 |
 

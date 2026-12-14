@@ -39,9 +39,13 @@ class ModuleSettingsTest extends TestCase
         'einvoice' => 'einvoice.index',
     ];
 
-    public function test_every_module_is_on_by_default(): void
+    public function test_every_module_is_on_by_default_except_letters_of_demand(): void
     {
-        $this->assertSame(array_fill_keys(array_keys(Modules::ALL), true), Modules::states());
+        // DG-10: Letters of Demand stay off until a lawyer has reviewed the wording.
+        $expected = array_fill_keys(array_keys(Modules::ALL), true);
+        $expected['demand_letters'] = false;
+        $this->assertSame($expected, Modules::states());
+        $this->assertFalse(Modules::enabled('demand_letters'));
 
         foreach (self::PAGES as $route) {
             $this->actingAs($this->owner)->get(route($route))->assertOk();
@@ -95,7 +99,7 @@ class ModuleSettingsTest extends TestCase
                 ->has('modules', count(Modules::ALL)));
 
         $this->actingAs($admin)->post(route('admin.settings.modules.update'), [
-            'modules' => ['credit_notes' => true, 'bills' => true, 'payments' => true, 'assets' => false, 'einvoice' => false],
+            'modules' => ['credit_notes' => true, 'bills' => true, 'payments' => true, 'assets' => false, 'einvoice' => false, 'demand_letters' => true],
         ])->assertSessionHas('success')->assertSessionHasNoErrors();
 
         $this->assertFalse(Modules::enabled('assets'));

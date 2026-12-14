@@ -90,8 +90,12 @@ class SendPaymentReminders extends Command
         $attachPdf = ReminderPolicy::attachPdf($tenant);
         $whatsappQueue = ReminderPolicy::whatsappQueueAvailable($tenant);
 
+        // G3-03: invoices under an open Letter of Demand get no more reminders.
+        $underDemand = \App\Services\Sales\DemandLetterService::invoiceIdsUnderOpenLetters();
+
         Invoice::query()
             ->whereIn('status', ['posted', 'partial'])
+            ->when($underDemand, fn ($q) => $q->whereNotIn('id', $underDemand))
             ->where('outstanding_amount', '>', 0)
             ->whereNotNull('due_date')
             // Due date ≤ today − first offset (for −3: due within the next three days, or earlier).

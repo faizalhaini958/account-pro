@@ -35,7 +35,18 @@ class CustomerStatementController extends Controller
         $tenant = TenantContext::getTenant();
 
         return Inertia::render('Sales/Statements/Show', [
-            'customer' => ['id' => $customer->id, 'name' => $customer->name, 'email' => $customer->email],
+            'customer' => [
+                'id' => $customer->id,
+                'name' => $customer->name,
+                'email' => $customer->email,
+                'in_dispute' => (bool) $customer->in_dispute,
+                'dispute_note' => $customer->dispute_note,
+            ],
+            // G3-03
+            'demandLetter' => \App\Support\Modules::enabled('demand_letters')
+                ? (\App\Services\Sales\DemandLetterService::openLettersByCustomer([$customer->id])[$customer->id] ?? null)
+                : null,
+            'demandLettersEnabled' => \App\Support\Modules::enabled('demand_letters'),
             'filters' => ['from' => $from->toDateString(), 'to' => $to->toDateString(), 'format' => $format, 'locale' => $locale],
             'statement' => $data,
             'emailDefaults' => collect(CustomerStatementBuilder::LOCALES)->mapWithKeys(fn ($l) => [
