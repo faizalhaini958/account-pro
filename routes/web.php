@@ -113,6 +113,14 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
     // Sales Module
     Route::prefix('sales')->name('sales.')->middleware('permission:sales.view')->group(function () {
         Route::get('customers/{customer}/outstanding-invoices', [\App\Http\Controllers\Sales\ReceiptController::class, 'getOutstandingInvoices'])->name('customers.outstanding-invoices');
+        // G3-02: Statement of Account
+        Route::get('customers/{customer}/statement', [\App\Http\Controllers\Sales\CustomerStatementController::class, 'show'])->name('customers.statement');
+        Route::get('customers/{customer}/statement/pdf', [\App\Http\Controllers\Sales\CustomerStatementController::class, 'pdf'])->name('customers.statement.pdf');
+        Route::post('customers/{customer}/statement/send/email', [\App\Http\Controllers\Sales\CustomerStatementController::class, 'email'])->middleware(['permission:sales.create', 'throttle:20,1'])->name('customers.statement.send.email');
+        Route::post('customers/{customer}/statement/link', [\App\Http\Controllers\Sales\CustomerStatementController::class, 'link'])->middleware('permission:sales.create')->name('customers.statement.link');
+        Route::get('statements', [\App\Http\Controllers\Sales\CustomerStatementController::class, 'index'])->name('statements.index');
+        Route::post('statements/send', [\App\Http\Controllers\Sales\CustomerStatementController::class, 'sendMonth'])->middleware(['permission:sales.create', 'throttle:5,1'])->name('statements.send');
+        Route::post('statements/settings', [\App\Http\Controllers\Sales\CustomerStatementController::class, 'settings'])->middleware('permission:settings.edit')->name('statements.settings');
         Route::get('receipts/{receipt}/pdf', [\App\Http\Controllers\Sales\ReceiptController::class, 'pdf'])->name('receipts.pdf');
         Route::get('receipts/{receipt}/evidence', [\App\Http\Controllers\Sales\ReceiptController::class, 'evidence'])->name('receipts.evidence');
         Route::get('invoices/{invoice}/pdf', [\App\Http\Controllers\Sales\SalesInvoiceController::class, 'pdf'])->name('invoices.pdf');

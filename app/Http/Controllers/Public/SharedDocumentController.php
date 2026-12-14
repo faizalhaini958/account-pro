@@ -4,7 +4,10 @@ namespace App\Http\Controllers\Public;
 
 use App\Http\Controllers\Controller;
 use App\Models\BankAccount;
+use App\Models\CustomerStatement;
+use App\Models\DocumentShare;
 use App\Models\Invoice;
+use App\Services\Sales\CustomerStatementPdf;
 use App\Services\Sales\InvoicePdf;
 use App\Services\Sharing\DocumentShareService;
 use App\Services\TenantContext;
@@ -15,7 +18,7 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
  * G0-04: the page a customer opens from a shared link. No login. Shows only what is on the
- * invoice PDF (DG-6). Every failure is the same 404.
+ * invoice PDF (DG-6). Every failure is the same 404. G3-02: also a frozen Statement of Account.
  */
 class SharedDocumentController extends Controller
 {
@@ -28,6 +31,10 @@ class SharedDocumentController extends Controller
         ['share' => $share, 'document' => $invoice] = $this->resolveOr404($token);
 
         $this->shares->recordView($share);
+
+        if ($invoice instanceof CustomerStatement) {
+            return $this->showStatement($request, $token, $share, $invoice);
+        }
 
         $locale = $this->locale($request);
 
@@ -80,12 +87,53 @@ class SharedDocumentController extends Controller
         ]);
     }
 
-    public function pdf(string $token): HttpResponse
+    public function pdf(Request $request, string $token): HttpResponse
     {
         ['share' => $share, 'document' => $invoice] = $this->resolveOr404($token);
 
+        if ($invoice instanceof CustomerStatement) {
+            $locale = $request->query('lang');
+            $locale = in_array($locale, self::LOCALES, true) ? $locale : $invoice->locale;
+
+            return TenantContext::run($share->tenant, fn () => app(CustomerStatementPdf::class)
+                ->make($share->tenant, $invoice->data, $locale)
+                ->download(CustomerStatementPdf::filename($invoice->data)));
+        }
+
         return TenantContext::run($share->tenant, fn () => app(InvoicePdf::class)->make($invoice)
             ->download(InvoicePdf::filename($invoice)));
+    }
+
+    /** G3-02: a frozen Statement of Account. Shows the figures as sent, never live ones. */
+    private function showStatement(Request $request, string $token, DocumentShare $share, CustomerStatement $statement): Response
+    {
+        $tenant = $share->tenant;
+        $lang = $request->query('lang');
+        $locale = in_array($lang, self::LOCALES, true) ? $lang : $statement->locale;
+
+        return Inertia::render('Public/SharedStatement', [
+            'company' => [
+                'name' => $tenant->name,
+                'logo_url' => $tenant->logo_path ? $tenant->logo_url : null,
+                'address' => $tenant->address,
+                'phone' => $tenant->phone,
+                'email' => $tenant->email,
+            ],
+            'statement' => collect($statement->data)->only(['format', 'from', 'to', 'generated_at', 'summary', 'lines', 'open_items', 'aging'])
+                ->put('customer_name', $statement->data['customer']['name'] ?? null)
+                // Internal ids stay out of the public page.
+                ->put('lines', array_map(fn ($l) => collect($l)->except('id')->all(), $statement->data['lines'] ?? []))
+                ->all(),
+            'payment_accounts' => BankAccount::forDocuments($tenant->id)->map(fn ($a) => [
+                'bank_name' => $a->bank_name,
+                'holder' => $a->account_holder_name ?: $tenant->name,
+                'account_number' => $a->account_number,
+            ])->values(),
+            'locale' => $locale,
+            'labels' => trans('statement', [], $locale),
+            'pdf_url' => route('public.documents.pdf', ['token' => $token, 'lang' => $locale]),
+            'switch_url' => route('public.documents.show', ['token' => $token, 'lang' => $locale === 'ms' ? 'en' : 'ms']),
+        ]);
     }
 
     private function resolveOr404(string $token): array

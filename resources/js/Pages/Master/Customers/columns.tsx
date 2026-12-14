@@ -122,7 +122,7 @@ const ActionCell = ({ customer }: { customer: Customer }) => {
         }
     }
 
-    if (!can('sales.edit') && !can('sales.delete')) return null
+    if (!can('sales.view') && !can('sales.edit') && !can('sales.delete')) return null
 
     return (
         <DropdownMenu>
@@ -134,6 +134,11 @@ const ActionCell = ({ customer }: { customer: Customer }) => {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
                 <DropdownMenuLabel>{t('master.actions')}</DropdownMenuLabel>
+                {can('sales.view') && (
+                <DropdownMenuItem asChild>
+                    <Link href={route('sales.customers.statement', customer.id)}>{t('statement.menuItem')}</Link>
+                </DropdownMenuItem>
+                )}
                 {can('sales.edit') && (
                 <DropdownMenuItem asChild>
                     <Link href={route('master.customers.edit', customer.id)}>{t('master.edit')}</Link>
