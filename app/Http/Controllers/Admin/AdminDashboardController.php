@@ -65,6 +65,8 @@ class AdminDashboardController extends Controller
             'recentUsers' => $recentUsers,
             // P3-07: cron / queue health.
             'scheduler' => \App\Support\SchedulerHealth::summary(),
+            // G4-05: online payments across companies.
+            'onlinePayments' => \App\Support\OnlinePaymentsHealth::summary(),
             'recentTransactions' => $recentTransactions->map(fn ($t) => [
                 'id' => $t->id,
                 'user' => $t->user ? $t->user->name : 'Unknown',

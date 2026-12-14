@@ -29,6 +29,9 @@ Schedule::command('subscriptions:trial-reminders')->dailyAt('09:00')->onOneServe
 // Overdue invoice reminders to customers (P3-08).
 Schedule::command('invoices:payment-reminders')->dailyAt('10:00')->onOneServer()->withoutOverlapping();
 
+// G4-05: CHIP payments whose callback was missed, and purchase expiry.
+Schedule::command('payments:sync-chip')->everyTenMinutes()->onOneServer()->withoutOverlapping();
+
 // P2-12: nightly stock integrity check (reports drift, changes nothing).
 Schedule::command('inventory:verify')->dailyAt('02:30')->onOneServer()->withoutOverlapping();
 
