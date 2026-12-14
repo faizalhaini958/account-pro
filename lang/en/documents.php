@@ -28,4 +28,11 @@ return [
     'bank' => 'Bank',
     'account' => 'Account',
     'generated_on' => 'Generated on :date',
+    // G4-06: online payment and the company's bank QR
+    'pay_online' => 'Pay online',
+    'pay_online_methods' => '(FPX, DuitNow, card)',
+    'payment_qr' => 'Payment QR',
+    'qr_scan' => 'Scan and enter RM :amount.',
+    'qr_scan_ref' => 'Scan and enter RM :amount, reference :reference.',
+    'einvoice_qr' => 'e-Invoice validation (LHDN)',
 ];

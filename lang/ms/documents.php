@@ -28,4 +28,11 @@ return [
     'bank' => 'Bank',
     'account' => 'No. Akaun',
     'generated_on' => 'Dijana pada :date',
+    // G4-06: online payment and the company's bank QR
+    'pay_online' => 'Bayar dalam talian',
+    'pay_online_methods' => '(FPX, DuitNow, kad)',
+    'payment_qr' => 'QR bayaran',
+    'qr_scan' => 'Imbas dan masukkan RM :amount.',
+    'qr_scan_ref' => 'Imbas dan masukkan RM :amount, rujukan :reference.',
+    'einvoice_qr' => 'Pengesahan e-Invois (LHDN)',
 ];

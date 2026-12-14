@@ -20,6 +20,23 @@ class BankAccount extends Model
         'show_on_documents' => 'boolean',
     ];
 
+    /** G4-06: public URL of the uploaded payment QR (public page), or null. */
+    public function paymentQrUrl(): ?string
+    {
+        return $this->payment_qr_path ? \Illuminate\Support\Facades\Storage::disk('public')->url($this->payment_qr_path) : null;
+    }
+
+    /** G4-06: the QR as a data: URI for PDFs (no dependency on the storage link or DomPDF's chroot). */
+    public function paymentQrDataUri(): ?string
+    {
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        if (! $this->payment_qr_path || ! $disk->exists($this->payment_qr_path)) {
+            return null;
+        }
+
+        return 'data:'.($disk->mimeType($this->payment_qr_path) ?: 'image/png').';base64,'.base64_encode($disk->get($this->payment_qr_path));
+    }
+
     public function chartOfAccount(): BelongsTo
     {
         return $this->belongsTo(ChartOfAccount::class, 'account_id');

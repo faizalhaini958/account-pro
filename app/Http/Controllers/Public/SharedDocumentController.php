@@ -85,6 +85,8 @@ class SharedDocumentController extends Controller
                     'bank_name' => $a->bank_name,
                     'holder' => $a->account_holder_name ?: $tenant->name,
                     'account_number' => $a->account_number,
+                    'qr_url' => $a->paymentQrUrl(), // G4-06
+                    'qr_label' => $a->payment_qr_label,
                 ])->values(),
             ];
         });
@@ -153,8 +155,11 @@ class SharedDocumentController extends Controller
         }
 
         // G0-03: the language the page is shown in (?lang), else the customer's document language.
-        return TenantContext::run($share->tenant, fn () => app(InvoicePdf::class)->make($invoice, $request->query('lang'))
-            ->download(InvoicePdf::filename($invoice)));
+        return TenantContext::run($share->tenant, fn () => app(InvoicePdf::class)->make(
+            $invoice,
+            $this->payNow->accountFor($invoice) ? route('public.documents.show', $token) : null, // G4-06
+            $request->query('lang'),
+        )->download(InvoicePdf::filename($invoice)));
     }
 
     /** G3-02: a frozen Statement of Account. Shows the figures as sent, never live ones. */

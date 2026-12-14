@@ -154,15 +154,19 @@
 
     {{-- Payment Details & Notes --}}
     <div style="margin-top: 40px; width: 55%;">
-        @if(isset($qrCode) && ($invoice->include_qr_code ?? true))
-            <div style="float: right; margin-left: 20px;">
-                <img src="{{ $qrCode }}" alt="Invoice QR" style="width: 80px; height: 80px; border: 1px solid #e2e8f0; padding: 5px;">
+        @if(!empty($qrCode) && ($invoice->include_qr_code ?? true))
+            <div style="float: right; margin-left: 20px; text-align: center;">
+                <img src="{{ $qrCode }}" alt="{{ __('documents.einvoice_qr') }}" style="width: 80px; height: 80px; border: 1px solid #e2e8f0; padding: 5px;">
+                <div style="font-size: 8px; color: #64748b;">{{ __('documents.einvoice_qr') }}</div>
             </div>
         @endif
 
         @include('pdf.partials.payment-details', [
             'tenantId' => $invoice->tenant_id,
             'holderName' => $tenant->name ?? $invoice->tenant?->name ?? '',
+            'amountDue' => (float) $invoice->outstanding_amount,
+            'reference' => $invoice->number,
+            'payUrl' => $payUrl ?? null,
         ])
 
         @if($invoice->notes)

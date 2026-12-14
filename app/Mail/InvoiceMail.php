@@ -75,8 +75,13 @@ class InvoiceMail extends Mailable implements ShouldQueue
         }
 
         return [
-            // G0-03: the PDF in the email's language (the mailer sets the app locale while building).
-            Attachment::fromData(fn () => app(InvoicePdf::class)->make($this->invoice, $this->locale ?? app()->getLocale())->output(), InvoicePdf::filename($this->invoice))
+            Attachment::fromData(fn () => app(InvoicePdf::class)->make(
+                $this->invoice,
+                // G4-06: the link in this email doubles as the "Pay online" line when Pay now is offered.
+                app(\App\Services\Payments\PayNowService::class)->accountFor($this->invoice) ? $this->shareUrl : null,
+                // G0-03: the PDF in the email's language (the mailer sets the app locale while building).
+                $this->locale ?? app()->getLocale(),
+            )->output(), InvoicePdf::filename($this->invoice))
                 ->withMime('application/pdf'),
         ];
     }

@@ -1,5 +1,6 @@
 import DashboardLayout from "@/Layouts/DashboardLayout"
-import { Head, useForm } from "@inertiajs/react"
+import { Head, router, useForm } from "@inertiajs/react"
+import { QrCode, Trash2 } from "lucide-react"
 import { Button } from "@/Components/ui/button"
 import { Input } from "@/Components/ui/input"
 import { Label } from "@/Components/ui/label"
@@ -23,14 +24,23 @@ interface BankAccount {
     is_active: boolean
     show_on_documents: boolean
     account_holder_name: string | null
+    payment_qr_label?: string | null
 }
 
 interface BankAccountEditProps {
     bankAccount: BankAccount
     chartOfAccounts: ChartOfAccount[]
+    paymentQrUrl: string | null
 }
 
-export default function BankAccountEdit({ bankAccount, chartOfAccounts }: BankAccountEditProps) {
+export default function BankAccountEdit({ bankAccount, chartOfAccounts, paymentQrUrl }: BankAccountEditProps) {
+    // G4-06: the payment QR the bank gave the company, printed beside this account on invoices.
+    const qrForm = useForm<{ qr: File | null; label: string }>({ qr: null, label: bankAccount.payment_qr_label ?? "DuitNow QR" })
+    const uploadQr = (e: React.FormEvent) => {
+        e.preventDefault()
+        qrForm.post(route('accounting.bank-accounts.qr.store', bankAccount.id), { forceFormData: true, preserveScroll: true, onSuccess: () => qrForm.reset('qr') })
+    }
+
     const { data, setData, put, processing, errors } = useForm({
         name: bankAccount.name,
         account_number: bankAccount.account_number,
@@ -177,6 +187,61 @@ export default function BankAccountEdit({ bankAccount, chartOfAccounts }: BankAc
                                     Cancel
                                 </Button>
                             </div>
+                        </form>
+                    </CardContent>
+                </Card>
+
+                <Card className="mt-6">
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                            <QrCode className="h-5 w-5" />
+                            Kod QR bayaran (Payment QR)
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <p className="text-sm text-muted-foreground">
+                            Muat naik kod QR yang diberi oleh bank anda (contohnya DuitNow QR). Ia dicetak di sebelah butiran akaun ini pada invois
+                            dan halaman pautan pelanggan apabila "Print on invoices" ditanda. Semak kod QR itu mengimbas ke akaun syarikat anda sebelum
+                            memuat naik. (Upload the QR your bank gave you, e.g. DuitNow QR. It is printed beside this account on invoices and the
+                            customer link page when "Print on invoices" is ticked. Check it scans to your company account before uploading.)
+                        </p>
+                        {paymentQrUrl && (
+                            <div className="flex items-start gap-4">
+                                <img src={paymentQrUrl} alt="Payment QR" className="h-40 w-40 rounded border object-contain p-1" />
+                                <div className="space-y-2 text-sm">
+                                    <div className="font-medium">{bankAccount.payment_qr_label || "Payment QR"}</div>
+                                    {!bankAccount.show_on_documents && (
+                                        <p className="text-amber-700">Belum dicetak: tanda "Print on invoices" di atas. (Not printed yet: tick "Print on invoices" above.)</p>
+                                    )}
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => {
+                                            if (confirm("Buang kod QR ini? (Remove this QR?)")) {
+                                                router.delete(route('accounting.bank-accounts.qr.destroy', bankAccount.id), { preserveScroll: true })
+                                            }
+                                        }}
+                                    >
+                                        <Trash2 className="mr-2 h-4 w-4" />
+                                        Buang (Remove)
+                                    </Button>
+                                </div>
+                            </div>
+                        )}
+                        <form onSubmit={uploadQr} className="grid gap-3 sm:grid-cols-[1fr_12rem_auto] sm:items-end">
+                            <div>
+                                <Label htmlFor="qr">{paymentQrUrl ? "Ganti imej (Replace image)" : "Imej QR (QR image)"}: PNG/JPG, max 2 MB</Label>
+                                <Input id="qr" type="file" accept="image/png,image/jpeg" onChange={(e) => qrForm.setData('qr', e.target.files?.[0] ?? null)} />
+                                {qrForm.errors.qr && <p className="text-sm text-red-600 mt-1">{qrForm.errors.qr}</p>}
+                            </div>
+                            <div>
+                                <Label htmlFor="qr_label">Label</Label>
+                                <Input id="qr_label" value={qrForm.data.label} onChange={(e) => qrForm.setData('label', e.target.value)} maxLength={60} />
+                            </div>
+                            <Button type="submit" disabled={qrForm.processing || !qrForm.data.qr}>
+                                Muat naik (Upload)
+                            </Button>
                         </form>
                     </CardContent>
                 </Card>

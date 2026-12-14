@@ -171,6 +171,10 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
         Route::post('reminders/{task}/send', [\App\Http\Controllers\Sales\ReminderTaskController::class, 'send'])->middleware(['permission:sales.create', 'throttle:60,1'])->name('reminders.send');
         Route::post('reminders/{task}/skip', [\App\Http\Controllers\Sales\ReminderTaskController::class, 'skip'])->middleware('permission:sales.create')->name('reminders.skip');
 
+        // G4-06: settle an online payment held for review (DG-4)
+        Route::post('invoices/{invoice}/payment-requests/{paymentRequest}/record', [\App\Http\Controllers\Sales\InvoicePaymentRequestController::class, 'record'])->middleware('permission:sales.approve')->name('invoices.payment-requests.record');
+        Route::post('invoices/{invoice}/payment-requests/{paymentRequest}/refunded', [\App\Http\Controllers\Sales\InvoicePaymentRequestController::class, 'refunded'])->middleware('permission:sales.approve')->name('invoices.payment-requests.refunded');
+
         Route::resource('invoices', \App\Http\Controllers\Sales\SalesInvoiceController::class)->except(['create'])->permissions('sales');
         // D4: receipts are voided, never deleted (keeps the audit trail).
         Route::post('receipts/{receipt}/void', [\App\Http\Controllers\Sales\ReceiptController::class, 'void'])->middleware('permission:sales.approve')->name('receipts.void');
@@ -226,6 +230,9 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
         Route::post('bank-accounts/{bankAccount}/reconciliation', [\App\Http\Controllers\Accounting\BankAccountController::class, 'saveReconciliation'])->middleware('permission:accounting.edit')->name('bank-accounts.reconciliation.save');
         Route::post('bank-accounts/{bankAccount}/reconciliation/reopen', [\App\Http\Controllers\Accounting\BankAccountController::class, 'reopenReconciliation'])->middleware('permission:accounting.edit')->name('bank-accounts.reconciliation.reopen');
         Route::delete('bank-accounts/{bankAccount}/reconciliation', [\App\Http\Controllers\Accounting\BankAccountController::class, 'discardReconciliation'])->middleware('permission:accounting.edit')->name('bank-accounts.reconciliation.discard');
+        // G4-06: payment QR printed on invoices
+        Route::post('bank-accounts/{bankAccount}/qr', [\App\Http\Controllers\Accounting\BankAccountController::class, 'uploadQr'])->middleware(['permission:accounting.edit', 'throttle:20,1'])->name('bank-accounts.qr.store');
+        Route::delete('bank-accounts/{bankAccount}/qr', [\App\Http\Controllers\Accounting\BankAccountController::class, 'removeQr'])->middleware('permission:accounting.edit')->name('bank-accounts.qr.destroy');
         Route::get('bank-accounts/{bankAccount}/statement', [\App\Http\Controllers\Accounting\BankAccountController::class, 'statement'])->name('bank-accounts.statement');
     });
 

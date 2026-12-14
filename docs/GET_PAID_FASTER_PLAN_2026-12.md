@@ -142,7 +142,7 @@ Every channel (WhatsApp button, reminder email, statement, demand letter) points
 | ☑ | G4-03 | Payment requests and the Pay now button | 1 d | G4-01, G4-02, G0-04, DG-2 |
 | ☑ | G4-04 | Webhook → receipt, idempotent, signature mandatory | 1.5 d | G4-03, G0-02, DG-4 |
 | ☑ | G4-05 | Missed-webhook sweeper, expiry, notifications | 0.5 d | G4-04 |
-| ☐ | G4-06 | Pay-now link/QR on PDFs, payment history on the invoice page | 0.5 d | G4-03, G1-02, DG-8 |
+| ☑ | G4-06 | Pay-now link/QR on PDFs, payment history on the invoice page | 0.5 d | G4-03, G1-02, DG-8 |
 | ☐ | G4-07 | Sandbox run, pilot tenants, user manual (BM/EN) | 1 d | all G4 |
 
 **Suggested releases:**
@@ -565,6 +565,15 @@ CHIP facts used here [S1]: purchases are created with `POST /purchases/` (Bearer
 - Invoice Show page: "Online payments" card (requests, status, method, receipt link) and a "Needs review" banner with actions: create receipt anyway (allocate up to the balance, rest as unallocated), or mark refunded outside Buku Kira.
 - Reminders, statements and demand letters automatically include Pay now through the share link.
 
+**As built.** Stacked on G4-05. **Product decision 2026-12-14: for now each company uploads its own bank QR image instead of G1-01's decode/validate pipeline** (G1-01/G1-02 stay open for later; DG-7's "store the payload" is not used yet).
+- **Bank QR per bank account** (migration `2026_12_15_000015`: `bank_accounts.payment_qr_path`, `payment_qr_label`): upload / replace / remove on the bank account's edit page (`POST|DELETE accounting/bank-accounts/{id}/qr`, `accounting.edit`; PNG/JPG, ≤ 2 MB, 150–4000 px). Stored on the `public` disk under `payment-qr/{tenant}/` with a random name (it is printed on invoices anyway); the old file is deleted on replace/remove. Printed as uploaded, not decoded: the edit page asks the user to check it scans to their account.
+- **Invoice PDF** (`pdf/partials/payment-details`): each "Print on invoices" account shows its QR (embedded as a data URI, ~30 mm) with "Scan & enter RM {outstanding}, reference {invoice no.}" (BM/EN) while the invoice has a balance; nothing on paid invoices. When Pay now is offered (`PayNowService::accountFor`), a "Bayar dalam talian / Pay online (FPX, DuitNow, card): {link}" line: the public link's own URL on `/d/{token}/pdf`, the emailed link in `InvoiceMail`, and a fresh link on the signed-in download (only for users with `sales.create`, since a link token can't be recovered later). `InvoicePdf` now has `html()` for tests.
+- **G1-02 interim rule applied:** the old invoice QR (a JSON blob until the e-invoice is valid) is printed only for a valid e-invoice, labelled "e-Invoice validation (LHDN)". **When E2-07 merges**, keep this rule in `InvoicePdf::viewData()`.
+- **Public page:** the account's QR with the same caption and a "Save QR image" link (`lang/*/share.php`).
+- **Invoice page:** "Online payments" card (`OnlinePaymentsCard.tsx`): each CHIP request with status, amount (what CHIP received), method, receipt link, who resolved it. A held payment (DG-4) shows a red banner with the reason and, for `sales.approve`, **Record receipt anyway** (the amount CHIP received, to the clearing account, allocated to this invoice up to its balance, the rest left unallocated as customer credit; source `chip`; delivery-log row) or **Mark refunded** (note required, no receipt). Migration `2026_12_15_000016` adds `resolution`, `resolution_note`, `resolved_by`, `resolved_at`; new request status `refunded`.
+- Reminders, statements and demand letters point at the public link, which now carries Pay now and the bank QR: nothing extra needed.
+- Tests: `BankQrAndOnlinePaymentsTest` (8); `InvoicePdfPaymentDetailsTest` unchanged and green.
+
 ### G4-07 — Sandbox run, pilot and manual
 
 - Run all G4 tests against CHIP sandbox with a real test brand: FPX success, FPX failure, card success, DuitNow QR, cancelled, callback replay.
@@ -585,7 +594,7 @@ CHIP facts used here [S1]: purchases are created with `POST /purchases/` (Bearer
 | **DG-5** 🔒 | Share link lifetime | 7 / 30 / 90 days / until paid | ✅ **Accepted 2026-12-13.** **30 days default**, tenant setting 7–90; links stay viewable (read-only, "Paid") after payment; revoked on void. CHIP purchase expiry 24 h, recreated on next click. | G0-04, G4-03 |
 | **DG-6** | What the public page shows | Invoice only; also customer's other open invoices | ✅ **Accepted 2026-12-13.** **This invoice only.** Statements get their own link. Avoids exposing a customer's whole account to anyone who sees a forwarded link. | G0-04 |
 | **DG-7** | How the DuitNow QR is stored | Decoded payload re-rendered; or original image | **Payload**, validated; original kept for support. | G1-01 |
-| **DG-8** | Which QR on a PDF when both DuitNow and CHIP are set up | DuitNow static QR; QR to the Pay now page; both | **Tenant setting, default: QR to the Pay now page when CHIP is connected** (FPX/DuitNow/card *and* automatic receipt), DuitNow static QR otherwise. Never two payment QRs on one page. | G4-06 |
+| **DG-8** | Which QR on a PDF when both DuitNow and CHIP are set up | DuitNow static QR; QR to the Pay now page; both | ✅ **Decided 2026-12-14 (for now): the company uploads its own bank QR image (per bank account); the PDF prints that QR and, when CHIP is connected, a "Pay online: {link}" text line, not a second QR.** Never two payment QRs on one page. The original recommendation (QR to the Pay now page) can come later. | G4-06 |
 | **DG-9** | WhatsApp automation | wa.me click-to-chat only; WhatsApp Business Cloud API | **wa.me only in this plan.** Revisit the Cloud API after measuring how many reminder tasks go unsent. | G2-03 |
 | **DG-10** 🔒 | Letter of Demand wording | Write ourselves; have a lawyer review the BM and EN templates | **Lawyer review before release** (one-off fee). Default deadline 14 days. Interest clause only when the tenant enters a contractual rate. ✅ **2026-12-14: the feature ships switched OFF (site module `demand_letters`, Admin → Modules); the super admin turns it on after the review.** | G3-03 |
 | **DG-11** | Plan gating | All plans; paid plans only | Bank details fix, DuitNow QR, WhatsApp button, statements: **all plans** (they make the product sticky). Pay now, demand letters, bulk statements, WhatsApp reminder queue: **paid plans**. | G2-03, G3-03, G4-01 |

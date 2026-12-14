@@ -28,7 +28,7 @@ interface Props {
         outstanding_amount: number
         items: { description: string; quantity: number; unit: string | null; unit_price: number; total: number }[]
     }
-    payment_accounts: { bank_name: string; holder: string; account_number: string }[]
+    payment_accounts: { bank_name: string; holder: string; account_number: string; qr_url?: string | null; qr_label?: string | null }[]
     locale: "ms" | "en"
     labels: Record<string, string>
     pdf_url: string
@@ -225,6 +225,18 @@ export default function SharedInvoice({ company, invoice, payment_accounts, loca
                                             <div className="font-mono">
                                                 {l("account_no")}: {a.account_number}
                                             </div>
+                                            {a.qr_url && (
+                                                <div className="mt-3 flex flex-col items-center gap-2 border-t pt-3 text-center sm:flex-row sm:items-start sm:text-left">
+                                                    <img src={a.qr_url} alt={a.qr_label ?? "Payment QR"} className="h-44 w-44 rounded border bg-white object-contain p-1" />
+                                                    <div className="space-y-2 text-xs text-muted-foreground">
+                                                        {a.qr_label && <div className="font-medium text-foreground">{a.qr_label}</div>}
+                                                        <div>{l("qr_caption", { amount: formatCurrency(invoice.outstanding_amount), number: invoice.number })}</div>
+                                                        <a href={a.qr_url} download className="inline-block underline">
+                                                            {l("save_qr")}
+                                                        </a>
+                                                    </div>
+                                                </div>
+                                            )}
                                         </div>
                                     ))}
                                     <div className="text-muted-foreground">{l("reference_hint", { number: invoice.number })}</div>

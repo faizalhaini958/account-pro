@@ -60,8 +60,8 @@ class DocumentLanguageTest extends TestCase
         // The customer's own choice beats the company's; an explicit language beats both.
         $bm = $this->invoice('ms');
         $this->assertStringContainsString('Jumlah Perlu Dibayar', app(InvoicePdf::class)->html($bm));
-        $this->assertStringContainsString('Amount Due', app(InvoicePdf::class)->html($bm, 'en'));
-        $this->assertStringContainsString('Jumlah Perlu Dibayar', app(InvoicePdf::class)->html($bm, 'xx'), 'unknown languages are ignored');
+        $this->assertStringContainsString('Amount Due', app(InvoicePdf::class)->html($bm, locale: 'en'));
+        $this->assertStringContainsString('Jumlah Perlu Dibayar', app(InvoicePdf::class)->html($bm, locale: 'xx'), 'unknown languages are ignored');
     }
 
     public function test_rendering_restores_the_app_locale(): void

@@ -379,6 +379,8 @@ class SalesInvoiceController extends Controller
             'emailDefaults' => \App\Http\Controllers\Sales\InvoiceSendController::emailDefaults($invoice),
             'messageLocale' => \App\Http\Controllers\Sales\InvoiceSendController::defaultLocale($invoice),
             'deliveries' => \App\Http\Controllers\Sales\InvoiceSendController::deliveriesFor($invoice),
+            // G4-06: online payments for this invoice, incl. ones held for review.
+            'onlinePayments' => \App\Http\Controllers\Sales\InvoicePaymentRequestController::listFor($invoice),
         ]);
     }
 
@@ -395,7 +397,10 @@ class SalesInvoiceController extends Controller
 
         // G0-04: shared with the public link so both downloads are identical.
         // G0-03: in the customer's language; ?lang=ms|en to print the other one.
-        return app(\App\Services\Sales\InvoicePdf::class)->make($invoice, $request->query('lang'))
+        // G4-06: a "Pay online" link only for people who may create customer links.
+        $payUrl = auth()->user()->can('sales.create') ? \App\Services\Sales\InvoicePdf::payUrlFor($invoice) : null;
+
+        return app(\App\Services\Sales\InvoicePdf::class)->make($invoice, $payUrl, $request->query('lang'))
             ->download(\App\Services\Sales\InvoicePdf::filename($invoice));
     }
 

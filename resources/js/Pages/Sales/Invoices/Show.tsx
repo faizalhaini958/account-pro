@@ -22,6 +22,7 @@ import {
 import CustomerLinksCard, { InvoiceShare } from "./CustomerLinksCard"
 import InvoiceSendMenu from "./InvoiceSendMenu"
 import DeliveryLogCard, { InvoiceDelivery } from "./DeliveryLogCard"
+import OnlinePaymentsCard, { OnlinePayment } from "./OnlinePaymentsCard"
 
 interface Props {
     invoice: any
@@ -31,9 +32,10 @@ interface Props {
     emailDefaults: Record<"ms" | "en", { subject: string; body: string }>
     messageLocale: "ms" | "en"
     deliveries: InvoiceDelivery[]
+    onlinePayments?: OnlinePayment[]
 }
 
-export default function Show({ invoice, tenant, shares, canShare, emailDefaults, messageLocale, deliveries }: Props) {
+export default function Show({ invoice, tenant, shares, canShare, emailDefaults, messageLocale, deliveries, onlinePayments }: Props) {
     const { can } = usePermissions();
     const [signatureDialogOpen, setSignatureDialogOpen] = useState(false);
     const [processing, setProcessing] = useState(false);
@@ -297,6 +299,7 @@ export default function Show({ invoice, tenant, shares, canShare, emailDefaults,
                         </CardContent>
                     </Card>
 
+                    <OnlinePaymentsCard invoiceId={invoice.id} payments={onlinePayments ?? []} />
                     <DeliveryLogCard deliveries={deliveries ?? []} />
 
                     <CustomerLinksCard
