@@ -33,4 +33,15 @@ return [
     'status_unpaid' => 'Unpaid',
     'switch_language' => 'Bahasa Melayu',
     'powered_by' => 'Powered by Buku Kira',
+    // G4-03: Pay now
+    'pay_now' => 'Pay now',
+    'pay_now_hint' => 'FPX, DuitNow or card through CHIP. A receipt is sent automatically.',
+    'paying' => 'Opening the payment page...',
+    'payment_confirming' => 'We are confirming your payment. This page updates by itself.',
+    'payment_confirming_slow' => 'Confirmation is taking longer than usual. If you have paid, please do not pay again: :company will confirm it.',
+    'payment_received' => 'Payment received. Thank you!',
+    'payment_failed' => 'The payment was not completed. You can try again.',
+    'payment_error' => 'The payment page could not be opened right now. Please try again shortly or use the bank details below.',
+    'payment_unavailable' => 'Online payment is not available for this invoice. Please use the bank details below.',
+    'or_bank_transfer' => 'Or pay by bank transfer:',
 ];

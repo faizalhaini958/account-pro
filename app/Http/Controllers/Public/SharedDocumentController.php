@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Public;
 use App\Http\Controllers\Controller;
 use App\Models\BankAccount;
 use App\Models\Invoice;
+use App\Services\Payments\Chip\ChipException;
+use App\Services\Payments\PayNowService;
 use App\Services\Sales\InvoicePdf;
 use App\Services\Sharing\DocumentShareService;
 use App\Services\TenantContext;
@@ -21,7 +23,10 @@ class SharedDocumentController extends Controller
 {
     public const LOCALES = ['ms', 'en'];
 
-    public function __construct(private readonly DocumentShareService $shares) {}
+    public function __construct(
+        private readonly DocumentShareService $shares,
+        private readonly PayNowService $payNow,
+    ) {}
 
     public function show(Request $request, string $token): Response
     {
@@ -72,12 +77,44 @@ class SharedDocumentController extends Controller
             ];
         });
 
+        // G4-03: Pay now and what happened after the customer came back from CHIP.
+        $props += TenantContext::run($share->tenant, fn () => [
+            'pay_url' => $this->payNow->accountFor($invoice) ? route('public.documents.pay', ['token' => $token, 'lang' => $locale]) : null,
+            'payment_state' => $request->query('payment') === 'error' || $request->query('payment') === 'unavailable'
+                ? $request->query('payment')
+                : $this->payNow->stateFor($invoice, $request->query('payment')),
+        ]);
+
         return Inertia::render('Public/SharedInvoice', $props + [
             'locale' => $locale,
             'labels' => trans('share', [], $locale),
             'pdf_url' => route('public.documents.pdf', ['token' => $token, 'lang' => $locale]),
             'switch_url' => route('public.documents.show', ['token' => $token, 'lang' => $locale === 'ms' ? 'en' : 'ms']),
         ]);
+    }
+
+    /**
+     * G4-03: Pay now. Sends the customer to CHIP's checkout for the full outstanding amount (DG-2).
+     * Failures come back to the page with ?payment=error|unavailable; nothing is recorded as paid here.
+     */
+    public function pay(Request $request, string $token): HttpResponse
+    {
+        ['share' => $share, 'document' => $invoice] = $this->resolveOr404($token);
+        abort_unless($invoice instanceof Invoice, 404);
+        $locale = $this->locale($request);
+        $back = fn (string $result) => redirect()->route('public.documents.show', ['token' => $token, 'payment' => $result, 'lang' => $locale]);
+
+        try {
+            $paymentRequest = TenantContext::run($share->tenant, fn () => $this->payNow->start($invoice, $share, $token, $locale));
+        } catch (\DomainException) {
+            return $back('unavailable');
+        } catch (ChipException $e) {
+            report($e);
+
+            return $back('error');
+        }
+
+        return Inertia::location($paymentRequest->checkout_url);
     }
 
     public function pdf(string $token): HttpResponse
