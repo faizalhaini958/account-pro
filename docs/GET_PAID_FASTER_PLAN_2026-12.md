@@ -138,7 +138,7 @@ Every channel (WhatsApp button, reminder email, statement, demand letter) points
 | ☐ | G3-02 | Statement of Account: page, PDF, share, bulk monthly send | 1 d | G3-01, G0-04, G0-05 |
 | ☐ | G3-03 | Letter of Demand (Surat Tuntutan) | 1.5 d | G3-01, G0-03, DG-10 |
 | ☑ | G4-01 | Connect a company's own CHIP account | 1 d | DG-1 |
-| ☐ | G4-02 | `ChipClient` shared by subscriptions and tenants | 0.5 d | — |
+| ☑ | G4-02 | `ChipClient` shared by subscriptions and tenants | 0.5 d | — |
 | ☐ | G4-03 | Payment requests and the Pay now button | 1 d | G4-01, G4-02, G0-04, DG-2 |
 | ☐ | G4-04 | Webhook → receipt, idempotent, signature mandatory | 1.5 d | G4-03, G0-02, DG-4 |
 | ☐ | G4-05 | Missed-webhook sweeper, expiry, notifications | 0.5 d | G4-04 |
@@ -410,6 +410,14 @@ CHIP facts used here [S1]: purchases are created with `POST /purchases/` (Bearer
 - Move `normalisePublicKey()` and signature verification into the client so both paths share one tested implementation.
 
 **Tests.** Existing `ChipWebhookSignatureTest` stays green; client unit tests with `Http::fake`.
+
+**As built.** Stacked on G4-01 (the client started there).
+- `App\Services\Payments\Chip\ChipClient` (`fromGateway()` for the platform row, `fromAccount()` for a company): `createPurchase()` (fills `brand_id`, requires `id` + `checkout_url` back), `getPurchase()` (id must look like a CHIP id and the answer must be that purchase), `getPublicKey()` (normalised PEM), `paymentMethods()`, static `verifySignature()` (returns false, never throws; an empty key is never accepted), `isValidPublicKey()`, `normalisePublicKey()`.
+- **Retries:** GETs are retried once on a connection error; **`createPurchase()` is never retried** (a lost reply would otherwise create a second purchase). 15 s timeout, 5 s connect timeout.
+- **Errors:** every failure is a `ChipException` with a message safe to show and the HTTP status as its code. Logs hold method, path (purchase ids reduced to `:id`), status and brand ID: never the key or response bodies.
+- **`ChipGateway`** (subscriptions) now builds a `ChipClient` from the global row; payloads, return values and exception messages are unchanged, and it still skips the signature check when the platform row has no key (company callbacks in G4-04 always require one). `ChipGateway::normalisePublicKey()` stays as a proxy.
+- ⚠ Still to confirm in the sandbox (G4-07): the callback signature header name for Collect, and the `/public_key/` and `/payment_methods/` response shapes.
+- Tests: `ChipClientTest` (7); `ChipWebhookSignatureTest` and `ChipConnectionTest` unchanged and green.
 
 ### G4-03 — Payment requests and the Pay now button
 
