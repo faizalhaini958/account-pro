@@ -13,9 +13,15 @@ import {
     TableRow,
 } from '@/Components/ui/table';
 import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/Components/ui/dropdown-menu';
+import {
     CreditCard,
+    Plus,
     Settings,
-    Zap,
     TestTube,
 } from 'lucide-react';
 
@@ -33,11 +39,22 @@ interface PaymentGateway {
     updated_at: string;
 }
 
-interface PaymentGatewaysIndexProps {
-    gateways: PaymentGateway[];
+interface AvailableGateway {
+    code: string;
+    name: string;
+    description: string;
 }
 
-export default function PaymentGatewaysIndex({ gateways }: PaymentGatewaysIndexProps) {
+interface PaymentGatewaysIndexProps {
+    gateways: PaymentGateway[];
+    available: AvailableGateway[];
+}
+
+export default function PaymentGatewaysIndex({ gateways, available }: PaymentGatewaysIndexProps) {
+    const handleAdd = (code: string) => {
+        router.post(route('admin.settings.payment-gateways.store'), { code });
+    };
+
     const handleToggle = (gateway: PaymentGateway) => {
         router.post(route('admin.settings.payment-gateways.toggle', gateway.id), {}, {
             preserveScroll: true,
@@ -66,11 +83,14 @@ export default function PaymentGatewaysIndex({ gateways }: PaymentGatewaysIndexP
             <Head title="Payment Gateways" />
 
             <div className="space-y-6">
-                <div>
-                    <h2 className="text-3xl font-bold tracking-tight">Payment Gateways</h2>
-                    <p className="text-muted-foreground">
-                        Configure payment gateway integrations for subscription billing
-                    </p>
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                        <h2 className="text-3xl font-bold tracking-tight">Payment Gateways</h2>
+                        <p className="text-muted-foreground">
+                            Configure payment gateway integrations for subscription billing
+                        </p>
+                    </div>
+                    {available.length > 0 && <AddGatewayMenu available={available} onAdd={handleAdd} />}
                 </div>
 
                 <Card>
@@ -88,7 +108,8 @@ export default function PaymentGatewaysIndex({ gateways }: PaymentGatewaysIndexP
                             <div className="text-center py-8 text-muted-foreground">
                                 <CreditCard className="h-12 w-12 mx-auto mb-4 opacity-50" />
                                 <p>No payment gateways configured.</p>
-                                <p className="text-sm">Run the seeder to add default gateways.</p>
+                                <p className="text-sm mb-4">Add a gateway, then enter its credentials and activate it.</p>
+                                {available.length > 0 && <AddGatewayMenu available={available} onAdd={handleAdd} />}
                             </div>
                         ) : (
                             <Table>
@@ -223,5 +244,30 @@ export default function PaymentGatewaysIndex({ gateways }: PaymentGatewaysIndexP
                 </div>
             </div>
         </AdminLayout>
+    );
+}
+
+function AddGatewayMenu({ available, onAdd }: { available: AvailableGateway[]; onAdd: (code: string) => void }) {
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button>
+                    <Plus className="h-4 w-4 mr-1" />
+                    Add gateway
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-80">
+                {available.map((gateway) => (
+                    <DropdownMenuItem
+                        key={gateway.code}
+                        onSelect={() => onAdd(gateway.code)}
+                        className="flex flex-col items-start gap-0.5"
+                    >
+                        <span className="font-medium">{gateway.name}</span>
+                        <span className="text-xs text-muted-foreground">{gateway.description}</span>
+                    </DropdownMenuItem>
+                ))}
+            </DropdownMenuContent>
+        </DropdownMenu>
     );
 }

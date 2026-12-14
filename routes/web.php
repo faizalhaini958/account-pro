@@ -384,6 +384,7 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
 
         // Payment Gateway Settings
         Route::get('/settings/payment-gateways', [\App\Http\Controllers\Admin\PaymentGatewayController::class, 'index'])->name('settings.payment-gateways');
+        Route::post('/settings/payment-gateways', [\App\Http\Controllers\Admin\PaymentGatewayController::class, 'store'])->name('settings.payment-gateways.store');
         Route::get('/settings/payment-gateways/{gateway}/edit', [\App\Http\Controllers\Admin\PaymentGatewayController::class, 'edit'])->name('settings.payment-gateways.edit');
         Route::patch('/settings/payment-gateways/{gateway}', [\App\Http\Controllers\Admin\PaymentGatewayController::class, 'update'])->name('settings.payment-gateways.update');
         Route::post('/settings/payment-gateways/{gateway}/toggle', [\App\Http\Controllers\Admin\PaymentGatewayController::class, 'toggle'])->name('settings.payment-gateways.toggle');

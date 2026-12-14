@@ -30,6 +30,50 @@ class PaymentGateway extends Model
     ];
 
     /**
+     * Gateways the code base implements, with the defaults a new row starts from.
+     * Admins can only add gateways listed here: a row with any other code has no
+     * integration behind it. Starts inactive, in sandbox, with empty credentials.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function catalog(): array
+    {
+        return [
+            'chip' => [
+                'name' => 'CHIP Payment Gateway',
+                'description' => 'Modern payment infrastructure for Malaysian businesses. Supports FPX, Cards, E-Wallets, and BNPL.',
+                'is_active' => false,
+                'is_sandbox' => true,
+                'config' => [
+                    'brand_id' => '',
+                    'api_key' => '',
+                    'webhook_secret' => '',
+                    'webhook_url' => '',
+                ],
+                'supported_currencies' => ['MYR', 'USD', 'SGD'],
+                'min_amount' => 1.00,
+                'max_amount' => null,
+            ],
+            'kipple_pay' => [
+                'name' => 'UiTM Kipple Pay v1.6',
+                'description' => 'Malaysian e-wallet payment gateway for UiTM ecosystem. Supports FPX, E-Wallet, and Card payments.',
+                'is_active' => false,
+                'is_sandbox' => true,
+                'config' => [
+                    'merchant_id' => '',
+                    'api_key' => '',
+                    'secret_key' => '',
+                    'callback_url' => '',
+                    'redirect_url' => '',
+                ],
+                'supported_currencies' => ['MYR'],
+                'min_amount' => 1.00,
+                'max_amount' => 30000.00,
+            ],
+        ];
+    }
+
+    /**
      * Get all active payment gateways
      */
     public static function getActive()

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\PaymentGateway;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class PaymentGatewayController extends Controller
@@ -30,9 +31,41 @@ class PaymentGatewayController extends Controller
             ];
         });
 
+        $installed = $gateways->pluck('code')->all();
+        $available = collect(PaymentGateway::catalog())
+            ->except($installed)
+            ->map(fn (array $defaults, string $code) => [
+                'code' => $code,
+                'name' => $defaults['name'],
+                'description' => $defaults['description'],
+            ])
+            ->values();
+
         return Inertia::render('Admin/Settings/PaymentGateways/Index', [
             'gateways' => $gateways,
+            'available' => $available,
         ]);
+    }
+
+    /**
+     * Add a gateway from the catalog. It starts inactive in sandbox mode with
+     * empty credentials, so the admin is sent straight to its settings form.
+     */
+    public function store(Request $request)
+    {
+        $catalog = PaymentGateway::catalog();
+
+        $validated = $request->validate([
+            'code' => ['required', 'string', Rule::in(array_keys($catalog)), Rule::unique('payment_gateways', 'code')],
+        ], [
+            'code.unique' => 'This payment gateway has already been added.',
+        ]);
+
+        $gateway = PaymentGateway::create(['code' => $validated['code']] + $catalog[$validated['code']]);
+
+        return redirect()
+            ->route('admin.settings.payment-gateways.edit', $gateway)
+            ->with('success', "{$gateway->name} added. Enter its credentials, then activate it.");
     }
 
     /**
