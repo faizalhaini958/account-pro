@@ -140,7 +140,7 @@ Every channel (WhatsApp button, reminder email, statement, demand letter) points
 | ☑ | G4-01 | Connect a company's own CHIP account | 1 d | DG-1 |
 | ☑ | G4-02 | `ChipClient` shared by subscriptions and tenants | 0.5 d | — |
 | ☑ | G4-03 | Payment requests and the Pay now button | 1 d | G4-01, G4-02, G0-04, DG-2 |
-| ☐ | G4-04 | Webhook → receipt, idempotent, signature mandatory | 1.5 d | G4-03, G0-02, DG-4 |
+| ☑ | G4-04 | Webhook → receipt, idempotent, signature mandatory | 1.5 d | G4-03, G0-02, DG-4 |
 | ☐ | G4-05 | Missed-webhook sweeper, expiry, notifications | 0.5 d | G4-04 |
 | ☐ | G4-06 | Pay-now link/QR on PDFs, payment history on the invoice page | 0.5 d | G4-03, G1-02, DG-8 |
 | ☐ | G4-07 | Sandbox run, pilot tenants, user manual (BM/EN) | 1 d | all G4 |
@@ -463,6 +463,16 @@ CHIP facts used here [S1]: purchases are created with `POST /purchases/` (Bearer
 
 **Tests.** Valid callback creates exactly one receipt and journal (Dr CHIP clearing, Cr AR); invoice becomes `paid`; replayed callback → no second receipt; bad signature → 401 and nothing written; amount mismatch → `needs_review`; invoice voided meanwhile → `needs_review`; callback for account A's uuid with account B's purchase (brand mismatch) → rejected; works with the queue and no auth user.
 
+**As built.** Stacked on G4-03.
+- **Route** `POST /webhooks/chip/{account uuid}` → `ChipWebhookController` (no auth, `throttle:120,1`, CSRF-exempt via `webhooks/chip/*` in `bootstrap/app.php`). Unknown uuid or inactive company → 404. No stored public key, missing or bad `X-Signature` → 401 (never skipped). Purchase re-fetched with the account's key; another brand → 403. CHIP unreachable or 5xx → 503 so CHIP retries; a purchase CHIP doesn't know → 200. Database error → 503.
+- **Deviation from step 1:** a **disconnected** account is still processed (signature still required): a customer may pay on a checkout opened before the disconnect, and DG-4 says that money goes to review, not into a 404.
+- **`PurchasePaidHandler`** (shared with the G4-05 sweeper): only CHIP's `status = paid` counts. Locks the `payment_request` (by purchase id + account); `paid` or `needs_review` already → `already_handled` (no second receipt, no second notification). A receipt is recorded only when the request is still `created`, amount (cents) and currency match, the invoice is still `posted`/`partial` and owes at least the amount, and the clearing account is active. Then `ReceiptRecorder` (inside a savepoint): clearing bank account, date = CHIP's `paid_on` in Asia/Kuala_Lumpur, method mapped from CHIP (`fpx`, `duitnow_qr`, `card`, `ewallet`, else `online`), reference = purchase id, `source = chip`, allocated to the invoice. Request → `paid` with `receipt_id`; a `document_deliveries` row (`channel = chip`, `purpose = payment`) for the §10 audit trail.
+- **DG-4 holds** (`needs_review` + `review_reason`): `amount_mismatch`, `currency_mismatch`, `invoice_not_open` (voided), `invoice_paid_meanwhile`, `no_clearing_account`, `receipt_failed` (e.g. a GL account missing; the request is held instead of CHIP retrying forever), `request_cancelled` / `request_expired` / `request_failed`. No receipt is ever made for these.
+- **Notifications (after commit, queued):** owners (role `owner`, active) get `OnlinePaymentReceivedNotification` or `OnlinePaymentNeedsReviewNotification` (reason, CHIP purchase id, link to the invoice) by email; the app has no in-app notification store yet. The customer gets `OnlinePaymentReceiptMail` with the receipt PDF, only at their own email (not when the company email stood in as payer).
+- **Display:** `App\Support\PaymentMethods` / `paymentMethodLabel()` (FPX, DuitNow QR, Card, e-Wallet…) on the receipt list, receipt page (plus "Recorded automatically from CHIP") and receipt PDF; the invoice's "Sent to customer" card shows "Paid online via CHIP (FPX): RM … · receipt …".
+- ⚠ To confirm in the sandbox (G4-07): `transaction_data.payment_method` and `payment.paid_on` field names. Resolving a `needs_review` payment is manual for now (CHIP dashboard + a manual receipt or refund); a review list comes with G4-05/G4-06.
+- Tests: `ChipWebhookTest` (9), with the books-balance check.
+
 ### G4-05 — Missed-webhook sweeper, expiry and notifications
 
 **Changes.**
@@ -494,7 +504,7 @@ CHIP facts used here [S1]: purchases are created with `POST /purchases/` (Bearer
 | **DG-1** 🔒 | Pay now money flow | (a) each company's own CHIP account; (b) Buku Kira collects for all companies and pays them out | ✅ **Accepted 2026-12-14: (a).** (b) means holding customer money for others, with licensing, KYC and payout liability (⚠ BNM e-money / payment facilitator rules not checked). (a) needs only a CHIP merchant account per company. | G4 |
 | **DG-2** 🔒 | What amount the Pay now link charges | Full outstanding only; customer chooses an amount; statement "pay all" | ✅ **Accepted 2026-12-14: full outstanding of one invoice.** A statement Pay now creates one purchase for the total and allocates oldest-first (v2). | G4-03 |
 | **DG-3** | Fees and settlement | Record receipt gross to a clearing account and fees at payout; or net | **Gross to "CHIP Clearing"**; the clerk records the payout transfer and the fee expense when CHIP settles (bank reconciliation already exists). No surcharge passed to customers (⚠ check card-scheme / BNM surcharge rules if a tenant asks). | G4-01, G4-04 |
-| **DG-4** 🔒 | Overpayment / paid twice / invoice voided after payment | Auto receipt with unallocated balance; or hold for review | **Hold as `needs_review`, notify owner.** Never create money silently. | G4-04 |
+| **DG-4** 🔒 | Overpayment / paid twice / invoice voided after payment | Auto receipt with unallocated balance; or hold for review | ✅ **Accepted 2026-12-14: hold as `needs_review`, notify owner.** Never create money silently. | G4-04 |
 | **DG-5** 🔒 | Share link lifetime | 7 / 30 / 90 days / until paid | ✅ **Accepted 2026-12-13.** **30 days default**, tenant setting 7–90; links stay viewable (read-only, "Paid") after payment; revoked on void. CHIP purchase expiry 24 h, recreated on next click. | G0-04, G4-03 |
 | **DG-6** | What the public page shows | Invoice only; also customer's other open invoices | ✅ **Accepted 2026-12-13.** **This invoice only.** Statements get their own link. Avoids exposing a customer's whole account to anyone who sees a forwarded link. | G0-04 |
 | **DG-7** | How the DuitNow QR is stored | Decoded payload re-rendered; or original image | **Payload**, validated; original kept for support. | G1-01 |
