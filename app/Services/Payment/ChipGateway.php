@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Payments\Chip\ChipClient;
 use App\Services\Payments\Chip\ChipException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -208,10 +209,44 @@ class ChipGateway implements PaymentGatewayInterface
             throw new \Exception('Invalid CHIP public key configuration');
         }
 
-        if (! ChipClient::verifySignature($request->getContent(), $signature, (string) $this->webhookSecret)) {
-            Log::warning('CHIP: callback signature verification failed', ['ip' => $request->ip()]);
-            throw new \Exception('Invalid webhook signature');
+        $body = $request->getContent();
+
+        // Dashboard webhooks are signed with the webhook's own key (webhook_secret); the
+        // success_callback sent with each purchase is signed with the brand's key (GET /public_key/).
+        // Both reach this URL, so either key is accepted.
+        if (ChipClient::verifySignature($body, $signature, (string) $this->webhookSecret)) {
+            return;
         }
+
+        $brandKey = $this->brandPublicKey();
+        if ($brandKey && ChipClient::verifySignature($body, $signature, $brandKey)) {
+            return;
+        }
+
+        Log::warning('CHIP: callback signature verification failed', ['ip' => $request->ip()]);
+        throw new \Exception('Invalid webhook signature');
+    }
+
+    /** The brand's callback-signing key from CHIP, cached for a day. Null when CHIP can't be reached. */
+    protected function brandPublicKey(): ?string
+    {
+        $cacheKey = 'chip:brand_public_key:'.sha1($this->brandId.'|'.(int) $this->gatewayModel->is_sandbox);
+
+        if ($cached = Cache::get($cacheKey)) {
+            return $cached;
+        }
+
+        try {
+            $key = $this->client->getPublicKey();
+        } catch (ChipException $e) {
+            Log::warning('CHIP: could not fetch the brand public key', ['error' => $e->getMessage()]);
+
+            return null;
+        }
+
+        Cache::put($cacheKey, $key, now()->addDay());
+
+        return $key;
     }
 
     /** Kept for callers of the old name; the implementation lives in ChipClient (G4-02). */

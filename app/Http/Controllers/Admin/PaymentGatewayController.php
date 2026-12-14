@@ -95,6 +95,10 @@ class PaymentGatewayController extends Controller
                 'min_amount' => $gateway->min_amount,
                 'max_amount' => $gateway->max_amount,
             ],
+            // The URL to register in the gateway's dashboard webhooks (CHIP: Developers → Webhooks).
+            'webhookUrl' => $gateway->code === 'chip'
+                ? route('checkout.callback', ['gateway' => $gateway->code])
+                : null,
         ]);
     }
 

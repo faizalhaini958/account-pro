@@ -15,7 +15,11 @@ import {
     Key,
     Globe,
     Shield,
+    Webhook,
+    Copy,
+    Check,
 } from 'lucide-react';
+import { useState } from 'react';
 
 interface PaymentGateway {
     id: number;
@@ -32,6 +36,7 @@ interface PaymentGateway {
 
 interface PaymentGatewayEditProps {
     gateway: PaymentGateway;
+    webhookUrl?: string | null;
 }
 
 // Gateway-specific config fields
@@ -72,20 +77,21 @@ const gatewayConfigFields: Record<string, Array<{
             type: 'password',
             placeholder: 'Public key from CHIP webhook registration',
             sensitive: true,
-            description: '⚠️ Optional: Only required if you enable webhook notifications. You receive this public key when registering your webhook URL in CHIP dashboard.'
-        },
-        {
-            key: 'webhook_url',
-            label: 'Webhook URL',
-            type: 'url',
-            placeholder: 'https://your-domain.com/payment/chip/webhook',
-            description: '⚠️ Optional: Only required if you enable webhook notifications. Register this URL in your CHIP dashboard to receive payment status updates.'
+            description: 'Paste the public key CHIP shows after you add the webhook below. Once saved, every callback must carry a valid CHIP signature.'
         },
     ],
 };
 
-export default function PaymentGatewayEdit({ gateway }: PaymentGatewayEditProps) {
+export default function PaymentGatewayEdit({ gateway, webhookUrl }: PaymentGatewayEditProps) {
     const configFields = gatewayConfigFields[gateway.code] || [];
+    const [copied, setCopied] = useState(false);
+
+    const copyWebhookUrl = async () => {
+        if (!webhookUrl) return;
+        await navigator.clipboard.writeText(webhookUrl);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+    };
 
     const { data, setData, patch, processing, errors } = useForm({
         name: gateway.name,
@@ -248,6 +254,50 @@ export default function PaymentGatewayEdit({ gateway }: PaymentGatewayEditProps)
                                     )}
                                 </CardContent>
                             </Card>
+
+                            {webhookUrl && (
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle className="flex items-center gap-2">
+                                            <Webhook className="h-5 w-5" />
+                                            Webhook
+                                        </CardTitle>
+                                        <CardDescription>
+                                            Receive callbacks from CHIP when a payment event happens, so subscriptions
+                                            activate even if the customer closes the browser before returning.
+                                        </CardDescription>
+                                    </CardHeader>
+                                    <CardContent className="space-y-4">
+                                        <div className="space-y-2">
+                                            <Label htmlFor="webhook_url">Webhook URL</Label>
+                                            <div className="flex gap-2">
+                                                <Input
+                                                    id="webhook_url"
+                                                    value={webhookUrl}
+                                                    readOnly
+                                                    className="font-mono text-sm"
+                                                    onFocus={(e) => e.target.select()}
+                                                />
+                                                <Button type="button" variant="outline" size="icon" onClick={copyWebhookUrl} aria-label="Copy webhook URL">
+                                                    {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                                                </Button>
+                                            </div>
+                                            {!webhookUrl.startsWith('https://') && (
+                                                <p className="text-xs text-destructive">
+                                                    CHIP only accepts public HTTPS URLs. Set APP_URL to your live domain (https://…) on the server.
+                                                </p>
+                                            )}
+                                        </div>
+                                        <ol className="list-decimal pl-5 space-y-1 text-sm text-muted-foreground">
+                                            <li>In the CHIP dashboard, open Developers → Webhooks and add a webhook.</li>
+                                            <li>Paste the Webhook URL above as the callback URL.</li>
+                                            <li>Select the events <code>purchase.paid</code> and <code>purchase.payment_failure</code>.</li>
+                                            <li>Save, then copy the public key CHIP shows for the webhook into Webhook Secret (Public Key) above.</li>
+                                            <li>Click Save Changes.</li>
+                                        </ol>
+                                    </CardContent>
+                                </Card>
+                            )}
                         </div>
 
                         {/* Sidebar */}

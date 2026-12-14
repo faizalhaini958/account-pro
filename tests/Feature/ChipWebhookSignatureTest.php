@@ -99,7 +99,22 @@ class ChipWebhookSignatureTest extends TestCase
         $this->postCallback($this->sign('{"id":"purchase-1"}'), $body)->assertStatus(422);
 
         $this->assertSame('free', $this->planCode());
-        Http::assertNothingSent();
+        // The brand key may be looked up, but the purchase is never fetched or applied.
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'purchases/'));
+    }
+
+    public function test_callback_signed_with_the_brand_key_is_accepted_when_a_webhook_key_is_stored(): void
+    {
+        // webhook_secret holds the dashboard webhook's key; per-purchase success_callbacks are
+        // signed with the brand's key from GET /public_key/.
+        $webhookKey = openssl_pkey_get_details(openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]))['key'];
+        $this->gateway($webhookKey);
+        Http::fake(['gate.chip-in.asia/api/v1/public_key/' => Http::response(json_encode($this->publicPem))]);
+        $body = '{"id":"purchase-9","status":"paid"}';
+
+        $this->postCallback($this->sign($body), $body)->assertOk();
+
+        $this->assertSame('basic', $this->planCode());
     }
 
     public function test_key_pasted_on_one_line_still_works(): void
