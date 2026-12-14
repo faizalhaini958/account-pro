@@ -23,7 +23,7 @@
                     </tr>
                     <tr>
                         <td class="text-right font-bold" style="font-size: 14px;">Accounts Receivable Aging</td>
-                        <td class="text-right font-bold text-primary" style="font-size: 14px;">{{ now()->format('d M Y') }}</td>
+                        <td class="text-right font-bold text-primary" style="font-size: 14px;">{{ \Carbon\Carbon::parse($report['as_of'])->format('d M Y') }}</td>
                     </tr>
                 </table>
             </td>
@@ -50,51 +50,55 @@
     @php
         $categories = [
             'current' => 'Current',
-            '1_30' => '1-30 Days Overdue',
-            '31_60' => '31-60 Days Overdue',
-            '61_90' => '61-90 Days Overdue',
-            'over_90' => 'Over 90 Days Overdue',
+            '1_30' => '1-30 Days',
+            '31_60' => '31-60 Days',
+            '61_90' => '61-90 Days',
+            'over_90' => 'Over 90 Days',
         ];
     @endphp
 
-    @foreach($categories as $key => $label)
-        @if(count($report['aging'][$key] ?? []) > 0)
-            <div style="margin-top: 20px; page-break-inside: avoid;">
-                <div style="background-color: #f1f5f9; padding: 8px 10px; border: 1px solid #e2e8f0; font-size: 12px; font-weight: bold; display: flex; justify-content: space-between;">
-                    <span>{{ $label }}</span>
-                    <span>Total: RM {{ number_format($report['totals'][$key], 2) }}</span>
-                </div>
-                <table class="items-table" style="margin-top: 0;">
-                    <thead>
-                        <tr>
-                            <th width="15%">Invoice #</th>
-                            <th width="25%">Customer</th>
-                            <th width="15%">Inv Date</th>
-                            <th width="15%">Due Date</th>
-                            <th width="15%" class="text-right">Days Overdue</th>
-                            <th width="15%" class="text-right">Amount (RM)</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach($report['aging'][$key] as $invoice)
-                            <tr>
-                                <td class="text-muted">{{ $invoice['invoice_number'] }}</td>
-                                <td>{{ $invoice['customer'] }}</td>
-                                <td>{{ $invoice['date'] }}</td>
-                                <td>{{ $invoice['due_date'] }}</td>
-                                <td class="text-right">{{ $invoice['days_overdue'] }}</td>
-                                <td class="text-right amount">{{ number_format($invoice['amount'], 2) }}</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
+    {{-- G3-01: one table per customer, invoices by due date, then unapplied credits and the customer total. --}}
+    @foreach($report['customers'] as $customer)
+        <div style="margin-top: 20px; page-break-inside: avoid;">
+            <div style="background-color: #f1f5f9; padding: 8px 10px; border: 1px solid #e2e8f0; font-size: 12px; font-weight: bold;">
+                {{ $customer['name'] }} — RM {{ number_format($customer['total'], 2) }}
             </div>
-        @endif
+            <table class="items-table" style="margin-top: 0;">
+                <thead>
+                    <tr>
+                        <th width="20%">Invoice #</th>
+                        <th width="15%">Inv Date</th>
+                        <th width="15%">Due Date</th>
+                        <th width="15%" class="text-right">Days Overdue</th>
+                        <th width="15%">Bucket</th>
+                        <th width="20%" class="text-right">Outstanding (RM)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($customer['invoices'] as $invoice)
+                        <tr>
+                            <td class="text-muted">{{ $invoice['number'] }}</td>
+                            <td>{{ $invoice['date'] }}</td>
+                            <td>{{ $invoice['due_date'] }}</td>
+                            <td class="text-right">{{ $invoice['days_overdue'] }}</td>
+                            <td>{{ $categories[$invoice['bucket']] }}</td>
+                            <td class="text-right amount">{{ number_format($invoice['outstanding'], 2) }}</td>
+                        </tr>
+                    @endforeach
+                    @if($customer['unapplied'] != 0)
+                        <tr>
+                            <td colspan="5" class="text-muted">Unapplied credits (receipts or credit notes not matched to these invoices)</td>
+                            <td class="text-right amount">{{ number_format($customer['unapplied'], 2) }}</td>
+                        </tr>
+                    @endif
+                </tbody>
+            </table>
+        </div>
     @endforeach
 
-    @if($report['grand_total'] == 0)
+    @if(count($report['customers']) === 0)
         <div style="padding: 40px; text-align: center; color: #64748b; background-color: #f8fafc; border-radius: 8px; margin-top: 20px;">
-            No outstanding receivables as of {{ now()->format('d/m/Y') }}
+            No outstanding receivables as of {{ \Carbon\Carbon::parse($report['as_of'])->format('d/m/Y') }}
         </div>
     @endif
 
@@ -119,6 +123,13 @@
                         </td>
                     </tr>
                 @endforeach
+                @if($report['totals']['unapplied'] != 0)
+                    <tr>
+                        <td>Unapplied credits</td>
+                        <td class="text-right amount">{{ number_format($report['totals']['unapplied'], 2) }}</td>
+                        <td></td>
+                    </tr>
+                @endif
             </tbody>
             <tfoot>
                 <tr class="grand-total-row">

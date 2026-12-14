@@ -1,191 +1,253 @@
+import { Fragment, useState } from "react"
 import DashboardLayout from "@/Layouts/DashboardLayout"
-import { Head } from "@inertiajs/react"
+import { Head, Link, router } from "@inertiajs/react"
+import { useTranslation } from "react-i18next"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/Components/ui/card"
 import { Button } from "@/Components/ui/button"
-import { Download, FileText } from "lucide-react"
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/Components/ui/table"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/Components/ui/tabs"
+import { Input } from "@/Components/ui/input"
+import { Label } from "@/Components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/Components/ui/select"
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/Components/ui/table"
+import { ChevronDown, ChevronRight, Download, FileSpreadsheet, FileText } from "lucide-react"
+import { usePermissions } from "@/hooks/use-permissions"
 
-interface ARAgingProps {
-    report: {
-        aging: {
-            current: Array<AgingInvoice>
-            '1_30': Array<AgingInvoice>
-            '31_60': Array<AgingInvoice>
-            '61_90': Array<AgingInvoice>
-            over_90: Array<AgingInvoice>
-        }
-        totals: {
-            current: number
-            '1_30': number
-            '31_60': number
-            '61_90': number
-            over_90: number
-        }
-        grand_total: number
-    }
-}
+// G3-01: AR aging as at any date, grouped by customer (CustomerLedger). Expand a customer for its
+// invoices. "Unapplied" = receipts or credit notes not matched to an open invoice (shown as minus).
+
+const BUCKETS = ["current", "1_30", "31_60", "61_90", "over_90"] as const
+type Bucket = (typeof BUCKETS)[number]
 
 interface AgingInvoice {
-    invoice_number: string
-    customer: string
+    id: number
+    number: string
     date: string
     due_date: string
-    amount: number
+    total: number
+    outstanding: number
     days_overdue: number
+    bucket: Bucket
 }
 
-export default function ARAging({ report }: ARAgingProps) {
-    const handleExport = (format: 'pdf' | 'csv') => {
-        window.location.href = route('reports.ar-aging', { format })
+interface AgingCustomer {
+    id: number
+    name: string
+    buckets: Record<Bucket, number>
+    unapplied: number
+    total: number
+    invoices: AgingInvoice[]
+}
+
+interface Props {
+    report: {
+        as_of: string
+        customers: AgingCustomer[]
+        totals: Record<Bucket | "unapplied", number>
+        grand_total: number
+    }
+    filters: { as_of: string; customer_id: number | null }
+    customers: { id: number; name: string }[]
+}
+
+const ALL = "all"
+
+const bucketColour: Record<Bucket, string> = {
+    current: "",
+    "1_30": "text-yellow-600",
+    "31_60": "text-orange-600",
+    "61_90": "text-red-600",
+    over_90: "text-red-800",
+}
+
+export default function ARAging({ report, filters, customers }: Props) {
+    const { t } = useTranslation()
+    const { can } = usePermissions()
+    const [asOf, setAsOf] = useState(filters.as_of)
+    const [customerId, setCustomerId] = useState(filters.customer_id ? String(filters.customer_id) : ALL)
+    const [open, setOpen] = useState<Set<number>>(new Set(filters.customer_id ? [filters.customer_id] : []))
+
+    const params = (extra: Record<string, string> = {}) => ({
+        as_of: asOf,
+        ...(customerId !== ALL ? { customer_id: customerId } : {}),
+        ...extra,
+    })
+
+    const apply = () => router.get(route("reports.ar-aging"), params(), { preserveState: true, preserveScroll: true })
+    const exportAs = (format: "pdf" | "csv" | "excel") => {
+        window.location.href = route("reports.ar-aging", params({ format }))
     }
 
-    const formatCurrency = (amount: number) => {
-        return new Intl.NumberFormat('en-MY', {
-            style: 'currency',
-            currency: 'MYR',
-        }).format(amount)
-    }
+    const toggle = (id: number) =>
+        setOpen((prev) => {
+            const next = new Set(prev)
+            if (next.has(id)) next.delete(id)
+            else next.add(id)
+            return next
+        })
 
-    const renderInvoiceTable = (invoices: AgingInvoice[]) => (
-        <Table>
-            <TableHeader>
-                <TableRow>
-                    <TableHead>Invoice #</TableHead>
-                    <TableHead>Customer</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Due Date</TableHead>
-                    <TableHead className="text-right">Amount</TableHead>
-                    <TableHead className="text-right">Days Overdue</TableHead>
-                </TableRow>
-            </TableHeader>
-            <TableBody>
-                {invoices.length === 0 ? (
-                    <TableRow>
-                        <TableCell colSpan={6} className="text-center text-muted-foreground">
-                            No invoices in this category
-                        </TableCell>
-                    </TableRow>
-                ) : (
-                    invoices.map((invoice) => (
-                        <TableRow key={invoice.invoice_number}>
-                            <TableCell className="font-medium">{invoice.invoice_number}</TableCell>
-                            <TableCell>{invoice.customer}</TableCell>
-                            <TableCell>{invoice.date}</TableCell>
-                            <TableCell>{invoice.due_date}</TableCell>
-                            <TableCell className="text-right">{formatCurrency(invoice.amount)}</TableCell>
-                            <TableCell className="text-right">{invoice.days_overdue}</TableCell>
-                        </TableRow>
-                    ))
-                )}
-            </TableBody>
-        </Table>
-    )
+    const money = (amount: number) => new Intl.NumberFormat("en-MY", { style: "currency", currency: "MYR" }).format(amount)
+    const bucketLabel = (b: Bucket) => t(`arAging.bucket.${b}`)
+    const hasUnapplied = report.totals.unapplied !== 0
 
     return (
-        <DashboardLayout header="AR Aging Report">
-            <Head title="AR Aging" />
+        <DashboardLayout header={t("arAging.title")}>
+            <Head title={t("arAging.title")} />
 
-            <div className="p-6 space-y-6">
-                {/* Summary Cards */}
-                <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
-                    <Card>
-                        <CardHeader className="pb-2">
-                            <CardDescription>Current</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold">{formatCurrency(report.totals.current)}</div>
-                        </CardContent>
-                    </Card>
-                    <Card>
-                        <CardHeader className="pb-2">
-                            <CardDescription>1-30 Days</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-yellow-600">
-                                {formatCurrency(report.totals['1_30'])}
-                            </div>
-                        </CardContent>
-                    </Card>
-                    <Card>
-                        <CardHeader className="pb-2">
-                            <CardDescription>31-60 Days</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-orange-600">
-                                {formatCurrency(report.totals['31_60'])}
-                            </div>
-                        </CardContent>
-                    </Card>
-                    <Card>
-                        <CardHeader className="pb-2">
-                            <CardDescription>61-90 Days</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-red-600">
-                                {formatCurrency(report.totals['61_90'])}
-                            </div>
-                        </CardContent>
-                    </Card>
-                    <Card>
-                        <CardHeader className="pb-2">
-                            <CardDescription>Over 90 Days</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-red-800">
-                                {formatCurrency(report.totals.over_90)}
-                            </div>
-                        </CardContent>
-                    </Card>
+            <div className="space-y-6 p-6">
+                <Card>
+                    <CardContent className="flex flex-wrap items-end gap-4 pt-6">
+                        <div className="space-y-2">
+                            <Label htmlFor="as_of">{t("arAging.asOf")}</Label>
+                            <Input id="as_of" type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} className="w-44" />
+                        </div>
+                        <div className="space-y-2">
+                            <Label>{t("arAging.customer")}</Label>
+                            <Select value={customerId} onValueChange={setCustomerId}>
+                                <SelectTrigger className="w-64">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value={ALL}>{t("arAging.allCustomers")}</SelectItem>
+                                    {customers.map((c) => (
+                                        <SelectItem key={c.id} value={String(c.id)}>
+                                            {c.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <Button onClick={apply}>{t("arAging.apply")}</Button>
+                        <div className="ml-auto flex flex-wrap gap-2">
+                            <Button variant="outline" onClick={() => exportAs("pdf")}>
+                                <FileText className="mr-2 h-4 w-4" />
+                                PDF
+                            </Button>
+                            <Button variant="outline" onClick={() => exportAs("csv")}>
+                                <Download className="mr-2 h-4 w-4" />
+                                CSV
+                            </Button>
+                            {can("reports.export") && (
+                                <Button variant="outline" onClick={() => exportAs("excel")}>
+                                    <FileSpreadsheet className="mr-2 h-4 w-4" />
+                                    Excel
+                                </Button>
+                            )}
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
+                    {BUCKETS.map((b) => (
+                        <Card key={b}>
+                            <CardHeader className="pb-2">
+                                <CardDescription>{bucketLabel(b)}</CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                <div className={`text-2xl font-bold ${bucketColour[b]}`}>{money(report.totals[b])}</div>
+                            </CardContent>
+                        </Card>
+                    ))}
                     <Card className="bg-primary text-primary-foreground">
                         <CardHeader className="pb-2">
-                            <CardDescription className="text-primary-foreground/80">Total AR</CardDescription>
+                            <CardDescription className="text-primary-foreground/80">{t("arAging.totalAr")}</CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <div className="text-2xl font-bold">{formatCurrency(report.grand_total)}</div>
+                            <div className="text-2xl font-bold">{money(report.grand_total)}</div>
+                            {hasUnapplied && (
+                                <div className="text-xs text-primary-foreground/80">
+                                    {t("arAging.unapplied")}: {money(report.totals.unapplied)}
+                                </div>
+                            )}
                         </CardContent>
                     </Card>
                 </div>
 
-                {/* Export Buttons */}
-                <div className="flex gap-2">
-                    <Button variant="outline" onClick={() => handleExport('pdf')}>
-                        <FileText className="mr-2 h-4 w-4" />
-                        Export PDF
-                    </Button>
-                    <Button variant="outline" onClick={() => handleExport('csv')}>
-                        <Download className="mr-2 h-4 w-4" />
-                        Export CSV
-                    </Button>
-                </div>
-
-                {/* Detailed Breakdown */}
                 <Card>
                     <CardHeader>
-                        <CardTitle>Aging Details</CardTitle>
+                        <CardTitle>{t("arAging.byCustomer")}</CardTitle>
+                        <CardDescription>{t("arAging.byCustomerDesc", { date: report.as_of })}</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <Tabs defaultValue="current">
-                            <TabsList>
-                                <TabsTrigger value="current">Current</TabsTrigger>
-                                <TabsTrigger value="1_30">1-30 Days</TabsTrigger>
-                                <TabsTrigger value="31_60">31-60 Days</TabsTrigger>
-                                <TabsTrigger value="61_90">61-90 Days</TabsTrigger>
-                                <TabsTrigger value="over_90">Over 90 Days</TabsTrigger>
-                            </TabsList>
-                            <TabsContent value="current">{renderInvoiceTable(report.aging.current)}</TabsContent>
-                            <TabsContent value="1_30">{renderInvoiceTable(report.aging['1_30'])}</TabsContent>
-                            <TabsContent value="31_60">{renderInvoiceTable(report.aging['31_60'])}</TabsContent>
-                            <TabsContent value="61_90">{renderInvoiceTable(report.aging['61_90'])}</TabsContent>
-                            <TabsContent value="over_90">{renderInvoiceTable(report.aging.over_90)}</TabsContent>
-                        </Tabs>
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>{t("arAging.customer")}</TableHead>
+                                    {BUCKETS.map((b) => (
+                                        <TableHead key={b} className="text-right">
+                                            {bucketLabel(b)}
+                                        </TableHead>
+                                    ))}
+                                    {hasUnapplied && <TableHead className="text-right">{t("arAging.unapplied")}</TableHead>}
+                                    <TableHead className="text-right">{t("arAging.total")}</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {report.customers.length === 0 ? (
+                                    <TableRow>
+                                        <TableCell colSpan={8} className="text-center text-muted-foreground">
+                                            {t("arAging.empty")}
+                                        </TableCell>
+                                    </TableRow>
+                                ) : (
+                                    report.customers.map((c) => (
+                                        <Fragment key={c.id}>
+                                            <TableRow className="cursor-pointer" onClick={() => toggle(c.id)}>
+                                                <TableCell className="font-medium">
+                                                    <span className="flex items-center gap-1">
+                                                        {open.has(c.id) ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                                                        {c.name}
+                                                        <span className="text-xs text-muted-foreground">({c.invoices.length})</span>
+                                                    </span>
+                                                </TableCell>
+                                                {BUCKETS.map((b) => (
+                                                    <TableCell key={b} className={`text-right ${c.buckets[b] ? bucketColour[b] : "text-muted-foreground"}`}>
+                                                        {c.buckets[b] ? money(c.buckets[b]) : "—"}
+                                                    </TableCell>
+                                                ))}
+                                                {hasUnapplied && (
+                                                    <TableCell className="text-right text-muted-foreground">{c.unapplied ? money(c.unapplied) : "—"}</TableCell>
+                                                )}
+                                                <TableCell className="text-right font-semibold">{money(c.total)}</TableCell>
+                                            </TableRow>
+                                            {open.has(c.id) &&
+                                                c.invoices.map((inv) => (
+                                                    <TableRow key={`${c.id}-${inv.id}`} className="bg-muted/40 text-sm">
+                                                        <TableCell className="pl-10">
+                                                            <Link href={route("sales.invoices.show", inv.id)} className="hover:underline">
+                                                                {inv.number}
+                                                            </Link>
+                                                            <div className="text-xs text-muted-foreground">
+                                                                {t("arAging.due")} {inv.due_date}
+                                                                {inv.days_overdue > 0 && ` · ${t("arAging.daysOverdue", { days: inv.days_overdue })}`}
+                                                            </div>
+                                                        </TableCell>
+                                                        {BUCKETS.map((b) => (
+                                                            <TableCell key={b} className="text-right">
+                                                                {inv.bucket === b ? money(inv.outstanding) : ""}
+                                                            </TableCell>
+                                                        ))}
+                                                        {hasUnapplied && <TableCell />}
+                                                        <TableCell />
+                                                    </TableRow>
+                                                ))}
+                                        </Fragment>
+                                    ))
+                                )}
+                            </TableBody>
+                            {report.customers.length > 0 && (
+                                <TableFooter>
+                                    <TableRow>
+                                        <TableCell className="font-bold">{t("arAging.total")}</TableCell>
+                                        {BUCKETS.map((b) => (
+                                            <TableCell key={b} className="text-right font-bold">
+                                                {money(report.totals[b])}
+                                            </TableCell>
+                                        ))}
+                                        {hasUnapplied && <TableCell className="text-right font-bold">{money(report.totals.unapplied)}</TableCell>}
+                                        <TableCell className="text-right font-bold">{money(report.grand_total)}</TableCell>
+                                    </TableRow>
+                                </TableFooter>
+                            )}
+                        </Table>
                     </CardContent>
                 </Card>
             </div>

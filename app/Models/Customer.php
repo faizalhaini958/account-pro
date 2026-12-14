@@ -81,4 +81,22 @@ class Customer extends Model
             },
         );
     }
+
+    /** G3-01 */
+    public function invoices(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Invoice::class);
+    }
+
+    /** G3-01 */
+    public function receipts(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Receipt::class);
+    }
+
+    /** G3-01 */
+    public function creditNotes(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(CreditNote::class);
+    }
 }

@@ -148,42 +148,50 @@ class FinancialReportController extends Controller
     }
 
     /**
-     * AR Aging Report
+     * AR Aging Report (G3-01: as of any date, grouped by customer, from CustomerLedger)
      */
     public function arAging(Request $request)
     {
         $this->authorize('reports.view');
 
-        $report = $this->reportService->arAging();
+        $validated = $request->validate([
+            'as_of' => 'nullable|date|before_or_equal:'.now()->addYear()->toDateString(),
+            'customer_id' => 'nullable|integer',
+        ]);
+        $asOf = Carbon::parse($validated['as_of'] ?? now()->toDateString())->startOfDay();
+        $customer = isset($validated['customer_id']) ? \App\Models\Customer::findOrFail($validated['customer_id']) : null;
 
-        // Handle export formats
+        $report = $this->reportService->arAging($asOf, $customer);
+        $stamp = $asOf->format('Y-m-d');
+
         if ($request->input('format') === 'pdf') {
-            $pdf = $this->pdfService->generateARAging($report);
-
-            return $pdf->download('ar-aging.pdf');
+            return $this->pdfService->generateARAging($report)->download("ar-aging-{$stamp}.pdf");
         }
 
         if ($request->input('format') === 'csv') {
-            // Create CSV export for AR Aging
             $rows = [];
-            foreach ($report['aging'] as $category => $invoices) {
-                foreach ($invoices as $invoice) {
+            foreach ($report['customers'] as $row) {
+                foreach ($row['invoices'] as $invoice) {
                     $rows[] = [
-                        $invoice['invoice_number'],
-                        $invoice['customer'],
+                        $row['name'],
+                        $invoice['number'],
                         $invoice['date'],
                         $invoice['due_date'],
-                        $invoice['amount'],
+                        $invoice['total'],
+                        $invoice['outstanding'],
                         $invoice['days_overdue'],
-                        ucfirst(str_replace('_', '-', $category)),
+                        $invoice['bucket'],
                     ];
+                }
+                if ($row['unapplied'] != 0) {
+                    $rows[] = [$row['name'], 'Unapplied credits', '', '', '', $row['unapplied'], '', 'unapplied'];
                 }
             }
 
             return $this->exportService->toCSV(
                 $rows,
-                ['Invoice #', 'Customer', 'Date', 'Due Date', 'Amount', 'Days Overdue', 'Category'],
-                'ar-aging-'.now()->format('Y-m-d').'.csv'
+                ['Customer', 'Invoice #', 'Date', 'Due Date', 'Invoice Total', 'Outstanding', 'Days Overdue', 'Bucket'],
+                "ar-aging-{$stamp}.csv"
             );
         }
 
@@ -192,13 +200,15 @@ class FinancialReportController extends Controller
             $tenantName = auth()->user()->currentTenant?->name;
 
             return Excel::download(
-                new ARAgingExport([], $tenantName),
-                'ar-aging-'.now()->format('Y-m-d').'.xlsx'
+                new ARAgingExport([], $tenantName, $stamp),
+                "ar-aging-{$stamp}.xlsx"
             );
         }
 
         return Inertia::render('Reports/ARAging', [
             'report' => $report,
+            'filters' => ['as_of' => $stamp, 'customer_id' => $customer?->id],
+            'customers' => \App\Models\Customer::orderBy('name')->get(['id', 'name']),
         ]);
     }
 
