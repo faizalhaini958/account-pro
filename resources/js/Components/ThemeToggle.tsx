@@ -1,25 +1,22 @@
 import { Moon, Sun } from 'lucide-react';
 import { Button } from '@/Components/ui/button';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { useTheme } from 'next-themes';
 
 export function ThemeToggle() {
-    const [theme, setTheme] = useState<'light' | 'dark'>('light');
+    const { resolvedTheme, setTheme } = useTheme();
 
     useEffect(() => {
-        // Check localStorage and system preference on mount
-        const stored = localStorage.getItem('theme');
-        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        const initialTheme = (stored as 'light' | 'dark') || (prefersDark ? 'dark' : 'light');
-
-        setTheme(initialTheme);
-        document.documentElement.classList.toggle('dark', initialTheme === 'dark');
-    }, []);
+        // Keep preferences saved by the previous toggle when the provider has no preference yet.
+        const previousTheme = localStorage.getItem('theme');
+        if (localStorage.getItem('vite-ui-theme') === null && (previousTheme === 'light' || previousTheme === 'dark')) {
+            setTheme(previousTheme);
+        }
+        localStorage.removeItem('theme');
+    }, [setTheme]);
 
     const toggleTheme = () => {
-        const newTheme = theme === 'light' ? 'dark' : 'light';
-        setTheme(newTheme);
-        localStorage.setItem('theme', newTheme);
-        document.documentElement.classList.toggle('dark', newTheme === 'dark');
+        setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
     };
 
     return (
