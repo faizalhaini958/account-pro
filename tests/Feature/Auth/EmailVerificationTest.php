@@ -55,4 +55,46 @@ class EmailVerificationTest extends TestCase
 
         $this->assertFalse($user->fresh()->hasVerifiedEmail());
     }
+
+    public function test_email_can_be_verified_by_a_guest(): void
+    {
+        $user = User::factory()->unverified()->create();
+
+        $response = $this->get($this->verificationUrl($user));
+
+        $this->assertTrue($user->fresh()->hasVerifiedEmail());
+        $response->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
+
+    public function test_email_can_be_verified_while_another_account_is_logged_in(): void
+    {
+        $user = User::factory()->unverified()->create();
+        $other = User::factory()->create();
+
+        $response = $this->actingAs($other)->get($this->verificationUrl($user));
+
+        $this->assertTrue($user->fresh()->hasVerifiedEmail());
+        $response->assertRedirect(route('dashboard'));
+        $this->assertAuthenticatedAs($other);
+    }
+
+    public function test_email_is_not_verified_with_an_unsigned_link(): void
+    {
+        $user = User::factory()->unverified()->create();
+
+        $this->get(route('verification.verify', ['id' => $user->id, 'hash' => sha1($user->email)]))
+            ->assertForbidden();
+
+        $this->assertFalse($user->fresh()->hasVerifiedEmail());
+    }
+
+    private function verificationUrl(User $user): string
+    {
+        return URL::temporarySignedRoute(
+            'verification.verify',
+            now()->addMinutes(60),
+            ['id' => $user->id, 'hash' => sha1($user->email)]
+        );
+    }
 }
