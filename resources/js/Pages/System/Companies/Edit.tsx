@@ -10,6 +10,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/Components/ui/avatar';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/Components/ui/tabs';
 import { ArrowLeft, Camera, Loader2, FileSignature, Upload, Trash2 } from 'lucide-react';
 import { FormEventHandler, useRef, useState } from 'react';
+import { COUNTRIES, MALAYSIA_CITIES_BY_STATE, MALAYSIA_STATES } from '@/lib/address-options';
 
 interface ChartOfAccount {
     id: number;
@@ -373,7 +374,13 @@ export default function CompanyEdit({ company, coa_assets, coa_income, coa_liabi
                                                             id="city"
                                                             value={data.city}
                                                             onChange={(e) => setData('city', e.target.value)}
+                                                            list={data.country === 'Malaysia' && data.state ? 'company-city-suggestions' : undefined}
                                                         />
+                                                        {data.country === 'Malaysia' && data.state && (
+                                                            <datalist id="company-city-suggestions">
+                                                                {(MALAYSIA_CITIES_BY_STATE[data.state] || []).map((city) => <option key={city} value={city} />)}
+                                                            </datalist>
+                                                        )}
                                                         {errors.city && (
                                                             <p className="text-sm text-destructive">{errors.city}</p>
                                                         )}
@@ -381,11 +388,17 @@ export default function CompanyEdit({ company, coa_assets, coa_income, coa_liabi
 
                                                     <div className="space-y-2">
                                                         <Label htmlFor="state">State</Label>
-                                                        <Input
-                                                            id="state"
-                                                            value={data.state}
-                                                            onChange={(e) => setData('state', e.target.value)}
-                                                        />
+                                                        {data.country === 'Malaysia' ? (
+                                                            <Select value={data.state} onValueChange={(value) => setData((previous) => ({ ...previous, state: value, city: previous.state === value ? previous.city : '' }))}>
+                                                                <SelectTrigger id="state"><SelectValue placeholder="Select state" /></SelectTrigger>
+                                                                <SelectContent>
+                                                                    {data.state && !MALAYSIA_STATES.includes(data.state) && <SelectItem value={data.state}>{data.state}</SelectItem>}
+                                                                    {MALAYSIA_STATES.map((state) => <SelectItem key={state} value={state}>{state}</SelectItem>)}
+                                                                </SelectContent>
+                                                            </Select>
+                                                        ) : (
+                                                            <Input id="state" value={data.state} onChange={(e) => setData('state', e.target.value)} />
+                                                        )}
                                                         {errors.state && (
                                                             <p className="text-sm text-destructive">{errors.state}</p>
                                                         )}
@@ -394,11 +407,13 @@ export default function CompanyEdit({ company, coa_assets, coa_income, coa_liabi
 
                                                 <div className="space-y-2">
                                                     <Label htmlFor="country">Country</Label>
-                                                    <Input
-                                                        id="country"
-                                                        value={data.country}
-                                                        onChange={(e) => setData('country', e.target.value)}
-                                                    />
+                                                    <Select value={data.country} onValueChange={(value) => setData((previous) => ({ ...previous, country: value, state: previous.country === value ? previous.state : '', city: previous.country === value ? previous.city : '' }))}>
+                                                        <SelectTrigger id="country"><SelectValue placeholder="Select country" /></SelectTrigger>
+                                                        <SelectContent>
+                                                            {data.country && !COUNTRIES.includes(data.country) && <SelectItem value={data.country}>{data.country}</SelectItem>}
+                                                            {COUNTRIES.map((country) => <SelectItem key={country} value={country}>{country}</SelectItem>)}
+                                                        </SelectContent>
+                                                    </Select>
                                                     {errors.country && (
                                                         <p className="text-sm text-destructive">{errors.country}</p>
                                                     )}

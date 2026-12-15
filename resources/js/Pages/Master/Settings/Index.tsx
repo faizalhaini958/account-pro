@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useRef, useState } from "react"
 import { Loader2, Camera, PenTool, Trash2, Upload, FileSignature } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/Components/ui/avatar"
+import { COUNTRIES, MALAYSIA_CITIES_BY_STATE, MALAYSIA_STATES } from "@/lib/address-options"
 
 type GlRole = 'ar_account' | 'ap_account' | 'sales_account' | 'tax_payable' | 'inventory' | 'cogs_account' | 'sales_returns_account'
 
@@ -23,17 +24,6 @@ interface Props {
     gl_settings: Record<GlRole, string>
     payment_reminders: boolean
 }
-
-const MALAYSIA_STATES = [
-    "Johor", "Kedah", "Kelantan", "Melaka", "Negeri Sembilan",
-    "Pahang", "Perak", "Perlis", "Pulau Pinang", "Sabah",
-    "Sarawak", "Selangor", "Terengganu", "Wilayah Persekutuan Kuala Lumpur",
-    "Wilayah Persekutuan Labuan", "Wilayah Persekutuan Putrajaya"
-]
-
-const COUNTRIES = [
-    "Malaysia", "Singapore", "Indonesia", "Thailand", "Brunei", "Vietnam", "Philippines", "Other"
-]
 
 export default function Index({ tenant, coa_assets, coa_income, coa_liabilities, coa_cogs, gl_settings, payment_reminders }: Props) {
     const { t } = useTranslation()
@@ -275,24 +265,38 @@ export default function Index({ tenant, coa_assets, coa_income, coa_liabilities,
                                                             onChange={e => setData("city", e.target.value)}
                                                             placeholder="City"
                                                             required={setupRequired}
+                                                            list={data.country === 'Malaysia' && data.state ? 'settings-city-suggestions' : undefined}
                                                         />
-                                                        <Input
-                                                            value={data.state}
-                                                            onChange={e => setData("state", e.target.value)}
-                                                            placeholder="State"
-                                                            required={setupRequired}
-                                                        />
+                                                        {data.country === 'Malaysia' && data.state && (
+                                                            <datalist id="settings-city-suggestions">
+                                                                {(MALAYSIA_CITIES_BY_STATE[data.state] || []).map(city => <option key={city} value={city} />)}
+                                                            </datalist>
+                                                        )}
+                                                        {data.country === 'Malaysia' ? (
+                                                            <Select value={data.state} onValueChange={value => setData(previous => ({ ...previous, state: value, city: previous.state === value ? previous.city : '' }))} required={setupRequired}>
+                                                                <SelectTrigger aria-label="State"><SelectValue placeholder="State" /></SelectTrigger>
+                                                                <SelectContent>
+                                                                    {data.state && !MALAYSIA_STATES.includes(data.state) && <SelectItem value={data.state}>{data.state}</SelectItem>}
+                                                                    {MALAYSIA_STATES.map(state => <SelectItem key={state} value={state}>{state}</SelectItem>)}
+                                                                </SelectContent>
+                                                            </Select>
+                                                        ) : (
+                                                            <Input value={data.state} onChange={e => setData('state', e.target.value)} placeholder="State" required={setupRequired} />
+                                                        )}
                                                     </div>
                                                     {(errors.postcode || errors.city || errors.state) && (
                                                         <p className="text-sm text-red-500">
                                                             {[errors.postcode, errors.city, errors.state].filter(Boolean).join(' ')}
                                                         </p>
                                                     )}
-                                                    <Input
-                                                        value={data.country}
-                                                        onChange={e => setData("country", e.target.value)}
-                                                        placeholder="Country"
-                                                    />
+                                                    <Select value={data.country} onValueChange={value => setData(previous => ({ ...previous, country: value, state: previous.country === value ? previous.state : '', city: previous.country === value ? previous.city : '' }))}>
+                                                        <SelectTrigger aria-label="Country"><SelectValue placeholder="Country" /></SelectTrigger>
+                                                        <SelectContent>
+                                                            {data.country && !COUNTRIES.includes(data.country) && <SelectItem value={data.country}>{data.country}</SelectItem>}
+                                                            {COUNTRIES.map(country => <SelectItem key={country} value={country}>{country}</SelectItem>)}
+                                                        </SelectContent>
+                                                    </Select>
+                                                    {errors.country && <p className="text-sm text-red-500">{errors.country}</p>}
                                                 </div>
                                             </div>
 
