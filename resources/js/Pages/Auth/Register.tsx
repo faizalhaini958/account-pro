@@ -6,6 +6,7 @@ import { Card, CardContent } from '@/Components/ui/card';
 import { Badge } from '@/Components/ui/badge';
 import { Button } from '@/Components/ui/button';
 import { Input } from '@/Components/ui/input';
+import PasswordInput from '@/Components/PasswordInput';
 import { Label } from '@/Components/ui/label';
 import { Check, Building2, ArrowLeft } from 'lucide-react';
 import { RadioGroup, RadioGroupItem } from '@/Components/ui/radio-group';
@@ -258,9 +259,8 @@ export default function Register({ plans, selectedPlan }: RegisterProps) {
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                             <div className="space-y-2">
                                                 <Label htmlFor="password">{t('auth.password', 'Password')}</Label>
-                                                <Input
+                                                <PasswordInput
                                                     id="password"
-                                                    type="password"
                                                     name="password"
                                                     value={data.password}
                                                     onChange={(e) => setData('password', e.target.value)}
@@ -274,9 +274,8 @@ export default function Register({ plans, selectedPlan }: RegisterProps) {
                                                 <Label htmlFor="password_confirmation">
                                                     {t('auth.confirmPassword', 'Confirm Password')}
                                                 </Label>
-                                                <Input
+                                                <PasswordInput
                                                     id="password_confirmation"
-                                                    type="password"
                                                     name="password_confirmation"
                                                     value={data.password_confirmation}
                                                     onChange={(e) => setData('password_confirmation', e.target.value)}

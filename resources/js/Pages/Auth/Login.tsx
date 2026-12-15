@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Card, CardContent } from '@/Components/ui/card';
 import { Button } from '@/Components/ui/button';
 import { Input } from '@/Components/ui/input';
+import PasswordInput from '@/Components/PasswordInput';
 import { Label } from '@/Components/ui/label';
 import { Checkbox } from '@/Components/ui/checkbox';
 import { Building2, ArrowLeft } from 'lucide-react';
@@ -104,9 +105,8 @@ export default function Login({
 
                                         <div className="space-y-2">
                                             <Label htmlFor="password">{t('auth.password', 'Password')}</Label>
-                                            <Input
+                                            <PasswordInput
                                                 id="password"
-                                                type="password"
                                                 name="password"
                                                 value={data.password}
                                                 onChange={(e) => setData('password', e.target.value)}
