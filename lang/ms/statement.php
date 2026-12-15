@@ -27,6 +27,8 @@ return [
     'type_invoice' => 'Invois',
     'type_receipt' => 'Bayaran',
     'type_credit_note' => 'Nota kredit',
+    'type_credit_sale' => 'Jualan kredit',
+    'type_credit_payment' => 'Bayaran',
     'brought_forward' => 'Baki dibawa ke hadapan',
     'no_activity' => 'Tiada transaksi dalam tempoh ini.',
     'open_items' => 'Invois belum dibayar',

@@ -98,4 +98,26 @@ class CashTransactionPostingRuleTest extends TestCase
         $this->expectException(\RuntimeException::class);
         (new CashTransactionPostingRule($accounts))->getJournalLines($payment);
     }
+
+    public function test_credit_sale_posts_the_total_to_receivables(): void
+    {
+        $accounts = $this->createMock(GLAccountResolver::class);
+        $accounts->expects($this->never())->method('getAccount');
+        $accounts->method('getAccountId')->willReturnMap([
+            ['ar_account', 11],
+            ['sales_account', 40],
+            ['tax_payable', 21],
+        ]);
+
+        $sale = (new CashTransaction)->forceFill([
+            'type' => 'cash_sale', 'payment_method' => 'credit',
+            'amount' => 100, 'tax_amount' => 6, 'total' => 106,
+        ]);
+
+        $this->assertSame([
+            ['account_id' => 11, 'debit' => '106.00', 'credit' => 0],
+            ['account_id' => 40, 'debit' => 0, 'credit' => '100.00'],
+            ['account_id' => 21, 'debit' => 0, 'credit' => '6.00'],
+        ], (new CashTransactionPostingRule($accounts))->getJournalLines($sale));
+    }
 }

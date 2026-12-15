@@ -39,6 +39,12 @@ class CustomerStatementBuilder
             ->where('outstanding_amount', '>', 0)
             ->min('date');
 
+        // A credit cash sale (hutang) still owed counts as open too.
+        $oldestCredit = \App\Models\CashTransaction::outstandingCredit()
+            ->where('customer_id', $customer->id)
+            ->min('date');
+        $oldestOpen = collect([$oldestOpen, $oldestCredit])->filter()->min();
+
         $from = $oldestOpen
             ? CarbonImmutable::parse($oldestOpen)->startOfMonth()
             : $today->subMonthsNoOverflow(2)->startOfMonth();
@@ -55,9 +61,9 @@ class CustomerStatementBuilder
         $statement = $this->ledger->statementLines($customer, $from, $to);
         $aging = $this->ledger->aging($customer, $to)['customers'][0] ?? null;
 
-        $sum = fn (string $type, string $side) => CustomerLedger::money(array_sum(array_map(
+        $sum = fn (array $types, string $side) => CustomerLedger::money(array_sum(array_map(
             fn (array $l) => CustomerLedger::cents($l[$side]),
-            array_filter($statement['lines'], fn (array $l) => $l['type'] === $type),
+            array_filter($statement['lines'], fn (array $l) => in_array($l['type'], $types, true)),
         )));
 
         return [
@@ -68,9 +74,10 @@ class CustomerStatementBuilder
             'customer' => self::customerDetails($customer),
             'summary' => [
                 'opening' => $statement['opening'],
-                'invoiced' => $sum('invoice', 'debit'),
-                'received' => $sum('receipt', 'credit'),
-                'credited' => $sum('credit_note', 'credit'),
+                // Credit cash sales are billed like invoices; payments on them are money received.
+                'invoiced' => $sum(['invoice', 'credit_sale'], 'debit'),
+                'received' => $sum(['receipt', 'credit_payment'], 'credit'),
+                'credited' => $sum(['credit_note'], 'credit'),
                 'closing' => $statement['closing'],
             ],
             'lines' => $statement['lines'],

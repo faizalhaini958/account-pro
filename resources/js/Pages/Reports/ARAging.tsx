@@ -18,6 +18,8 @@ const BUCKETS = ["current", "1_30", "31_60", "61_90", "over_90"] as const
 type Bucket = (typeof BUCKETS)[number]
 
 interface AgingInvoice {
+    // credit_sale: a cash receipt sold on credit (hutang). Missing means invoice.
+    type?: "invoice" | "credit_sale"
     id: number
     number: string
     date: string
@@ -229,9 +231,12 @@ export default function ARAging({ report, filters, customers, demandLetters }: P
                                             </TableRow>
                                             {open.has(c.id) &&
                                                 c.invoices.map((inv) => (
-                                                    <TableRow key={`${c.id}-${inv.id}`} className="bg-muted/40 text-sm">
+                                                    <TableRow key={`${c.id}-${inv.type ?? "invoice"}-${inv.id}`} className="bg-muted/40 text-sm">
                                                         <TableCell className="pl-10">
-                                                            <Link href={route("sales.invoices.show", inv.id)} className="hover:underline">
+                                                            <Link
+                                                                href={route(inv.type === "credit_sale" ? "sales.cash-transactions.show" : "sales.invoices.show", inv.id)}
+                                                                className="hover:underline"
+                                                            >
                                                                 {inv.number}
                                                             </Link>
                                                             <div className="text-xs text-muted-foreground">

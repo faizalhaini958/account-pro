@@ -15,6 +15,7 @@ import {
     DollarSign,
     Receipt,
     PlusCircle,
+    HandCoins,
 } from "lucide-react"
 import { CreateCustomerModal } from "@/Components/Sales/CreateCustomerModal"
 import { useState } from "react"
@@ -61,6 +62,8 @@ interface CashTransaction {
     status: "draft" | "posted" | "void"
     receipt_url: string | null
     receipt_filename: string | null
+    balance_due: number
+    payment_status: "unpaid" | "partial" | "paid" | null
     customer?: { id: number; name: string }
     supplier?: { id: number; name: string }
     expense_category?: { id: number; name: string }
@@ -73,6 +76,8 @@ interface Summary {
     total_expenses: number
     today_sales: number
     today_expenses: number
+    outstanding_credit: number
+    outstanding_credit_count: number
 }
 
 interface IndexProps {
@@ -135,17 +140,23 @@ export default function Index({
         receipt: null as File | null,
     })
 
+    const isCredit = data.payment_method === "credit"
+
     // Non-cash methods must name a bank account; with only one set up, pick it for the user.
+    // A credit sale (hutang) has no money coming in yet, so it has no To Account.
     const handlePaymentMethodChange = (method: string) => {
-        const bankAccountId = method !== "cash" && !data.bank_account_id && bankAccounts.length === 1
-            ? bankAccounts[0].id.toString()
-            : data.bank_account_id
+        const bankAccountId = method === "credit"
+            ? ""
+            : method !== "cash" && !data.bank_account_id && bankAccounts.length === 1
+                ? bankAccounts[0].id.toString()
+                : data.bank_account_id
         setData({ ...data, payment_method: method, bank_account_id: bankAccountId })
     }
 
+    // Credit is only for receipts: a payment switched to falls back to cash.
     const handleTransactionTypeChange = (type: "cash_sale" | "cash_expense") => {
         setTransactionType(type)
-        setData("type", type)
+        setData({ ...data, type, payment_method: type === "cash_expense" && isCredit ? "cash" : data.payment_method })
     }
 
     const handleProductChange = (productId: string) => {
@@ -187,7 +198,7 @@ export default function Index({
                 tax_amount: d.tax_amount,
                 payment_method: d.payment_method,
             }
-            if (d.bank_account_id) payload.bank_account_id = d.bank_account_id
+            if (d.bank_account_id && d.payment_method !== "credit") payload.bank_account_id = d.bank_account_id
             if (d.reference_number) payload.reference_number = d.reference_number
             if (d.notes) payload.notes = d.notes
             if (d.type === "cash_sale") {
@@ -215,11 +226,11 @@ export default function Index({
     }
 
     // Errors for fields that have no message under them in the form.
-    const shownInline = ["date", "description", "amount"]
+    const shownInline = ["date", "description", "amount", "payment_method", "bank_account_id", "customer_id"]
     const otherErrors = Object.entries(errors as Record<string, string>).filter(([key]) => !shownInline.includes(key))
 
     const handleFilterChange = (type: string) => {
-        router.get(route("sales.cash-transactions.index"), { type: type || undefined }, { preserveState: true })
+        router.get(route("sales.cash-transactions.index"), { type: type && type !== "all" ? type : undefined }, { preserveState: true })
     }
 
     const total = data.amount + data.tax_amount
@@ -346,11 +357,21 @@ export default function Index({
                                                 <SelectItem value="cheque">{t("paymentMethods.cheque", "Cheque")}</SelectItem>
                                                 <SelectItem value="credit_card">{t("paymentMethods.creditCard", "Credit Card")}</SelectItem>
                                                 <SelectItem value="e_wallet">{t("paymentMethods.eWallet", "E-Wallet")}</SelectItem>
+                                                {transactionType === "cash_sale" && (
+                                                    <SelectItem value="credit">{t("paymentMethods.credit", "Credit (Hutang)")}</SelectItem>
+                                                )}
                                             </SelectContent>
                                         </Select>
+                                        {isCredit && (
+                                            <p className="text-xs text-muted-foreground">
+                                                {t("cashTransactions.creditHint", "The customer pays later. Record each payment on the receipt once it is confirmed.")}
+                                            </p>
+                                        )}
+                                        {errors.payment_method && <p className="text-sm text-destructive">{errors.payment_method}</p>}
                                     </div>
 
                                     {/* To Account (receipt) / From Account (payment): where the money lands or leaves */}
+                                    {!isCredit && (
                                     <div className="space-y-2">
                                         <Label>
                                             {transactionType === "cash_sale"
@@ -383,12 +404,16 @@ export default function Index({
                                         )}
                                         {errors.bank_account_id && <p className="text-sm text-destructive">{errors.bank_account_id}</p>}
                                     </div>
+                                    )}
 
                                     {/* Conditional: Customer or Supplier */}
                                     {transactionType === "cash_sale" ? (
                                         <>
                                             <div className="space-y-2">
-                                                <Label>{t("sales.customer", "Customer")} ({t("common.optional", "Optional")})</Label>
+                                                <Label>
+                                                    {t("sales.customer", "Customer")}{" "}
+                                                    {isCredit ? "*" : `(${t("common.optional", "Optional")})`}
+                                                </Label>
                                                 <Select
                                                     value={data.customer_id}
                                                     onValueChange={(v) => {
@@ -416,6 +441,7 @@ export default function Index({
                                                         ))}
                                                     </SelectContent>
                                                 </Select>
+                                                {errors.customer_id && <p className="text-sm text-destructive">{errors.customer_id}</p>}
                                             </div>
                                             <div className="space-y-2">
                                                 <Label>{t("inventory.product", "Product")} ({t("common.optional", "Optional")})</Label>
@@ -624,7 +650,7 @@ export default function Index({
                     {t("cashTransactions.summaryHint", "Jumlah ini termasuk transaksi yang menunggu pengesahan. Sahkan untuk merekod dalam buku akaun.")}
                 </p>
                 {/* Summary Cards */}
-                <div className="grid gap-4 md:grid-cols-4">
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
                     <Card>
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                             <CardTitle className="text-sm font-medium">
@@ -669,10 +695,27 @@ export default function Index({
                             <div className="text-2xl font-bold">{formatCurrency(summary.today_expenses)}</div>
                         </CardContent>
                     </Card>
+                    <Card
+                        className="cursor-pointer transition-colors hover:bg-muted/50"
+                        onClick={() => handleFilterChange("credit")}
+                    >
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">
+                                {t("cashTransactions.outstandingCredit", "Outstanding Credit")}
+                            </CardTitle>
+                            <HandCoins className="h-4 w-4 text-amber-600" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold text-amber-600">{formatCurrency(summary.outstanding_credit)}</div>
+                            <p className="text-xs text-muted-foreground">
+                                {t("cashTransactions.outstandingCreditCount", "{{count}} receipts unpaid", { count: summary.outstanding_credit_count })}
+                            </p>
+                        </CardContent>
+                    </Card>
                 </div>
 
                 {/* Filter Tabs */}
-                <Tabs defaultValue={filters.type || "all"} onValueChange={handleFilterChange}>
+                <Tabs value={filters.type || "all"} onValueChange={handleFilterChange}>
                     <TabsList>
                         <TabsTrigger value="all">{t("common.all", "All")}</TabsTrigger>
                         <TabsTrigger value="cash_sale">
@@ -682,6 +725,10 @@ export default function Index({
                         <TabsTrigger value="cash_expense">
                             <TrendingDown className="mr-2 h-4 w-4 text-red-600" />
                             {t("cashTransactions.cashExpenses", "Cash Payments")}
+                        </TabsTrigger>
+                        <TabsTrigger value="credit">
+                            <HandCoins className="mr-2 h-4 w-4 text-amber-600" />
+                            {t("cashTransactions.creditTab", "Credit (Hutang)")}
                         </TabsTrigger>
                     </TabsList>
                 </Tabs>

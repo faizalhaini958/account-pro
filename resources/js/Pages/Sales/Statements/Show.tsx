@@ -29,8 +29,10 @@ type Locale = "ms" | "en"
 type Format = "activity" | "open_items"
 
 interface Line {
-    type: "invoice" | "receipt" | "credit_note"
+    type: "invoice" | "receipt" | "credit_note" | "credit_sale" | "credit_payment"
     id: number
+    // The document to open: the credit sale for a payment collected on it. Missing on old snapshots.
+    source_id?: number
     number: string
     date: string
     due_date: string | null
@@ -73,6 +75,8 @@ const docRoute: Record<Line["type"], string> = {
     invoice: "sales.invoices.show",
     receipt: "sales.receipts.show",
     credit_note: "sales.credit-notes.edit",
+    credit_sale: "sales.cash-transactions.show",
+    credit_payment: "sales.cash-transactions.show",
 }
 
 export default function StatementShow({ customer, demandLetter, demandLettersEnabled, filters, statement, emailDefaults, deliveries }: Props) {
@@ -354,7 +358,7 @@ export default function StatementShow({ customer, demandLetter, demandLettersEna
                                             <TableCell>{formatDate(l.date)}</TableCell>
                                             <TableCell>{t(`statement.lineType.${l.type}`)}</TableCell>
                                             <TableCell>
-                                                <Link href={route(docRoute[l.type], l.id)} className="font-medium hover:underline">
+                                                <Link href={route(docRoute[l.type], l.source_id ?? l.id)} className="font-medium hover:underline">
                                                     {l.number}
                                                 </Link>
                                             </TableCell>

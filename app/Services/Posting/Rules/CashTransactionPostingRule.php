@@ -26,10 +26,14 @@ class CashTransactionPostingRule implements PostingRuleInterface
     public function getJournalLines(Model $transaction): array
     {
         /** @var CashTransaction $transaction */
-        // The To/From Account: a chosen bank account wins (cash may be banked straight away);
-        // otherwise a cash transaction goes through Cash in Hand (1101).
-        $paymentAccountId = $transaction->bankAccount?->account_id
-            ?? ($transaction->payment_method === 'cash' ? $this->accounts->getAccount('1101')?->id : null);
+        // A credit sale (hutang) is owed by the customer: it goes to Accounts Receivable and
+        // is cleared by the payments collected later (CashTransactionPaymentPostingRule).
+        // Otherwise the To/From Account: a chosen bank account wins (cash may be banked straight
+        // away); a cash transaction without one goes through Cash in Hand (1101).
+        $paymentAccountId = $transaction->isCredit() && $transaction->isCashSale()
+            ? $this->accounts->getAccountId('ar_account')
+            : ($transaction->bankAccount?->account_id
+                ?? ($transaction->payment_method === 'cash' ? $this->accounts->getAccount('1101')?->id : null));
 
         if (! $paymentAccountId) {
             throw new RuntimeException('Select a bank account linked to the chart of accounts, or configure Cash in Hand (1101).');

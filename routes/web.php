@@ -193,6 +193,8 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
         Route::post('cash-transactions/{cashTransaction}/post', [\App\Http\Controllers\Sales\CashTransactionController::class, 'post'])->middleware('permission:sales.approve')->name('cash-transactions.post');
         Route::post('cash-transactions/{cashTransaction}/void', [\App\Http\Controllers\Sales\CashTransactionController::class, 'void'])->middleware('permission:sales.approve')->name('cash-transactions.void');
         Route::post('cash-transactions/{cashTransaction}/upload-receipt', [\App\Http\Controllers\Sales\CashTransactionController::class, 'uploadReceipt'])->middleware('permission:sales.edit')->name('cash-transactions.upload-receipt');
+        Route::post('cash-transactions/{cashTransaction}/payments', [\App\Http\Controllers\Sales\CashTransactionController::class, 'storePayment'])->middleware('permission:sales.create')->name('cash-transactions.payments.store');
+        Route::post('cash-transactions/{cashTransaction}/payments/{payment}/void', [\App\Http\Controllers\Sales\CashTransactionController::class, 'voidPayment'])->middleware('permission:sales.approve')->name('cash-transactions.payments.void');
         Route::delete('cash-transactions/{cashTransaction}/remove-receipt', [\App\Http\Controllers\Sales\CashTransactionController::class, 'removeReceipt'])->middleware('permission:sales.edit')->name('cash-transactions.remove-receipt');
         Route::resource('cash-transactions', \App\Http\Controllers\Sales\CashTransactionController::class)->except(['create', 'edit'])->permissions('sales');
     });

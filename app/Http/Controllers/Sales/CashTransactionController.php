@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Sales;
 use App\Http\Controllers\Controller;
 use App\Models\BankAccount;
 use App\Models\CashTransaction;
+use App\Models\CashTransactionPayment;
 use App\Models\Customer;
 use App\Models\ExpenseCategory;
 use App\Models\Product;
 use App\Models\Supplier;
 use App\Services\ExpenseCategoryDefaults;
+use App\Services\Posting\Rules\CashTransactionPaymentPostingRule;
 use App\Services\Posting\Rules\CashTransactionPostingRule;
 use App\Services\PostingService;
 use App\Services\TenantContext;
@@ -32,8 +34,10 @@ class CashTransactionController extends Controller
             ->orderBy('date', 'desc')
             ->orderBy('id', 'desc');
 
-        // Filter by type if specified
-        if ($request->has('type') && in_array($request->type, ['cash_sale', 'cash_expense'])) {
+        // Filter by type if specified; 'credit' lists the receipts sold on credit (hutang).
+        if ($request->type === 'credit') {
+            $query->where('type', 'cash_sale')->where('payment_method', 'credit');
+        } elseif ($request->has('type') && in_array($request->type, ['cash_sale', 'cash_expense'])) {
             $query->where('type', $request->type);
         }
 
@@ -55,6 +59,9 @@ class CashTransactionController extends Controller
             'total_expenses' => CashTransaction::cashExpenses()->whereIn('status', ['draft', 'posted'])->sum('total'),
             'today_sales' => CashTransaction::cashSales()->whereIn('status', ['draft', 'posted'])->whereDate('date', today())->sum('total'),
             'today_expenses' => CashTransaction::cashExpenses()->whereIn('status', ['draft', 'posted'])->whereDate('date', today())->sum('total'),
+            // What customers still owe on confirmed credit sales (hutang).
+            'outstanding_credit' => (float) CashTransaction::outstandingCredit()->sum(DB::raw('total - amount_paid')),
+            'outstanding_credit_count' => CashTransaction::outstandingCredit()->count(),
         ];
 
         return Inertia::render('Sales/CashTransactions/Index', [
@@ -84,13 +91,13 @@ class CashTransactionController extends Controller
             'description' => 'required|string|max:255',
             'amount' => 'required|numeric|min:0.01',
             'tax_amount' => 'nullable|numeric|min:0',
-            'payment_method' => 'required|in:cash,bank_transfer,cheque,credit_card,e_wallet',
-            'bank_account_id' => 'nullable|required_unless:payment_method,cash|tenant_exists:bank_accounts,id',
+            'payment_method' => 'required|in:cash,bank_transfer,cheque,credit_card,e_wallet,credit',
+            'bank_account_id' => 'nullable|required_unless:payment_method,cash,credit|tenant_exists:bank_accounts,id',
             'reference_number' => 'nullable|string|max:100',
             'notes' => 'nullable|string',
             'receipt' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120', // 5MB max
             // For cash sales
-            'customer_id' => 'nullable|tenant_exists:customers,id',
+            'customer_id' => 'nullable|required_if:payment_method,credit|tenant_exists:customers,id',
             'product_id' => 'nullable|tenant_exists:products,id',
             'quantity' => 'nullable|numeric|min:0.01',
             // For cash expenses
@@ -98,7 +105,16 @@ class CashTransactionController extends Controller
             'expense_category_id' => 'nullable|tenant_exists:expense_categories,id',
         ], [
             'bank_account_id.required_unless' => 'Select the bank account for a non-cash payment method.',
+            'customer_id.required_if' => 'Select the customer who owes a credit sale.',
         ]);
+
+        if ($validated['payment_method'] === 'credit' && $validated['type'] !== 'cash_sale') {
+            return back()->withErrors(['payment_method' => 'Credit (hutang) is only for cash receipts.'])->withInput();
+        }
+        // A credit sale has no money coming in yet, so no To Account.
+        if ($validated['payment_method'] === 'credit') {
+            $validated['bank_account_id'] = null;
+        }
 
         $transaction = DB::transaction(function () use ($validated, $request) {
             $taxAmount = $validated['tax_amount'] ?? 0;
@@ -162,10 +178,14 @@ class CashTransactionController extends Controller
     {
         $this->authorize('sales.view');
 
-        $cashTransaction->load(['customer', 'supplier', 'expenseCategory', 'bankAccount', 'product', 'journalEntry.lines.account']);
+        $cashTransaction->load(['customer', 'supplier', 'expenseCategory', 'bankAccount', 'product', 'journalEntry.lines.account', 'payments.bankAccount']);
 
         return Inertia::render('Sales/CashTransactions/Show', [
             'transaction' => $cashTransaction,
+            // For recording a payment against a credit sale.
+            'bankAccounts' => $cashTransaction->isCredit()
+                ? BankAccount::where('is_active', true)->orderBy('bank_name')->get(['id', 'bank_name', 'name', 'account_number'])
+                : [],
         ]);
     }
 
@@ -203,19 +223,27 @@ class CashTransactionController extends Controller
             'description' => 'required|string|max:255',
             'amount' => 'required|numeric|min:0.01',
             'tax_amount' => 'nullable|numeric|min:0',
-            'payment_method' => 'required|in:cash,bank_transfer,cheque,credit_card,e_wallet',
-            'bank_account_id' => 'nullable|required_unless:payment_method,cash|tenant_exists:bank_accounts,id',
+            'payment_method' => 'required|in:cash,bank_transfer,cheque,credit_card,e_wallet,credit',
+            'bank_account_id' => 'nullable|required_unless:payment_method,cash,credit|tenant_exists:bank_accounts,id',
             'reference_number' => 'nullable|string|max:100',
             'notes' => 'nullable|string',
             'receipt' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
-            'customer_id' => 'nullable|tenant_exists:customers,id',
+            'customer_id' => 'nullable|required_if:payment_method,credit|tenant_exists:customers,id',
             'product_id' => 'nullable|tenant_exists:products,id',
             'quantity' => 'nullable|numeric|min:0.01',
             'supplier_id' => 'nullable|tenant_exists:suppliers,id',
             'expense_category_id' => 'nullable|tenant_exists:expense_categories,id',
         ], [
             'bank_account_id.required_unless' => 'Select the bank account for a non-cash payment method.',
+            'customer_id.required_if' => 'Select the customer who owes a credit sale.',
         ]);
+
+        if ($validated['payment_method'] === 'credit' && ! $cashTransaction->isCashSale()) {
+            return back()->withErrors(['payment_method' => 'Credit (hutang) is only for cash receipts.']);
+        }
+        if ($validated['payment_method'] === 'credit') {
+            $validated['bank_account_id'] = null;
+        }
 
         DB::transaction(function () use ($validated, $request, $cashTransaction) {
             $taxAmount = $validated['tax_amount'] ?? 0;
@@ -384,6 +412,9 @@ class CashTransactionController extends Controller
                 if ($transaction->status === 'void') {
                     throw new \RuntimeException('Transaction is already voided.');
                 }
+                if ($transaction->payments()->where('status', 'posted')->exists()) {
+                    throw new \RuntimeException('Void the payments collected on this credit sale first.');
+                }
 
                 if ($transaction->status === 'posted' && $transaction->journalEntry) {
                     $postingService->reverse($transaction->journalEntry, 'Cash transaction voided', false);
@@ -401,5 +432,87 @@ class CashTransactionController extends Controller
         }
 
         return back()->with('success', 'Transaction voided successfully.');
+    }
+
+    /**
+     * Record money collected against a confirmed credit sale (hutang).
+     */
+    public function storePayment(Request $request, CashTransaction $cashTransaction, PostingService $postingService, CashTransactionPaymentPostingRule $rule)
+    {
+        $this->authorize('sales.create');
+
+        $validated = $request->validate([
+            'date' => 'required|date_format:Y-m-d',
+            'amount' => 'required|numeric|min:0.01',
+            'payment_method' => 'required|in:cash,bank_transfer,cheque,credit_card,e_wallet',
+            'bank_account_id' => 'nullable|required_unless:payment_method,cash|tenant_exists:bank_accounts,id',
+            'reference_number' => 'nullable|string|max:100',
+            'notes' => 'nullable|string',
+        ], [
+            'bank_account_id.required_unless' => 'Select the bank account for a non-cash payment method.',
+        ]);
+
+        try {
+            DB::transaction(function () use ($validated, $cashTransaction, $postingService, $rule) {
+                $sale = CashTransaction::whereKey($cashTransaction->id)->lockForUpdate()->firstOrFail();
+                if (! $sale->isCredit() || ! $sale->isCashSale() || $sale->status !== 'posted') {
+                    throw new \RuntimeException('Payments can only be recorded on a confirmed credit sale.');
+                }
+
+                $amount = round((float) $validated['amount'], 2);
+                if ($amount > $sale->balance_due) {
+                    throw new \RuntimeException('The payment is more than the balance owed ('.number_format($sale->balance_due, 2).').');
+                }
+
+                $payment = $sale->payments()->create([
+                    'tenant_id' => $sale->tenant_id,
+                    'date' => $validated['date'],
+                    'amount' => $amount,
+                    'payment_method' => $validated['payment_method'],
+                    'bank_account_id' => $validated['bank_account_id'] ?? null,
+                    'reference_number' => $validated['reference_number'] ?? null,
+                    'notes' => $validated['notes'] ?? null,
+                    'status' => 'posted',
+                ]);
+                $payment->load(['bankAccount', 'cashTransaction.customer']);
+
+                $entry = $postingService->post($payment, $rule);
+                $payment->update(['journal_entry_id' => $entry->id]);
+                $sale->update(['amount_paid' => round((float) $sale->amount_paid + $amount, 2)]);
+            });
+        } catch (\RuntimeException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
+
+        return back()->with('success', 'Payment recorded.');
+    }
+
+    /**
+     * Void a payment collected on a credit sale: reverse its entry and owe the amount again.
+     */
+    public function voidPayment(CashTransaction $cashTransaction, CashTransactionPayment $payment, PostingService $postingService)
+    {
+        $this->authorize('sales.edit');
+        abort_unless($payment->cash_transaction_id === $cashTransaction->id, 404);
+
+        try {
+            DB::transaction(function () use ($cashTransaction, $payment, $postingService) {
+                $sale = CashTransaction::whereKey($cashTransaction->id)->lockForUpdate()->firstOrFail();
+                $payment = CashTransactionPayment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+                if ($payment->status === 'void') {
+                    throw new \RuntimeException('Payment is already voided.');
+                }
+
+                if ($payment->journalEntry) {
+                    $postingService->reverse($payment->journalEntry, 'Credit payment voided', false);
+                }
+                $payment->update(['status' => 'void']);
+                $sale->update(['amount_paid' => max(0, round((float) $sale->amount_paid - (float) $payment->amount, 2))]);
+            });
+        } catch (\RuntimeException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
+
+        return back()->with('success', 'Payment voided.');
     }
 }

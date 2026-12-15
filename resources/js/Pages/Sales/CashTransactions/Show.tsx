@@ -21,7 +21,26 @@ import {
     Tag,
     Receipt,
     Download,
+    HandCoins,
+    Plus,
 } from "lucide-react"
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/Components/ui/dialog"
+import { Input } from "@/Components/ui/input"
+import { Label } from "@/Components/ui/label"
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/Components/ui/select"
 import { formatCurrency } from "@/lib/format"
 import { format } from "date-fns"
 import { useState } from "react"
@@ -42,6 +61,10 @@ interface CashTransaction {
     status: "draft" | "posted" | "void"
     receipt_url: string | null
     receipt_filename: string | null
+    amount_paid: number
+    balance_due: number
+    payment_status: "unpaid" | "partial" | "paid" | null
+    payments?: CreditPayment[]
     created_at: string
     updated_at: string
     customer?: { id: number; name: string; email?: string }
@@ -61,9 +84,31 @@ interface CashTransaction {
     }
 }
 
+interface BankAccount {
+    id: number
+    bank_name: string
+    name: string
+    account_number: string
+}
+
+interface CreditPayment {
+    id: number
+    date: string
+    amount: number
+    payment_method: string
+    reference_number: string | null
+    notes: string | null
+    status: "posted" | "void"
+    bank_account?: BankAccount | null
+}
+
 interface ShowProps {
     transaction: CashTransaction
+    bankAccounts: BankAccount[]
 }
+
+// Select value standing for "no bank account": the money goes through Cash in Hand (1101).
+const CASH_IN_HAND = "_cash_in_hand_"
 
 const getStatusBadge = (status: string, t: (key: string, fallback: string) => string) => {
     switch (status) {
@@ -83,11 +128,14 @@ const formatPaymentMethod = (method: string) => {
         .join(" ")
 }
 
-export default function Show({ transaction }: ShowProps) {
+export default function Show({ transaction, bankAccounts }: ShowProps) {
     const { t } = useTranslation()
     const { can } = usePermissions()
     const [uploading, setUploading] = useState(false)
     const isSale = transaction.type === "cash_sale"
+    const isCredit = isSale && transaction.payment_method === "credit"
+    const paymentMethodLabel = (method: string) =>
+        method === "credit" ? t("paymentMethods.credit", "Credit (Hutang)") : formatPaymentMethod(method)
 
     const handlePost = () => {
         router.post(route("sales.cash-transactions.post", transaction.id))
@@ -209,7 +257,7 @@ export default function Show({ transaction }: ShowProps) {
                                     <CreditCard className="h-5 w-5 text-muted-foreground" />
                                     <div>
                                         <p className="text-sm text-muted-foreground">{t("common.paymentMethod", "Payment Method")}</p>
-                                        <p className="font-medium">{formatPaymentMethod(transaction.payment_method)}</p>
+                                        <p className="font-medium">{paymentMethodLabel(transaction.payment_method)}</p>
                                     </div>
                                 </div>
 
@@ -293,6 +341,7 @@ export default function Show({ transaction }: ShowProps) {
 
                     {/* Amount Summary */}
                     <div className="space-y-6">
+                        {isCredit && <CreditPaymentsCard transaction={transaction} bankAccounts={bankAccounts} />}
                         <Card>
                             <CardHeader>
                                 <CardTitle>{t("common.amount", "Amount")}</CardTitle>
@@ -423,5 +472,212 @@ export default function Show({ transaction }: ShowProps) {
                 )}
             </div>
         </DashboardLayout>
+    )
+}
+
+// Credit sale (hutang): what is owed, what was collected, and a way to record the next payment.
+function CreditPaymentsCard({ transaction, bankAccounts }: { transaction: CashTransaction; bankAccounts: BankAccount[] }) {
+    const { t } = useTranslation()
+    const { can } = usePermissions()
+    const [open, setOpen] = useState(false)
+    const payments = transaction.payments ?? []
+    const canCollect = transaction.status === "posted" && transaction.balance_due > 0 && can("sales.create")
+
+    const { data, setData, post, processing, errors, reset, transform } = useForm({
+        date: format(new Date(), "yyyy-MM-dd"),
+        amount: Number(transaction.balance_due),
+        payment_method: "cash",
+        bank_account_id: "",
+        reference_number: "",
+        notes: "",
+    })
+
+    const openDialog = () => {
+        reset()
+        setData({
+            date: format(new Date(), "yyyy-MM-dd"),
+            amount: Number(transaction.balance_due),
+            payment_method: "cash",
+            bank_account_id: "",
+            reference_number: "",
+            notes: "",
+        })
+        setOpen(true)
+    }
+
+    const handlePaymentMethodChange = (method: string) => {
+        const bankAccountId = method !== "cash" && !data.bank_account_id && bankAccounts.length === 1
+            ? bankAccounts[0].id.toString()
+            : data.bank_account_id
+        setData({ ...data, payment_method: method, bank_account_id: bankAccountId })
+    }
+
+    const submit = (e: React.FormEvent) => {
+        e.preventDefault()
+        if (processing) return
+        transform((d) => {
+            const payload: Record<string, unknown> = { date: d.date, amount: d.amount, payment_method: d.payment_method }
+            if (d.bank_account_id) payload.bank_account_id = d.bank_account_id
+            if (d.reference_number) payload.reference_number = d.reference_number
+            if (d.notes) payload.notes = d.notes
+            return payload as typeof d
+        })
+        post(route("sales.cash-transactions.payments.store", transaction.id), {
+            preserveScroll: true,
+            onSuccess: () => setOpen(false),
+        })
+    }
+
+    const voidPayment = (payment: CreditPayment) => {
+        if (confirm(t("cashTransactions.voidPaymentConfirm", "Void this payment? The amount will be owed again."))) {
+            router.post(route("sales.cash-transactions.payments.void", [transaction.id, payment.id]), {}, { preserveScroll: true })
+        }
+    }
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                    <HandCoins className="h-5 w-5 text-amber-600" />
+                    {t("cashTransactions.creditPayments", "Credit Payments")}
+                </CardTitle>
+                <CardDescription>
+                    {transaction.status === "draft"
+                        ? t("cashTransactions.creditConfirmFirst", "Confirm the sale before recording payments.")
+                        : transaction.payment_status === "paid"
+                            ? t("cashTransactions.creditPaidInFull", "Paid in full.")
+                            : t("cashTransactions.creditOwed", "The customer still owes the balance below.")}
+                </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+                <div className="flex justify-between">
+                    <span className="text-muted-foreground">{t("cashTransactions.amountPaid", "Paid")}</span>
+                    <span>{formatCurrency(transaction.amount_paid)}</span>
+                </div>
+                <div className="flex justify-between border-t pt-3">
+                    <span className="font-semibold">{t("cashTransactions.balanceDue", "Balance due")}</span>
+                    <span className={`text-xl font-bold ${transaction.balance_due > 0 ? "text-amber-600" : "text-green-600"}`}>
+                        {formatCurrency(transaction.balance_due)}
+                    </span>
+                </div>
+
+                {payments.length > 0 && (
+                    <ul className="divide-y border-t">
+                        {payments.map((payment) => (
+                            <li key={payment.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+                                <div className={payment.status === "void" ? "text-muted-foreground line-through" : ""}>
+                                    <div className="font-medium">{formatCurrency(payment.amount)}</div>
+                                    <div className="text-xs text-muted-foreground">
+                                        {format(new Date(payment.date), "dd MMM yyyy")} · {formatPaymentMethod(payment.payment_method)}
+                                        {payment.reference_number ? ` · ${payment.reference_number}` : ""}
+                                    </div>
+                                </div>
+                                {payment.status === "void" ? (
+                                    <Badge variant="destructive">{t("cashTransactions.cancelled", "Cancelled")}</Badge>
+                                ) : can("sales.approve") && (
+                                    <Button variant="ghost" size="icon" onClick={() => voidPayment(payment)} title={t("common.void", "Void")}>
+                                        <XCircle className="h-4 w-4 text-destructive" />
+                                    </Button>
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                )}
+
+                {canCollect && (
+                    <Button className="w-full" onClick={openDialog}>
+                        <Plus className="mr-2 h-4 w-4" />
+                        {t("cashTransactions.recordPayment", "Record payment")}
+                    </Button>
+                )}
+            </CardContent>
+
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent className="max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>{t("cashTransactions.recordPayment", "Record payment")}</DialogTitle>
+                        <DialogDescription>
+                            {t("cashTransactions.recordPaymentHint", "Money the customer paid towards this credit sale.")}{" "}
+                            {t("cashTransactions.balanceDue", "Balance due")}: {formatCurrency(transaction.balance_due)}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={submit} className="space-y-4">
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                                <Label>{t("common.date", "Date")}</Label>
+                                <Input type="date" value={data.date} onChange={(e) => setData("date", e.target.value)} required />
+                                {errors.date && <p className="text-sm text-destructive">{errors.date}</p>}
+                            </div>
+                            <div className="space-y-2">
+                                <Label>{t("common.amount", "Amount")} *</Label>
+                                <Input
+                                    type="number"
+                                    step="0.01"
+                                    min="0.01"
+                                    max={transaction.balance_due}
+                                    value={data.amount}
+                                    onChange={(e) => setData("amount", parseFloat(e.target.value) || 0)}
+                                    required
+                                />
+                                {errors.amount && <p className="text-sm text-destructive">{errors.amount}</p>}
+                            </div>
+                        </div>
+                        <div className="space-y-2">
+                            <Label>{t("common.paymentMethod", "Payment Method")}</Label>
+                            <Select value={data.payment_method} onValueChange={handlePaymentMethodChange}>
+                                <SelectTrigger>
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="cash">{t("paymentMethods.cash", "Cash")}</SelectItem>
+                                    <SelectItem value="bank_transfer">{t("paymentMethods.bankTransfer", "Bank Transfer")}</SelectItem>
+                                    <SelectItem value="cheque">{t("paymentMethods.cheque", "Cheque")}</SelectItem>
+                                    <SelectItem value="credit_card">{t("paymentMethods.creditCard", "Credit Card")}</SelectItem>
+                                    <SelectItem value="e_wallet">{t("paymentMethods.eWallet", "E-Wallet")}</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="space-y-2">
+                            <Label>
+                                {t("cashTransactions.toAccount", "To Account")}
+                                {data.payment_method !== "cash" && " *"}
+                            </Label>
+                            <Select
+                                value={data.bank_account_id || (data.payment_method === "cash" ? CASH_IN_HAND : "")}
+                                onValueChange={(v) => setData("bank_account_id", v === CASH_IN_HAND ? "" : v)}
+                            >
+                                <SelectTrigger>
+                                    <SelectValue placeholder={t("accounting.selectBankAccount", "Select bank account")} />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {data.payment_method === "cash" && (
+                                        <SelectItem value={CASH_IN_HAND}>{t("cashTransactions.cashInHand", "Cash in Hand")}</SelectItem>
+                                    )}
+                                    {bankAccounts.map((account) => (
+                                        <SelectItem key={account.id} value={account.id.toString()}>
+                                            {account.name || account.bank_name} · {account.bank_name} {account.account_number}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            {errors.bank_account_id && <p className="text-sm text-destructive">{errors.bank_account_id}</p>}
+                        </div>
+                        <div className="space-y-2">
+                            <Label>{t("common.referenceNumber", "Reference Number")}</Label>
+                            <Input value={data.reference_number} onChange={(e) => setData("reference_number", e.target.value)} />
+                        </div>
+                        <DialogFooter>
+                            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                                {t("common.cancel", "Cancel")}
+                            </Button>
+                            <Button type="submit" disabled={processing}>
+                                {processing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                {t("cashTransactions.recordPayment", "Record payment")}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+        </Card>
     )
 }

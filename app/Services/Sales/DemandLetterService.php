@@ -75,7 +75,11 @@ class DemandLetterService
             'days_overdue' => $i['days_overdue'],
             'eligible' => $i['days_overdue'] > 0,
             'suggested' => $i['days_overdue'] >= $minDays,
-        ], $row['invoices'] ?? []);
+        ], array_values(array_filter(
+            $row['invoices'] ?? [],
+            // A demand letter cites invoices; credit cash sales still count in the balance.
+            fn (array $i) => ($i['type'] ?? 'invoice') === 'invoice',
+        )));
 
         $refusals = [];
         if ($customer->in_dispute) {

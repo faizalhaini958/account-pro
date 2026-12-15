@@ -216,6 +216,7 @@ class BankAccountController extends Controller
         'payment_vouchers' => 'payment vouchers',
         'expenses' => 'expenses',
         'cash_transactions' => 'cash transactions',
+        'cash_transaction_payments' => 'credit payments',
         'bank_statements' => 'bank statements',
         'bank_reconciliations' => 'bank reconciliations',
     ];

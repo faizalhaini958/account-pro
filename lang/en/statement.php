@@ -27,6 +27,8 @@ return [
     'type_invoice' => 'Invoice',
     'type_receipt' => 'Payment',
     'type_credit_note' => 'Credit note',
+    'type_credit_sale' => 'Credit sale',
+    'type_credit_payment' => 'Payment',
     'brought_forward' => 'Balance brought forward',
     'no_activity' => 'No transactions in this period.',
     'open_items' => 'Open invoices',

@@ -30,6 +30,8 @@ interface CashTransaction {
     status: "draft" | "posted" | "void"
     receipt_url: string | null
     receipt_filename: string | null
+    balance_due: number
+    payment_status: "unpaid" | "partial" | "paid" | null
     customer?: { id: number; name: string }
     supplier?: { id: number; name: string }
     expense_category?: { id: number; name: string }
@@ -68,6 +70,36 @@ const TypeBadge = ({ type }: { type: string }) => {
             <TrendingDown className="mr-1 h-3 w-3" />
             {t("cashTransactions.cashExpense", "Cash Payment")}
         </Badge>
+    )
+}
+
+// A credit sale (hutang): how much is still owed, or Paid once collected in full.
+const PaymentCell = ({ tx }: { tx: CashTransaction }) => {
+    const { t } = useTranslation()
+    if (tx.payment_method !== "credit") {
+        return <>{formatPaymentMethod(tx.payment_method)}</>
+    }
+    const badge =
+        tx.status === "void" ? null
+        : tx.payment_status === "paid" ? (
+            <Badge className="bg-green-100 text-green-800 hover:bg-green-100">{t("cashTransactions.creditPaid", "Paid")}</Badge>
+        ) : tx.payment_status === "partial" ? (
+            <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">{t("cashTransactions.creditPartial", "Partly paid")}</Badge>
+        ) : (
+            <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">{t("cashTransactions.creditUnpaid", "Unpaid")}</Badge>
+        )
+    return (
+        <div className="space-y-1">
+            <div className="flex items-center gap-2">
+                {t("paymentMethods.credit", "Credit (Hutang)")}
+                {badge}
+            </div>
+            {tx.status !== "void" && tx.balance_due > 0 && (
+                <div className="text-xs text-muted-foreground">
+                    {t("cashTransactions.balanceDue", "Balance due")}: {formatCurrency(tx.balance_due)}
+                </div>
+            )}
+        </div>
     )
 }
 
@@ -127,7 +159,7 @@ export const columns: ColumnDef<CashTransaction>[] = [
     {
         accessorKey: "payment_method",
         header: "Payment",
-        cell: ({ row }) => formatPaymentMethod(row.getValue("payment_method")),
+        cell: ({ row }) => <PaymentCell tx={row.original} />,
     },
     {
         accessorKey: "total",

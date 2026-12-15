@@ -2,6 +2,8 @@
 
 namespace App\Services\Sales;
 
+use App\Models\CashTransaction;
+use App\Models\CashTransactionPayment;
 use App\Models\CreditNote;
 use App\Models\Customer;
 use App\Models\Invoice;
@@ -21,6 +23,8 @@ use Illuminate\Support\Collection;
  *   posted credit notes dated ≤ D (never below 0).
  * - Status is read as it is now: a receipt or invoice voided after D is treated as void on D too.
  *   Statements are regenerated from current data, so a re-run shows the corrected figures.
+ * - Cash receipts sold on credit (hutang) count like invoices due on their own date: a confirmed
+ *   credit sale is owed, and each non-void payment collected on it reduces what is owed.
  * - Customer opening balances entered only in the GL are not here (same as AR aging before G3-01).
  * - All sums are in integer cents (bcmath on the decimal strings); floats only on the way out.
  */
@@ -80,6 +84,26 @@ class CustomerLedger
                     'due_date' => null, 'reference' => $r->reference_number,
                     'debit' => 0, 'credit' => self::cents($r->amount), 'order' => 2,
                 ]))
+            ->concat($this->creditSales()->where('customer_id', $customer->id)
+                ->whereDate('date', '>=', $from)->whereDate('date', '<=', $to)
+                ->get(['id', 'number', 'date', 'total', 'reference_number'])
+                ->map(fn (CashTransaction $c) => [
+                    'type' => 'credit_sale', 'id' => $c->id, 'number' => $c->number, 'date' => $c->date,
+                    'due_date' => $c->date->toDateString(), 'reference' => $c->reference_number,
+                    'debit' => self::cents($c->total), 'credit' => 0, 'order' => 0,
+                ]))
+            ->concat($this->creditPayments([$customer->id])
+                ->whereDate('cash_transaction_payments.date', '>=', $from)->whereDate('cash_transaction_payments.date', '<=', $to)
+                ->with('cashTransaction:id,number')
+                ->get(['cash_transaction_payments.id', 'cash_transaction_payments.date', 'cash_transaction_payments.amount',
+                    'cash_transaction_payments.reference_number', 'cash_transaction_payments.cash_transaction_id'])
+                ->map(fn (CashTransactionPayment $p) => [
+                    // A payment has no number of its own: it is shown under its sale's number.
+                    'type' => 'credit_payment', 'id' => $p->id, 'source_id' => $p->cash_transaction_id,
+                    'number' => $p->cashTransaction?->number, 'date' => $p->date,
+                    'due_date' => null, 'reference' => $p->reference_number,
+                    'debit' => 0, 'credit' => self::cents($p->amount), 'order' => 2,
+                ]))
             ->sortBy(fn (array $l) => sprintf('%s-%d-%012d', $l['date']->toDateString(), $l['order'], $l['id']))
             ->values();
 
@@ -94,6 +118,7 @@ class CustomerLedger
             $out[] = [
                 'type' => $line['type'],
                 'id' => $line['id'],
+                'source_id' => $line['source_id'] ?? $line['id'],
                 'number' => $line['number'],
                 'date' => $line['date']->toDateString(),
                 'due_date' => $line['due_date'],
@@ -137,7 +162,14 @@ class CustomerLedger
         $allocated = $this->allocatedCents($ids, $asOf);
         $credited = $this->linkedCreditCents($ids, $asOf);
 
+        $creditSales = $this->creditSales()
+            ->whereDate('date', '<=', $asOf)
+            ->when($only, fn ($q) => $q->where('customer_id', $only->id))
+            ->get(['id', 'customer_id', 'number', 'date', 'total']);
+        $collected = $this->collectedCents($creditSales->pluck('id')->all(), $asOf);
+
         $customerIds = $only ? [$only->id] : $invoices->pluck('customer_id')
+            ->merge($creditSales->pluck('customer_id'))
             ->merge($this->customersWithCredits($asOf))
             ->unique()->values()->all();
         $balances = $this->balanceCentsByCustomer($customerIds, $asOf);
@@ -155,6 +187,7 @@ class CustomerLedger
             $bucket = self::bucketFor($daysOverdue);
 
             $byCustomer[$invoice->customer_id][] = [
+                'type' => 'invoice',
                 'id' => $invoice->id,
                 'number' => $invoice->number,
                 'date' => $invoice->date->toDateString(),
@@ -163,6 +196,29 @@ class CustomerLedger
                 'outstanding' => $outstanding,
                 'days_overdue' => max(0, $daysOverdue),
                 'bucket' => $bucket,
+            ];
+        }
+
+        // A credit sale has no terms: it is due on the day of the sale.
+        foreach ($creditSales as $sale) {
+            $outstanding = max(0, self::cents($sale->total) - ($collected[$sale->id] ?? 0));
+            if ($outstanding === 0) {
+                continue;
+            }
+
+            $due = CarbonImmutable::instance($sale->date)->startOfDay();
+            $daysOverdue = (int) $due->diffInDays($asOf, false);
+
+            $byCustomer[$sale->customer_id][] = [
+                'type' => 'credit_sale',
+                'id' => $sale->id,
+                'number' => $sale->number,
+                'date' => $due->toDateString(),
+                'due_date' => $due->toDateString(),
+                'total' => self::cents($sale->total),
+                'outstanding' => $outstanding,
+                'days_overdue' => max(0, $daysOverdue),
+                'bucket' => self::bucketFor($daysOverdue),
             ];
         }
 
@@ -186,7 +242,7 @@ class CustomerLedger
             }
             $totals['unapplied'] += $unapplied;
 
-            usort($lines, fn ($a, $b) => [$a['due_date'], $a['id']] <=> [$b['due_date'], $b['id']]);
+            usort($lines, fn ($a, $b) => [$a['due_date'], $a['type'], $a['id']] <=> [$b['due_date'], $b['type'], $b['id']]);
 
             $rows[] = [
                 'id' => $customerId,
@@ -261,10 +317,17 @@ class CustomerLedger
         $invoiced = $sum(Invoice::issued(), 'total');
         $received = $sum(Receipt::where('status', '!=', 'void'), 'amount');
         $credited = $sum(CreditNote::where('status', 'posted'), 'total');
+        $soldOnCredit = $sum($this->creditSales(), 'total');
+        $collected = $this->creditPayments($customerIds)
+            ->whereDate('cash_transaction_payments.date', '<=', $date)
+            ->groupBy('cash_transactions.customer_id')
+            ->selectRaw('cash_transactions.customer_id, SUM(cash_transaction_payments.amount) as amount')
+            ->pluck('amount', 'customer_id');
 
         $out = [];
         foreach ($customerIds as $id) {
-            $out[$id] = self::cents($invoiced[$id] ?? 0) - self::cents($received[$id] ?? 0) - self::cents($credited[$id] ?? 0);
+            $out[$id] = self::cents($invoiced[$id] ?? 0) + self::cents($soldOnCredit[$id] ?? 0)
+                - self::cents($received[$id] ?? 0) - self::cents($credited[$id] ?? 0) - self::cents($collected[$id] ?? 0);
         }
 
         return $out;
@@ -299,6 +362,44 @@ class CustomerLedger
             ->groupBy('invoice_id')
             ->selectRaw('invoice_id, SUM(total) as amount')
             ->pluck('amount', 'invoice_id')
+            ->map(fn ($v) => self::cents($v))
+            ->all();
+    }
+
+    /** Confirmed cash receipts sold on credit (hutang) to a named customer. */
+    private function creditSales()
+    {
+        return CashTransaction::query()
+            ->where('type', 'cash_sale')
+            ->where('payment_method', 'credit')
+            ->where('status', 'posted')
+            ->whereNotNull('customer_id');
+    }
+
+    /** Non-void payments collected on confirmed credit sales of these customers (joined to the sale). */
+    private function creditPayments(array $customerIds)
+    {
+        return CashTransactionPayment::query()
+            ->join('cash_transactions', 'cash_transactions.id', '=', 'cash_transaction_payments.cash_transaction_id')
+            ->where('cash_transaction_payments.status', 'posted')
+            ->where('cash_transactions.status', 'posted')
+            ->whereNull('cash_transactions.deleted_at')
+            ->whereIn('cash_transactions.customer_id', $customerIds);
+    }
+
+    /** @return array<int, int> credit sale id => cents collected by payments dated ≤ $date */
+    private function collectedCents(array $saleIds, CarbonInterface $date): array
+    {
+        if (! $saleIds) {
+            return [];
+        }
+
+        return CashTransactionPayment::whereIn('cash_transaction_id', $saleIds)
+            ->where('status', 'posted')
+            ->whereDate('date', '<=', $date)
+            ->groupBy('cash_transaction_id')
+            ->selectRaw('cash_transaction_id, SUM(amount) as amount')
+            ->pluck('amount', 'cash_transaction_id')
             ->map(fn ($v) => self::cents($v))
             ->all();
     }
