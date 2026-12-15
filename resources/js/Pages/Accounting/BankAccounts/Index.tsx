@@ -215,7 +215,7 @@ export default function BankAccountsIndex({ bankAccounts, chartOfAccounts }: Ban
                                             id="name"
                                             value={data.name}
                                             onChange={(e) => setData('name', e.target.value)}
-                                            placeholder="e.g., Main Operating Account"
+                                            placeholder="e.g., Main Current Account"
                                             required
                                         />
                                         {errors.name && <p className="text-sm text-red-600 mt-1">{errors.name}</p>}

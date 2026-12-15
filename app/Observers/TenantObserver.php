@@ -40,7 +40,7 @@ class TenantObserver
             // Current Assets (1100-1199)
             ['code' => '1100', 'name' => 'Current Assets', 'type' => 'asset', 'subtype' => 'current_asset', 'is_system' => true],
             ['code' => '1101', 'name' => 'Cash in Hand', 'type' => 'asset', 'subtype' => 'cash', 'is_system' => false],
-            ['code' => '1102', 'name' => 'Cash at Bank - Operating Account', 'type' => 'asset', 'subtype' => 'bank', 'is_system' => false],
+            ['code' => '1102', 'name' => 'Cash at Bank - Current Account', 'type' => 'asset', 'subtype' => 'bank', 'is_system' => false],
             ['code' => '1103', 'name' => 'Cash at Bank - Savings Account', 'type' => 'asset', 'subtype' => 'bank', 'is_system' => false],
             ['code' => '1110', 'name' => 'Accounts Receivable', 'type' => 'asset', 'subtype' => 'receivable', 'is_system' => true],
             ['code' => '1120', 'name' => 'Inventory', 'type' => 'asset', 'subtype' => 'inventory', 'is_system' => false],
