@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CashTransaction;
 use App\Models\Invoice;
 use App\Models\Product;
 use App\Models\PurchaseInvoice;
@@ -16,19 +17,21 @@ class DashboardController extends Controller
         $startOfMonth = Carbon::now()->startOfMonth();
         $endOfMonth = Carbon::now()->endOfMonth();
 
+        // Sales are issued invoices plus confirmed cash receipts (paid on the spot or on credit).
+        // Drafts are not sales yet.
+        $cashSales = fn () => CashTransaction::cashSales()->where('status', 'posted');
+
         // 1. Sales Today
-        $salesToday = Invoice::whereDate('date', $today)
-            ->where('status', '!=', 'void')
-            ->sum('total');
+        $salesToday = (float) Invoice::issued()->whereDate('date', $today)->sum('total')
+            + (float) $cashSales()->whereDate('date', $today)->sum('total');
 
-        // 2. Receivables (Outstanding Sales Invoices)
-        $receivables = Invoice::where('outstanding_amount', '>', 0)
-            ->where('status', '!=', 'void')
-            ->sum('outstanding_amount');
+        // 2. Receivables: unpaid issued invoices plus credit cash receipts (hutang) still owed
+        $receivables = (float) Invoice::issued()->where('outstanding_amount', '>', 0)->sum('outstanding_amount')
+            + (float) CashTransaction::outstandingCredit()->sum(\DB::raw('total - amount_paid'));
 
-        // 3. Payables (Outstanding Purchase Invoices)
-        $payables = PurchaseInvoice::where('outstanding_amount', '>', 0)
-            ->where('status', '!=', 'void')
+        // 3. Payables: confirmed credit purchases not yet paid in full
+        $payables = PurchaseInvoice::whereIn('status', ['posted', 'partial'])
+            ->where('outstanding_amount', '>', 0)
             ->sum('outstanding_amount');
 
         // 4. Low Stock Items
@@ -42,19 +45,20 @@ class DashboardController extends Controller
         // 5. Sales Trend (Last 7 Days): every day is listed, with 0 for a day without sales,
         // so the chart always has seven bars (a week without invoices used to render nothing).
         $trendStart = $today->copy()->subDays(6);
-        $totals = Invoice::selectRaw('DATE(date) as day, SUM(total) as total')
+        $daily = fn ($query) => $query->selectRaw('DATE(date) as day, SUM(total) as total')
             ->whereDate('date', '>=', $trendStart)
             ->whereDate('date', '<=', $today)
-            ->where('status', '!=', 'void')
             ->groupByRaw('DATE(date)')
             ->pluck('total', 'day');
+        $invoiceTotals = $daily(Invoice::issued());
+        $cashTotals = $daily($cashSales());
 
-        $chartData = collect(range(0, 6))->map(function (int $offset) use ($trendStart, $totals) {
+        $chartData = collect(range(0, 6))->map(function (int $offset) use ($trendStart, $invoiceTotals, $cashTotals) {
             $day = $trendStart->copy()->addDays($offset)->toDateString();
 
             return [
                 'date' => $day,
-                'total' => round((float) ($totals[$day] ?? 0), 2),
+                'total' => round((float) ($invoiceTotals[$day] ?? 0) + (float) ($cashTotals[$day] ?? 0), 2),
             ];
         });
 

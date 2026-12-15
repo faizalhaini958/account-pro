@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\CashTransaction;
 use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\Tenant;
@@ -70,5 +71,40 @@ class DashboardSalesTrendTest extends TestCase
             ->where('chartData.3.total', 0)
             ->where('chartData.6.total', 20)
             ->etc());
+    }
+
+    public function test_confirmed_cash_receipts_count_as_sales_and_drafts_do_not(): void
+    {
+        $this->invoice('2026-12-12', 100);
+        $this->invoice('2026-12-12', 999, 'draft');
+        $this->cashSale('2026-12-12', 40);
+        $this->cashSale('2026-12-12', 25, 'cash', 'draft');
+        $this->cashSale('2026-12-11', 10);
+
+        $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+            ->where('metrics.sales_today', 140)
+            ->where('chartData.5.total', 10)
+            ->where('chartData.6.total', 140)
+            ->etc());
+    }
+
+    public function test_receivables_include_what_is_owed_on_credit_cash_receipts(): void
+    {
+        $this->cashSale('2026-12-10', 80, 'credit', 'posted', 30);   // 50 still owed
+        $this->cashSale('2026-12-10', 60, 'credit', 'draft');        // not confirmed
+        $this->cashSale('2026-12-10', 20, 'credit', 'posted', 20);   // paid off
+
+        $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+            ->where('metrics.receivables', 50)
+            ->etc());
+    }
+
+    private function cashSale(string $date, float $total, string $method = 'cash', string $status = 'posted', float $paid = 0): void
+    {
+        CashTransaction::create([
+            'tenant_id' => $this->tenant->id, 'number' => 'CS-'.uniqid(), 'type' => 'cash_sale',
+            'date' => $date, 'description' => 'Jualan', 'amount' => $total, 'tax_amount' => 0, 'total' => $total,
+            'amount_paid' => $paid, 'payment_method' => $method, 'status' => $status,
+        ]);
     }
 }
