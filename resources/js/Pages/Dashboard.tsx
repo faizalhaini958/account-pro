@@ -104,27 +104,30 @@ export default function Dashboard({ metrics, chartData, recentInvoices, whatsapp
                         value={formatCurrency(metrics.sales_today)}
                         description={t('dashboard.desc.salesToday')}
                         icon={DollarSign}
+                        className="border-[hsl(var(--chart-2)/0.3)] bg-[hsl(var(--chart-2)/0.06)] [&_svg]:text-chart-2"
                     />
                     <StatCard
                         title={t('dashboard.receivables')}
                         value={formatCurrency(metrics.receivables)}
                         description={t('dashboard.desc.receivables')}
                         icon={TrendingUp}
-                        className="border-blue-200"
+                        className="border-[hsl(var(--chart-3)/0.3)] bg-[hsl(var(--chart-3)/0.06)] [&_svg]:text-chart-3"
                     />
                     <StatCard
                         title={t('dashboard.payables')}
                         value={formatCurrency(metrics.payables)}
                         description={t('dashboard.desc.payables')}
                         icon={TrendingDown}
-                        className="border-orange-200"
+                        className="border-[hsl(var(--chart-1)/0.3)] bg-[hsl(var(--chart-1)/0.06)] [&_svg]:text-chart-1"
                     />
                     <StatCard
                         title={t('dashboard.lowStock')}
                         value={metrics.low_stock}
                         description={t('dashboard.desc.lowStock')}
                         icon={Package}
-                        className={metrics.low_stock > 0 ? 'border-red-200' : ''}
+                        className={metrics.low_stock > 0
+                            ? 'border-[hsl(var(--destructive)/0.3)] bg-[hsl(var(--destructive)/0.06)] [&_svg]:text-destructive'
+                            : ''}
                     />
                 </div>
 

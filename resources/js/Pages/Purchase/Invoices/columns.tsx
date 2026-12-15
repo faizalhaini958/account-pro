@@ -18,15 +18,17 @@ import {
 } from "@/Components/ui/dropdown-menu"
 import { useTranslation } from "react-i18next"
 import { usePermissions } from "@/hooks/use-permissions"
+import { cn } from "@/lib/utils"
 
 export type PurchaseInvoice = {
     id: number
     date: string
     due_date: string
-    reference_number: string
+    number: string
+    supplier_invoice_number: string | null
     total: number
     outstanding_amount: number
-    status: 'draft' | 'posted' | 'paid' | 'void' | 'overdue'
+    status: 'draft' | 'posted' | 'partial' | 'paid' | 'void' | 'overdue'
     supplier: {
         name: string
     }
@@ -54,12 +56,19 @@ export const columns: ColumnDef<PurchaseInvoice>[] = [
         },
     },
     {
-        accessorKey: "reference_number",
+        accessorKey: "number",
         header: ({ column }) => {
             const { t } = useTranslation()
             return t('purchaseInvoices.number')
         },
-        cell: ({ row }) => <div className="font-mono font-medium">{row.getValue("reference_number")}</div>
+        cell: ({ row }) => (
+            <div>
+                <div className="font-mono font-medium">{row.original.number}</div>
+                {row.original.supplier_invoice_number && (
+                    <div className="text-xs text-muted-foreground">{row.original.supplier_invoice_number}</div>
+                )}
+            </div>
+        ),
     },
     {
         accessorKey: "supplier.name",
@@ -101,6 +110,20 @@ export const columns: ColumnDef<PurchaseInvoice>[] = [
         },
     },
     {
+        accessorKey: "outstanding_amount",
+        header: () => {
+            const { t } = useTranslation()
+            return <div className="text-right">{t('purchaseInvoices.balanceDue')}</div>
+        },
+        cell: ({ row }) => {
+            const balance = Number(row.original.outstanding_amount)
+            const isOpen = row.original.status === 'posted' || row.original.status === 'partial'
+            return <div className={cn('text-right font-medium', isOpen && balance > 0 ? 'text-foreground' : 'text-muted-foreground')}>
+                {isOpen || row.original.status === 'paid' ? formatCurrency(balance) : '—'}
+            </div>
+        },
+    },
+    {
         accessorKey: "status",
         header: ({ column }) => {
             const { t } = useTranslation()
@@ -111,6 +134,7 @@ export const columns: ColumnDef<PurchaseInvoice>[] = [
             const variants: Record<string, string> = {
                 draft: "bg-gray-100 text-gray-800 hover:bg-gray-100",
                 posted: "bg-blue-100 text-blue-800 hover:bg-blue-100",
+                partial: "bg-[hsl(var(--chart-4)/0.12)] text-foreground hover:bg-[hsl(var(--chart-4)/0.16)]",
                 paid: "bg-green-100 text-green-800 hover:bg-green-100",
                 void: "bg-red-100 text-red-800 hover:bg-red-100",
                 overdue: "bg-orange-100 text-orange-800 hover:bg-orange-100",
@@ -151,12 +175,20 @@ const ActionCell = ({ invoice }: { invoice: PurchaseInvoice }) => {
         }
     }
 
+    const canPay = (invoice.status === 'posted' || invoice.status === 'partial')
+        && Number(invoice.outstanding_amount) > 0 && can('purchases.create')
     const hasActions = (invoice.status === 'draft' && (can('purchases.edit') || can('purchases.approve') || can('purchases.delete')))
         || (invoice.status === 'posted' && can('purchases.approve'))
-    if (!hasActions) return null
+    if (!hasActions && !canPay) return null
 
     return (
-        <DropdownMenu>
+        <div className="flex items-center justify-end gap-2">
+        {canPay && (
+            <Button asChild size="sm" variant="outline">
+                <Link href={route('purchase.payments.index', { invoice: invoice.id })}>{t('purchaseInvoices.pay')}</Link>
+            </Button>
+        )}
+        {hasActions && <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="h-8 w-8 p-0">
                     <span className="sr-only">Open menu</span>
@@ -195,6 +227,7 @@ const ActionCell = ({ invoice }: { invoice: PurchaseInvoice }) => {
                     </>
                 )}
             </DropdownMenuContent>
-        </DropdownMenu>
+        </DropdownMenu>}
+        </div>
     )
 }

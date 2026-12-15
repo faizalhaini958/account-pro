@@ -82,3 +82,40 @@
     @apply bg-background text-foreground;
   }
 }
+
+@media print {
+  body:has(.journal-print) #app {
+    display: none !important;
+  }
+
+  body:has(.journal-print) * {
+    visibility: hidden !important;
+  }
+
+  body:has(.journal-print) .journal-print,
+  body:has(.journal-print) .journal-print * {
+    visibility: visible !important;
+    color: #111 !important;
+  }
+
+  body:has(.journal-print) .journal-print {
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    transform: none !important;
+    overflow: visible !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+  }
+
+  body:has(.journal-print) .journal-print button {
+    display: none !important;
+  }
+
+  body:has(.journal-print) .journal-print .overflow-x-auto {
+    overflow: visible !important;
+  }
+}

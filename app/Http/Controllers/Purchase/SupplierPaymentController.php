@@ -25,21 +25,44 @@ class SupplierPaymentController extends Controller
         $this->numberingService = $numberingService;
     }
 
-    public function index()
+    public function index(Request $request)
     {
         $this->authorize('purchases.view');
 
-        $payments = SupplierPayment::with(['supplier', 'bankAccount'])
+        $prefillInvoice = $request->integer('invoice')
+            ? PurchaseInvoice::whereIn('status', ['posted', 'partial'])
+                ->where('outstanding_amount', '>', 0)
+                ->find($request->integer('invoice'))
+            : null;
+
+        $payments = SupplierPayment::with(['supplier', 'bankAccount', 'allocations.purchaseInvoice'])
             ->orderByDesc('date')
             ->paginate(10);
 
-        $suppliers = Supplier::where('is_active', true)->orderBy('name')->get();
+        $payments->getCollection()->each(function (SupplierPayment $payment) {
+            $bills = $payment->allocations->unique('purchase_invoice_id')->pluck('purchaseInvoice')->filter();
+            $payment->bill_balance_due = $bills->isEmpty()
+                ? null
+                : round($bills->sum(fn (PurchaseInvoice $bill) => (float) $bill->outstanding_amount), 2);
+        });
+
+        $suppliers = Supplier::where(function ($query) use ($prefillInvoice) {
+            $query->where('is_active', true);
+            if ($prefillInvoice) {
+                $query->orWhere('id', $prefillInvoice->supplier_id);
+            }
+        })->orderBy('name')->get();
         $bankAccounts = BankAccount::where('is_active', true)->orderBy('bank_name')->get();
 
         return Inertia::render('Purchase/Payments/Index', [
             'payments' => $payments,
             'suppliers' => $suppliers,
             'bankAccounts' => $bankAccounts,
+            'paymentPrefill' => $prefillInvoice ? [
+                'invoice_id' => $prefillInvoice->id,
+                'supplier_id' => $prefillInvoice->supplier_id,
+                'amount' => (float) $prefillInvoice->outstanding_amount,
+            ] : null,
         ]);
     }
 

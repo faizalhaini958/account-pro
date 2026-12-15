@@ -20,7 +20,7 @@ import {
     Building2,
     Tag,
     Receipt,
-    Download,
+    Eye,
     HandCoins,
     Plus,
 } from "lucide-react"
@@ -45,6 +45,7 @@ import { formatCurrency } from "@/lib/format"
 import { format } from "date-fns"
 import { useState } from "react"
 import { usePermissions } from "@/hooks/use-permissions"
+import { ReceiptPreviewDialog } from "./ReceiptPreviewDialog"
 
 interface CashTransaction {
     id: number
@@ -384,17 +385,16 @@ export default function Show({ transaction, bankAccounts }: ShowProps) {
                                             </div>
                                         </div>
                                         <div className="flex gap-2">
-                                            <a
-                                                href={transaction.receipt_url}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="flex-1"
+                                            <ReceiptPreviewDialog
+                                                url={transaction.receipt_url}
+                                                filename={transaction.receipt_filename}
+                                                transactionNumber={transaction.number}
                                             >
-                                                <Button variant="outline" className="w-full">
-                                                    <Download className="mr-2 h-4 w-4" />
+                                                <Button variant="outline" className="flex-1">
+                                                    <Eye className="mr-2 h-4 w-4" />
                                                     {t("common.view", "View")}
                                                 </Button>
-                                            </a>
+                                            </ReceiptPreviewDialog>
                                             {can('sales.edit') && (
                                             <Button variant="destructive" size="icon" onClick={handleRemoveReceipt}>
                                                 <Trash2 className="h-4 w-4" />

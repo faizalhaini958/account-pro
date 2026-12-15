@@ -23,6 +23,7 @@ export type SupplierPayment = {
     number: string
     reference_number: string
     amount: number
+    bill_balance_due: number | null
     payment_method: string
     supplier: {
         name: string
@@ -110,6 +111,14 @@ export const getColumns = (t: any): ColumnDef<SupplierPayment>[] => [
         cell: ({ row }) => {
             const amount = parseFloat(row.getValue("amount"))
             return <div className="text-right font-medium">{formatCurrency(amount)}</div>
+        },
+    },
+    {
+        accessorKey: "bill_balance_due",
+        header: () => <div className="text-right">{t('payments.billBalanceDue')}</div>,
+        cell: ({ row }) => {
+            const balance = row.original.bill_balance_due
+            return <div className="text-right font-medium">{balance != null && balance > 0 ? formatCurrency(balance) : '—'}</div>
         },
     },
     {

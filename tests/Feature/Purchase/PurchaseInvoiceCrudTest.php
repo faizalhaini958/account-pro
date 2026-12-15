@@ -121,6 +121,60 @@ class PurchaseInvoiceCrudTest extends TestCase
         $this->assertSame('posted', $invoice->status);
     }
 
+    public function test_payment_list_shows_the_current_balance_of_linked_bills(): void
+    {
+        $partPaid = $this->invoice(['status' => 'partial', 'total' => 1000, 'paid_amount' => 500, 'outstanding_amount' => 500]);
+        $paid = $this->invoice(['status' => 'paid', 'total' => 100, 'paid_amount' => 100, 'outstanding_amount' => 0]);
+
+        $payment = SupplierPayment::create([
+            'tenant_id' => $this->tenant->id, 'number' => 'PV-PART', 'date' => '2026-12-03',
+            'supplier_id' => $this->supplier->id, 'amount' => 500, 'payment_method' => 'cash',
+        ]);
+        $payment->allocations()->create(['purchase_invoice_id' => $partPaid->id, 'amount' => 500]);
+
+        $fullPayment = SupplierPayment::create([
+            'tenant_id' => $this->tenant->id, 'number' => 'PV-FULL', 'date' => '2026-12-02',
+            'supplier_id' => $this->supplier->id, 'amount' => 100, 'payment_method' => 'cash',
+        ]);
+        $fullPayment->allocations()->create(['purchase_invoice_id' => $paid->id, 'amount' => 100]);
+
+        SupplierPayment::create([
+            'tenant_id' => $this->tenant->id, 'number' => 'PV-ACCOUNT', 'date' => '2026-12-01',
+            'supplier_id' => $this->supplier->id, 'amount' => 50, 'payment_method' => 'cash',
+        ]);
+
+        $this->get(route('purchase.payments.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Purchase/Payments/Index')
+                ->where('payments.data.0.bill_balance_due', 500)
+                ->where('payments.data.1.bill_balance_due', 0)
+                ->where('payments.data.2.bill_balance_due', null)
+                ->etc());
+    }
+
+    public function test_open_bill_can_prefill_a_supplier_payment(): void
+    {
+        $open = $this->invoice(['status' => 'partial', 'total' => 1000, 'paid_amount' => 500, 'outstanding_amount' => 500]);
+        $paid = $this->invoice(['status' => 'paid', 'total' => 100, 'paid_amount' => 100, 'outstanding_amount' => 0]);
+
+        $this->get(route('purchase.payments.index', ['invoice' => $open->id]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Purchase/Payments/Index')
+                ->where('paymentPrefill.invoice_id', $open->id)
+                ->where('paymentPrefill.supplier_id', $this->supplier->id)
+                ->where('paymentPrefill.amount', 500)
+                ->etc());
+
+        $this->get(route('purchase.payments.index', ['invoice' => $paid->id]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Purchase/Payments/Index')
+                ->where('paymentPrefill', null)
+                ->etc());
+    }
+
     public function test_outstanding_endpoint_returns_open_invoices_of_the_supplier(): void
     {
         $open = $this->invoice(['number' => 'BILL-1', 'status' => 'posted', 'outstanding_amount' => 100]);

@@ -4,7 +4,7 @@ import { DataTable } from "@/Components/ui/data-table"
 import { getColumns } from "./columns" // Import getColumns
 import { Button } from "@/Components/ui/button"
 import { Plus, CalendarIcon, Loader2 } from "lucide-react"
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, useRef } from "react"
 import {
     Dialog,
     DialogContent,
@@ -42,10 +42,12 @@ interface IndexProps {
     payments: any
     suppliers: Array<{ id: number, name: string }>
     bankAccounts: Array<{ id: number, bank_name: string, account_number: string }>
+    paymentPrefill: { invoice_id: number, supplier_id: number, amount: number } | null
 }
 
-export default function Index({ payments, suppliers, bankAccounts }: IndexProps) {
-    const [open, setOpen] = useState(false)
+export default function Index({ payments, suppliers, bankAccounts, paymentPrefill }: IndexProps) {
+    const [open, setOpen] = useState(!!paymentPrefill)
+    const pendingPrefillInvoiceId = useRef(paymentPrefill?.invoice_id ?? null)
     const [outstandingInvoices, setOutstandingInvoices] = useState<Invoice[]>([])
     const [allocations, setAllocations] = useState<Record<number, number>>({})
     const [isLoadingInvoices, setIsLoadingInvoices] = useState(false)
@@ -53,11 +55,11 @@ export default function Index({ payments, suppliers, bankAccounts }: IndexProps)
     const { t } = useTranslation()
     const { can } = usePermissions()
     const { data, setData, post, transform, processing, errors, reset } = useForm({
-        supplier_id: "",
+        supplier_id: paymentPrefill?.supplier_id.toString() ?? "",
         bank_account_id: "",
         date: new Date(),
         reference_number: "",
-        amount: 0,
+        amount: paymentPrefill?.amount ?? 0,
         notes: "",
         payment_method: "Bank Transfer",
         allocations: [] as { invoice_id: number, amount: number }[],
@@ -67,22 +69,47 @@ export default function Index({ payments, suppliers, bankAccounts }: IndexProps)
     const totalAmount = data.amount
 
     useEffect(() => {
+        let cancelled = false
         if (selectedSupplierId) {
             setIsLoadingInvoices(true)
             axios.get(route('purchase.suppliers.outstanding-invoices', selectedSupplierId))
                 .then(response => {
-                    setOutstandingInvoices(response.data)
-                    setAllocations({})
+                    if (cancelled) return
+                    const invoices = response.data as Invoice[]
+                    setOutstandingInvoices(invoices)
+                    const prefillInvoice = selectedSupplierId === paymentPrefill?.supplier_id.toString()
+                        ? invoices.find(invoice => invoice.id === pendingPrefillInvoiceId.current)
+                        : undefined
+                    if (prefillInvoice) {
+                        const amount = Number(prefillInvoice.outstanding_amount)
+                        setData('amount', amount)
+                        setAllocations({ [prefillInvoice.id]: amount })
+                        pendingPrefillInvoiceId.current = null
+                    } else {
+                        setAllocations({})
+                        if (pendingPrefillInvoiceId.current != null) {
+                            setData('amount', 0)
+                            pendingPrefillInvoiceId.current = null
+                        }
+                    }
                 })
                 .catch(error => {
+                    if (cancelled) return
                     console.error("Failed to fetch invoices", error)
                     setOutstandingInvoices([])
+                    if (pendingPrefillInvoiceId.current != null) {
+                        setData('amount', 0)
+                        pendingPrefillInvoiceId.current = null
+                    }
                 })
-                .finally(() => setIsLoadingInvoices(false))
+                .finally(() => {
+                    if (!cancelled) setIsLoadingInvoices(false)
+                })
         } else {
             setOutstandingInvoices([])
             setAllocations({})
         }
+        return () => { cancelled = true }
     }, [selectedSupplierId])
 
     const handleAutoAllocate = () => {
@@ -342,13 +369,13 @@ export default function Index({ payments, suppliers, bankAccounts }: IndexProps)
                                                             <span className="font-bold">{formatCurrency(totalAmount)}</span>
                                                         </div>
                                                         <div className="flex justify-between w-48">
-                                                            <span>Allocated:</span>
+                                                            <span>{t('payments.allocated')}:</span>
                                                             <span className={cn("font-bold", totalAllocated > totalAmount ? "text-red-500" : "text-green-600")}>
                                                                 {formatCurrency(totalAllocated)}
                                                             </span>
                                                         </div>
                                                         <div className="flex justify-between w-48">
-                                                            <span>Unallocated:</span>
+                                                            <span>{t('payments.unallocated')}:</span>
                                                             <span className="font-bold">{formatCurrency(unallocated)}</span>
                                                         </div>
                                                     </div>

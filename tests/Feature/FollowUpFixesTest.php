@@ -84,6 +84,24 @@ class FollowUpFixesTest extends TestCase
         $this->assertEquals(3, (float) CashTransaction::firstOrFail()->quantity);
     }
 
+    public function test_cash_sale_rejects_fractional_product_quantity_on_create_and_edit(): void
+    {
+        $product = $this->stockProduct(10, 4.0);
+        $details = [
+            'date' => '2026-12-11', 'description' => 'Walk-in', 'amount' => 40,
+            'payment_method' => 'cash', 'product_id' => $product->id, 'quantity' => 4.01,
+        ];
+
+        $this->post(route('sales.cash-transactions.store'), $details + ['type' => 'cash_sale'])
+            ->assertSessionHasErrors('quantity');
+        $this->assertSame(0, CashTransaction::count());
+
+        $sale = $this->cashSale($product, 3);
+        $this->put(route('sales.cash-transactions.update', $sale), $details)
+            ->assertSessionHasErrors('quantity');
+        $this->assertEquals(3, (float) $sale->fresh()->quantity);
+    }
+
     // --- General ledger export -----------------------------------------------
 
     public function test_general_ledger_export_shows_opening_and_running_balances(): void

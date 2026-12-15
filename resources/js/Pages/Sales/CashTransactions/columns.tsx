@@ -15,6 +15,7 @@ import { formatCurrency } from "@/lib/format"
 import { format } from "date-fns"
 import { useTranslation } from "react-i18next"
 import { usePermissions } from "@/hooks/use-permissions"
+import { ReceiptPreviewDialog } from "./ReceiptPreviewDialog"
 
 interface CashTransaction {
     id: number
@@ -103,6 +104,18 @@ const PaymentCell = ({ tx }: { tx: CashTransaction }) => {
     )
 }
 
+const ReceiptCell = ({ tx }: { tx: CashTransaction }) => {
+    const { t } = useTranslation()
+    if (!tx.receipt_url) return <span className="text-muted-foreground">-</span>
+
+    return <ReceiptPreviewDialog url={tx.receipt_url} filename={tx.receipt_filename} transactionNumber={tx.number}>
+        <Button type="button" variant="link" size="sm" className="h-auto gap-1 p-0">
+            <FileText className="h-4 w-4" />
+            <span>{t('common.view', 'View')}</span>
+        </Button>
+    </ReceiptPreviewDialog>
+}
+
 const formatPaymentMethod = (method: string) => {
     return method
         .split("_")
@@ -183,23 +196,7 @@ export const columns: ColumnDef<CashTransaction>[] = [
     {
         id: "receipt",
         header: "Receipt",
-        cell: ({ row }) => {
-            const tx = row.original
-            if (tx.receipt_url) {
-                return (
-                    <a
-                        href={tx.receipt_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-primary hover:underline flex items-center gap-1"
-                    >
-                        <FileText className="h-4 w-4" />
-                        View
-                    </a>
-                )
-            }
-            return <span className="text-muted-foreground">-</span>
-        },
+        cell: ({ row }) => <ReceiptCell tx={row.original} />,
     },
     {
         id: "actions",

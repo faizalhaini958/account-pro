@@ -21,6 +21,8 @@ import { journalColumns, type JournalEntry } from "./columns"
 import { DataTable } from "@/Components/ui/data-table"
 import { usePermissions } from "@/hooks/use-permissions"
 import { todayYmd } from "@/lib/date"
+import { useTranslation } from "react-i18next"
+import { JournalViewDialog } from "./JournalViewDialog"
 
 interface JournalLine {
     id: number
@@ -49,7 +51,9 @@ interface LineItem {
 }
 
 export default function Index({ entries, accounts }: Props) {
+    const { t } = useTranslation()
     const [open, setOpen] = useState(false)
+    const [viewingEntry, setViewingEntry] = useState<JournalEntry | null>(null)
     const [editingEntry, setEditingEntry] = useState<JournalEntry | null>(null)
     const { can } = usePermissions()
     const { data, setData, post, put, processing, errors, reset, clearErrors } = useForm({
@@ -142,13 +146,14 @@ export default function Index({ entries, accounts }: Props) {
     }
 
     return (
-        <DashboardLayout header="Journal Entries">
-            <Head title="Journal Entries" />
+        <DashboardLayout header={t('journals.title')}>
+            <Head title={t('journals.title')} />
+            <JournalViewDialog entry={viewingEntry} onClose={() => setViewingEntry(null)} />
 
             <div className="flex-1 space-y-4 p-8 pt-6">
                 <div className="flex items-center justify-between space-y-2">
                     <div>
-                        <h2 className="text-3xl font-bold tracking-tight">Journal Entries</h2>
+                        <h2 className="text-3xl font-bold tracking-tight">{t('journals.title')}</h2>
                         <p className="text-muted-foreground">Manage manual and system-generated journal entries.</p>
                     </div>
                     <div className="flex items-center space-x-2">
@@ -316,7 +321,7 @@ export default function Index({ entries, accounts }: Props) {
 
                 <div className="hidden h-full flex-1 flex-col space-y-8 md:flex">
                     <DataTable
-                        columns={journalColumns(editEntry, voidEntry, can('accounting.edit'), can('accounting.delete'))}
+                        columns={journalColumns(setViewingEntry, editEntry, voidEntry, can('accounting.edit'), can('accounting.delete'))}
                         data={entries.data}
                         enableSelection={false}
                     />

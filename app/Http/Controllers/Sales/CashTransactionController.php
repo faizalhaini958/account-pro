@@ -99,7 +99,7 @@ class CashTransactionController extends Controller
             // For cash sales
             'customer_id' => 'nullable|required_if:payment_method,credit|tenant_exists:customers,id',
             'product_id' => 'nullable|tenant_exists:products,id',
-            'quantity' => 'nullable|numeric|min:0.01',
+            'quantity' => 'required_with:product_id|integer|min:1',
             // For cash expenses
             'supplier_id' => 'nullable|tenant_exists:suppliers,id',
             'expense_category_id' => 'nullable|tenant_exists:expense_categories,id',
@@ -230,7 +230,7 @@ class CashTransactionController extends Controller
             'receipt' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
             'customer_id' => 'nullable|required_if:payment_method,credit|tenant_exists:customers,id',
             'product_id' => 'nullable|tenant_exists:products,id',
-            'quantity' => 'nullable|numeric|min:0.01',
+            'quantity' => 'required_with:product_id|integer|min:1',
             'supplier_id' => 'nullable|tenant_exists:suppliers,id',
             'expense_category_id' => 'nullable|tenant_exists:expense_categories,id',
         ], [

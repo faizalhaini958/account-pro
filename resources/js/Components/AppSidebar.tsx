@@ -90,6 +90,24 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 icon: LayoutDashboard,
             },
             {
+                title: t('accounting.journalEntries'),
+                url: "/accounting/journals",
+                icon: BookOpen,
+                permission: 'accounting.view' as Permission,
+            },
+            {
+                title: t('nav.accounting'),
+                url: "/accounting",
+                icon: Calculator,
+                permission: 'accounting.view' as Permission,
+                items: [
+                    { title: t('accounting.generalLedger'), url: "/accounting/general-ledger", permission: 'accounting.view' as Permission },
+                    { title: t('accounting.chartOfAccounts'), url: "/accounting/coa", permission: 'accounting.view' as Permission },
+                    { title: t('accounting.cashbook'), url: "/accounting/cashbook", permission: 'accounting.view' as Permission },
+                    { title: t('accounting.reconciliation'), url: "/accounting/bank-accounts", permission: 'accounting.view' as Permission },
+                ],
+            },
+            {
                 title: t('nav.cashTransactions'),
                 url: "/sales/cash-transactions",
                 icon: Banknote,
@@ -124,19 +142,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                     { title: t('purchases.payments'), url: "/purchase/payments", permission: 'purchases.view' as Permission, module: 'payments' },
                     { title: t('purchases.suppliers'), url: "/purchase/suppliers", permission: 'purchases.view' as Permission },
                     { title: t('purchases.expenseCategories'), url: "/purchase/expense-categories", permission: 'purchases.view' as Permission },
-                ],
-            },
-            {
-                title: t('nav.accounting'),
-                url: "/accounting",
-                icon: Calculator,
-                permission: 'accounting.view' as Permission,
-                items: [
-                    { title: t('accounting.journalEntries'), url: "/accounting/journals", permission: 'accounting.view' as Permission },
-                    { title: t('accounting.generalLedger'), url: "/accounting/general-ledger", permission: 'accounting.view' as Permission },
-                    { title: t('accounting.chartOfAccounts'), url: "/accounting/coa", permission: 'accounting.view' as Permission },
-                    { title: t('accounting.cashbook'), url: "/accounting/cashbook", permission: 'accounting.view' as Permission },
-                    { title: t('accounting.reconciliation'), url: "/accounting/bank-accounts", permission: 'accounting.view' as Permission },
                 ],
             },
             {
@@ -219,6 +224,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
     const filteredMain = filterMenuItems(items.main);
     const filteredSystem = filterMenuItems(items.system);
+    const isMainItemActive = (item: MenuItem) =>
+        url.startsWith(item.url) && !(item.url === '/accounting' && url.startsWith('/accounting/journals'));
 
     return (
         <Sidebar collapsible="icon" {...props}>
@@ -234,14 +241,14 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                                 <Collapsible
                                     key={item.title}
                                     asChild
-                                    defaultOpen={url.startsWith(item.url)}
+                                    defaultOpen={isMainItemActive(item)}
                                     className="group/collapsible"
                                 >
                                     <SidebarMenuItem>
                                         {item.items && item.items.length > 0 ? (
                                             <>
                                                 <CollapsibleTrigger asChild>
-                                                    <SidebarMenuButton tooltip={item.title} isActive={url.startsWith(item.url)}>
+                                                    <SidebarMenuButton tooltip={item.title} isActive={isMainItemActive(item)}>
                                                         <item.icon />
                                                         <span>{item.title}</span>
                                                         <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
@@ -262,7 +269,13 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                                                 </CollapsibleContent>
                                             </>
                                         ) : (
-                                            <SidebarMenuButton asChild isActive={url.startsWith(item.url)}>
+                                            <SidebarMenuButton
+                                                asChild
+                                                isActive={isMainItemActive(item)}
+                                                className={item.url === '/accounting/journals'
+                                                    ? '!bg-[hsl(var(--chart-2)/0.18)] !text-chart-2 hover:!bg-[hsl(var(--chart-2)/0.28)] hover:!text-chart-2 data-[active=true]:!bg-[hsl(var(--chart-2)/0.28)] data-[active=true]:!text-chart-2'
+                                                    : undefined}
+                                            >
                                                 <Link href={item.url}>
                                                     <item.icon />
                                                     <span>{item.title}</span>
