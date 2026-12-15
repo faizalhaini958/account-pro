@@ -3,7 +3,8 @@ import { Head, Link, useForm } from "@inertiajs/react"
 import { DataTable } from "@/Components/ui/data-table"
 import { columns } from "./columns"
 import { Button } from "@/Components/ui/button"
-import { Plus, CalendarIcon, Loader2, Trash2 } from "lucide-react"
+import { Plus, PlusCircle, CalendarIcon, Loader2, Trash2 } from "lucide-react"
+import { CreateSupplierModal, QuickSupplier } from "@/Components/Purchase/CreateSupplierModal"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import {
@@ -47,6 +48,11 @@ export default function Index({ invoices, suppliers, products }: IndexProps) {
     const { t } = useTranslation()
     const { can } = usePermissions()
     const [open, setOpen] = useState(false)
+
+    // Kept locally so a supplier added from the form shows up without a reload.
+    const [suppliersList, setSuppliersList] = useState(suppliers ?? [])
+    const [showCreateSupplierModal, setShowCreateSupplierModal] = useState(false)
+
     const { data, setData, post, transform, processing, errors, reset } = useForm({
         supplier_id: "",
         reference_number: "",
@@ -57,6 +63,13 @@ export default function Index({ invoices, suppliers, products }: IndexProps) {
             { product_id: "", description: "", quantity: 1, unit_price: 0, tax_percent: 0, track_inventory: false }
         ] as InvoiceItem[]
     })
+
+    const handleSupplierCreated = (supplier: QuickSupplier) => {
+        setSuppliersList(prev => [...prev, { id: supplier.id, name: supplier.name }]
+            .sort((a, b) => a.name.localeCompare(b.name)))
+        setData("supplier_id", supplier.id.toString())
+        setShowCreateSupplierModal(false)
+    }
 
     const handleAddItem = () => {
         setData("items", [
@@ -104,6 +117,12 @@ export default function Index({ invoices, suppliers, products }: IndexProps) {
         <DashboardLayout header={t('purchaseInvoices.title')}>
             <Head title={t('purchaseInvoices.title')} />
 
+            <CreateSupplierModal
+                open={showCreateSupplierModal}
+                onOpenChange={setShowCreateSupplierModal}
+                onSuccess={handleSupplierCreated}
+            />
+
             <div className="flex-1 space-y-4 p-8 pt-6">
                 <div className="flex items-center justify-between space-y-2">
                     <h2 className="text-3xl font-bold tracking-tight">{t('purchaseInvoices.title')}</h2>
@@ -130,13 +149,25 @@ export default function Index({ invoices, suppliers, products }: IndexProps) {
                                             <Label htmlFor="supplier_id">{t('purchaseInvoices.supplier')}</Label>
                                             <Select
                                                 value={data.supplier_id}
-                                                onValueChange={(val) => setData("supplier_id", val)}
+                                                onValueChange={(val) => {
+                                                    if (val === '_new_') {
+                                                        setShowCreateSupplierModal(true)
+                                                    } else {
+                                                        setData("supplier_id", val)
+                                                    }
+                                                }}
                                             >
                                                 <SelectTrigger>
                                                     <SelectValue placeholder={t('purchaseInvoices.selectSupplier')} />
                                                 </SelectTrigger>
                                                 <SelectContent>
-                                                    {suppliers?.map((supplier) => (
+                                                    <SelectItem value="_new_" className="text-primary font-medium bg-primary/10 hover:bg-primary/20 cursor-pointer">
+                                                        <span className="flex items-center">
+                                                            <PlusCircle className="w-4 h-4 mr-2" />
+                                                            {t('suppliers.new')}
+                                                        </span>
+                                                    </SelectItem>
+                                                    {suppliersList.map((supplier) => (
                                                         <SelectItem key={supplier.id} value={supplier.id.toString()}>
                                                             {supplier.name}
                                                         </SelectItem>

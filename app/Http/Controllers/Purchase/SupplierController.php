@@ -40,10 +40,15 @@ class SupplierController extends Controller
             'notes' => 'nullable|string',
         ]);
 
-        Supplier::create([
+        $supplier = Supplier::create([
             ...$validated,
             'is_active' => true,
         ]);
+
+        // Quick-create from a purchase form (CreateSupplierModal) wants the new record back.
+        if ($request->wantsJson() && ! $request->header('X-Inertia')) {
+            return response()->json($supplier->only(['id', 'name', 'company_name', 'payment_terms']), 201);
+        }
 
         return redirect()->route('purchase.suppliers.index')
             ->with('success', 'Supplier created successfully.');

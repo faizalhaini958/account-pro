@@ -10,12 +10,13 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/Components/ui/popover
 import { Calendar } from "@/Components/ui/calendar"
 import { cn } from "@/lib/utils"
 import { format } from "date-fns"
-import { CalendarIcon, Plus, Trash2 } from "lucide-react"
+import { CalendarIcon, Plus, PlusCircle, Trash2 } from "lucide-react"
+import { CreateSupplierModal, QuickSupplier } from "@/Components/Purchase/CreateSupplierModal"
 import { useForm as useReactHookForm, useFieldArray } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/Components/ui/table"
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { formatCurrency } from "@/lib/format"
 import { useTranslation } from "react-i18next"
 import { toYmd, parseYmd } from "@/lib/date"
@@ -49,6 +50,11 @@ interface Props {
 
 export default function Edit({ invoice, suppliers, products }: Props) {
     const { t } = useTranslation()
+
+    // Kept locally so a supplier added from the form shows up without a reload.
+    const [suppliersList, setSuppliersList] = useState(suppliers)
+    const [showCreateSupplierModal, setShowCreateSupplierModal] = useState(false)
+
     const form = useReactHookForm<InvoiceFormValues>({
         resolver: zodResolver(invoiceSchema) as any,
         defaultValues: {
@@ -129,6 +135,17 @@ export default function Edit({ invoice, suppliers, products }: Props) {
         <DashboardLayout header={`${t('purchaseInvoices.edit')}: ${invoice.reference_number}`}>
             <Head title={`${t('purchaseInvoices.edit')} ${invoice.reference_number}`} />
 
+            <CreateSupplierModal
+                open={showCreateSupplierModal}
+                onOpenChange={setShowCreateSupplierModal}
+                onSuccess={(supplier: QuickSupplier) => {
+                    setSuppliersList(prev => [...prev, { id: supplier.id, name: supplier.name }]
+                        .sort((a, b) => a.name.localeCompare(b.name)))
+                    form.setValue("supplier_id", supplier.id.toString(), { shouldValidate: true, shouldDirty: true })
+                    setShowCreateSupplierModal(false)
+                }}
+            />
+
             <div className="max-w-7xl mx-auto py-6">
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
@@ -145,14 +162,29 @@ export default function Edit({ invoice, suppliers, products }: Props) {
                                     render={({ field }) => (
                                         <FormItem className="col-span-2">
                                             <FormLabel>{t('purchaseInvoices.supplier')}</FormLabel>
-                                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                            <Select
+                                                value={field.value}
+                                                onValueChange={(val) => {
+                                                    if (val === '_new_') {
+                                                        setShowCreateSupplierModal(true)
+                                                    } else {
+                                                        field.onChange(val)
+                                                    }
+                                                }}
+                                            >
                                                 <FormControl>
                                                     <SelectTrigger>
                                                         <SelectValue placeholder={t('purchaseInvoices.selectSupplier')} />
                                                     </SelectTrigger>
                                                 </FormControl>
                                                 <SelectContent>
-                                                    {suppliers.map((supplier) => (
+                                                    <SelectItem value="_new_" className="text-primary font-medium bg-primary/10 hover:bg-primary/20 cursor-pointer">
+                                                        <span className="flex items-center">
+                                                            <PlusCircle className="w-4 h-4 mr-2" />
+                                                            {t('suppliers.new')}
+                                                        </span>
+                                                    </SelectItem>
+                                                    {suppliersList.map((supplier) => (
                                                         <SelectItem key={supplier.id} value={supplier.id.toString()}>
                                                             {supplier.name}
                                                         </SelectItem>

@@ -34,6 +34,29 @@ class PurchaseInvoiceCrudTest extends TestCase
         $this->supplier = Supplier::factory()->create(['tenant_id' => $this->tenant->id]);
     }
 
+    public function test_supplier_can_be_quick_created_from_the_purchase_form(): void
+    {
+        $this->postJson(route('purchase.suppliers.store'), ['name' => 'Kedai Kertas', 'payment_terms' => 30])
+            ->assertCreated()
+            ->assertJsonPath('name', 'Kedai Kertas')
+            ->assertJsonStructure(['id', 'name', 'company_name', 'payment_terms']);
+
+        $this->assertDatabaseHas('suppliers', ['name' => 'Kedai Kertas', 'tenant_id' => $this->tenant->id]);
+    }
+
+    public function test_quick_create_supplier_reports_validation_errors_as_json(): void
+    {
+        $this->postJson(route('purchase.suppliers.store'), ['name' => ''])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('name');
+    }
+
+    public function test_supplier_page_form_still_redirects(): void
+    {
+        $this->post(route('purchase.suppliers.store'), ['name' => 'Pembekal Biasa'])
+            ->assertRedirect(route('purchase.suppliers.index'));
+    }
+
     public function test_edit_page_shows_the_saved_invoice(): void
     {
         $invoice = $this->invoice(['number' => 'BILL-00007']);
