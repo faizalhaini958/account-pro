@@ -11,7 +11,7 @@ import {
     DropdownMenuTrigger,
 } from "@/Components/ui/dropdown-menu"
 import { router } from "@inertiajs/react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import {
     Dialog,
     DialogContent,
@@ -55,6 +55,11 @@ interface BankAccountsIndexProps {
 export default function BankAccountsIndex({ bankAccounts, chartOfAccounts }: BankAccountsIndexProps) {
     const { can } = usePermissions()
     const [open, setOpen] = useState(false)
+    useEffect(() => {
+        const showForm = () => setOpen(true)
+        window.addEventListener('open-bank-setup', showForm)
+        return () => window.removeEventListener('open-bank-setup', showForm)
+    }, [])
     const { data, setData, post, processing, errors, reset } = useForm({
         name: '',
         account_number: '',

@@ -20,6 +20,7 @@ class Tenant extends Model
 
     protected $casts = [
         'financial_year_start' => 'date',
+        'setup_required' => 'boolean',
         'is_sst_registered' => 'boolean',
         'sst_rate' => 'decimal:2',
         'einvoice_config' => 'array',

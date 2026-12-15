@@ -25,6 +25,7 @@ import { useEffect } from "react"
 
 import TrialBanner from "@/Components/TrialBanner"
 import TrialExpiredModal from "@/Components/TrialExpiredModal"
+import CompanySetupGate from "@/Components/CompanySetupGate"
 
 export default function DashboardLayout({ children, header }: PropsWithChildren<{ header?: string | ReactNode }>) {
     const { t } = useTranslation();
@@ -69,6 +70,7 @@ export default function DashboardLayout({ children, header }: PropsWithChildren<
                     </div>
                 )}
                 <TrialExpiredModal />
+                <CompanySetupGate />
                 <header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12 border-b">
                     <div className="flex items-center gap-2 px-4">
                         <SidebarTrigger className="-ml-1" />

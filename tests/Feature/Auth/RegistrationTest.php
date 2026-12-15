@@ -100,7 +100,7 @@ class RegistrationTest extends TestCase
         ]);
 
         $this->assertTrue(auth()->user()->fresh()->hasVerifiedEmail());
-        $this->get('/dashboard')->assertOk();
+        $this->get('/dashboard')->assertRedirect(route('accounting.bank-accounts.index'));
     }
 
     public function test_inactive_plans_cannot_be_chosen(): void

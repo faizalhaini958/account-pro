@@ -42,13 +42,13 @@ class SettingsController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'nullable|email|max:255',
-            'phone' => 'nullable|string|max:50',
+            'phone' => [$tenant->setup_required ? 'required' : 'nullable', 'string', 'max:50'],
             // 'address' => 'nullable|string', // Removed simple address
-            'address_1' => 'nullable|string|max:255',
+            'address_1' => [$tenant->setup_required ? 'required' : 'nullable', 'string', 'max:255'],
             'address_2' => 'nullable|string|max:255',
-            'city' => 'nullable|string|max:100',
-            'state' => 'nullable|string|max:100',
-            'postcode' => 'nullable|string|max:20',
+            'city' => [$tenant->setup_required ? 'required' : 'nullable', 'string', 'max:100'],
+            'state' => [$tenant->setup_required ? 'required' : 'nullable', 'string', 'max:100'],
+            'postcode' => [$tenant->setup_required ? 'required' : 'nullable', 'string', 'max:20'],
             'country' => 'nullable|string|max:100',
             'website' => 'nullable|url|max:255',
             'logo' => 'nullable|image|max:2048', // Max 2MB
@@ -116,7 +116,7 @@ class SettingsController extends Controller
 
         $tenant->update([
             'name' => $validated['name'],
-            'email' => $validated['email'],
+            'email' => $validated['email'] ?? null,
             'phone' => $validated['phone'],
             'address_1' => $validated['address_1'] ?? null,
             'address_2' => $validated['address_2'] ?? null,
@@ -125,10 +125,11 @@ class SettingsController extends Controller
             'postcode' => $validated['postcode'] ?? null,
             'country' => $validated['country'] ?? 'Malaysia',
             // 'address' => $validated['address'],
-            'website' => $validated['website'],
-            'sst_number' => $validated['sst_number'],
+            'website' => $validated['website'] ?? null,
+            'sst_number' => $validated['sst_number'] ?? null,
             'sst_rate' => $validated['sst_rate'],
             'settings' => $settings,
+            'setup_required' => false,
         ]);
 
         return redirect()->back()->with('success', 'Settings updated successfully.');

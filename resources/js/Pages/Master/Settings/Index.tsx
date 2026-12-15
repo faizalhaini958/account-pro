@@ -1,5 +1,5 @@
 import DashboardLayout from "@/Layouts/DashboardLayout"
-import { Head, Link, useForm } from "@inertiajs/react"
+import { Head, Link, useForm, usePage } from "@inertiajs/react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/Components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/Components/ui/card"
@@ -37,6 +37,7 @@ const COUNTRIES = [
 
 export default function Index({ tenant, coa_assets, coa_income, coa_liabilities, coa_cogs, gl_settings, payment_reminders }: Props) {
     const { t } = useTranslation()
+    const setupRequired = usePage<any>().props.auth?.company_setup_step === 'company'
     const [processing, setProcessing] = useState(false)
     const [logoPreview, setLogoPreview] = useState<string | null>(null)
     const [signaturePreview, setSignaturePreview] = useState<string | null>(null)
@@ -237,22 +238,26 @@ export default function Index({ tenant, coa_assets, coa_income, coa_liabilities,
                                                     />
                                                 </div>
                                                 <div className="space-y-2">
-                                                    <Label>{t('settings.phone')}</Label>
+                                                    <Label>{t('settings.phone')}{setupRequired && ' *'}</Label>
                                                     <Input
                                                         value={data.phone}
                                                         onChange={e => setData("phone", e.target.value)}
+                                                        required={setupRequired}
                                                     />
+                                                    {errors.phone && <p className="text-sm text-red-500">{errors.phone}</p>}
                                                 </div>
                                             </div>
 
                                             <div className="space-y-2">
-                                                <Label>{t('settings.address')}</Label>
+                                                <Label>{t('settings.address')}{setupRequired && ' *'}</Label>
                                                 <div className="space-y-2">
                                                     <Input
                                                         value={data.address_1}
                                                         onChange={e => setData("address_1", e.target.value)}
                                                         placeholder="Address Line 1"
+                                                        required={setupRequired}
                                                     />
+                                                    {errors.address_1 && <p className="text-sm text-red-500">{errors.address_1}</p>}
                                                     <Input
                                                         value={data.address_2}
                                                         onChange={e => setData("address_2", e.target.value)}
@@ -263,18 +268,26 @@ export default function Index({ tenant, coa_assets, coa_income, coa_liabilities,
                                                             value={data.postcode}
                                                             onChange={e => setData("postcode", e.target.value)}
                                                             placeholder="Postcode"
+                                                            required={setupRequired}
                                                         />
                                                         <Input
                                                             value={data.city}
                                                             onChange={e => setData("city", e.target.value)}
                                                             placeholder="City"
+                                                            required={setupRequired}
                                                         />
                                                         <Input
                                                             value={data.state}
                                                             onChange={e => setData("state", e.target.value)}
                                                             placeholder="State"
+                                                            required={setupRequired}
                                                         />
                                                     </div>
+                                                    {(errors.postcode || errors.city || errors.state) && (
+                                                        <p className="text-sm text-red-500">
+                                                            {[errors.postcode, errors.city, errors.state].filter(Boolean).join(' ')}
+                                                        </p>
+                                                    )}
                                                     <Input
                                                         value={data.country}
                                                         onChange={e => setData("country", e.target.value)}

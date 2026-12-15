@@ -116,6 +116,7 @@ class RegisteredUserController extends Controller
                 'is_active' => true,
                 'currency' => 'MYR',
                 'financial_year_start' => now()->startOfYear(),
+                'setup_required' => true,
             ]);
 
             // Get the Owner role (or Admin if Owner doesn't exist)

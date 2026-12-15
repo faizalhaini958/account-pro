@@ -55,6 +55,9 @@ class HandleInertiaRequests extends Middleware
                 'read_only' => $user && ! $user->isSuperAdmin() && \App\Services\TenantContext::getTenant()
                     ? app(\App\Services\SubscriptionLimitService::class)->isReadOnly(\App\Services\TenantContext::getTenant())
                     : false,
+                'company_setup_step' => $user
+                    ? app(\App\Services\CompanySetup::class)->step(\App\Services\TenantContext::getTenant())
+                    : null,
             ],
             'features' => [
                 'einvoice_submission' => (bool) config('features.einvoice_submission'),

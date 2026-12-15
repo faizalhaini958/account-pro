@@ -263,6 +263,7 @@ class TenantController extends Controller
                 'slug' => $slug,
                 'email' => $validated['email'] ?? null,
                 'is_active' => true,
+                'setup_required' => true,
             ]);
 
             // Attach current user as Owner (full access)
