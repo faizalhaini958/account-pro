@@ -36,6 +36,7 @@ import {
 } from "@/Components/ui/command"
 import { toYmd } from "@/lib/date"
 import { usePermissions } from "@/hooks/use-permissions"
+import { CreateCustomerModal } from "@/Components/Sales/CreateCustomerModal"
 
 interface IndexProps {
     creditNotes: any
@@ -57,6 +58,8 @@ export default function Index({ creditNotes, customers, products, invoices = [] 
     const { t } = useTranslation()
     const { can } = usePermissions()
     const [open, setOpen] = useState(false)
+    const [customersList, setCustomersList] = useState(customers)
+    const [showCreateCustomerModal, setShowCreateCustomerModal] = useState(false)
     const [invoiceOpen, setInvoiceOpen] = useState(false)
     const { data, setData, post, transform, processing, errors, reset } = useForm({
         customer_id: "",
@@ -151,6 +154,15 @@ export default function Index({ creditNotes, customers, products, invoices = [] 
     return (
         <DashboardLayout header="Credit Notes">
             <Head title="Credit Notes" />
+            <CreateCustomerModal
+                open={showCreateCustomerModal}
+                onOpenChange={setShowCreateCustomerModal}
+                onSuccess={(customer) => {
+                    setCustomersList(current => [...current, customer])
+                    setData(current => ({ ...current, customer_id: customer.id.toString(), invoice_id: "" }))
+                    setShowCreateCustomerModal(false)
+                }}
+            />
 
             <div className="flex-1 space-y-4 p-8 pt-6">
                 <div className="flex items-center justify-between space-y-2">
@@ -179,14 +191,19 @@ export default function Index({ creditNotes, customers, products, invoices = [] 
                                             <Select
                                                 value={data.customer_id}
                                                 onValueChange={(val) => {
-                                                    setData({ ...data, customer_id: val, invoice_id: "" })
+                                                    if (val === "_new_") {
+                                                        setShowCreateCustomerModal(true)
+                                                    } else {
+                                                        setData({ ...data, customer_id: val, invoice_id: "" })
+                                                    }
                                                 }}
                                             >
                                                 <SelectTrigger>
                                                     <SelectValue placeholder="Select Customer" />
                                                 </SelectTrigger>
                                                 <SelectContent>
-                                                    {customers?.map((customer) => (
+                                                    {can('sales.create') && <SelectItem value="_new_">+ New Customer</SelectItem>}
+                                                    {customersList.map((customer) => (
                                                         <SelectItem key={customer.id} value={customer.id.toString()}>
                                                             {customer.name} {customer.company_name ? `(${customer.company_name})` : ''}
                                                         </SelectItem>
@@ -341,9 +358,10 @@ export default function Index({ creditNotes, customers, products, invoices = [] 
                                                                     <SelectValue placeholder="Select Product" />
                                                                 </SelectTrigger>
                                                                 <SelectContent>
-                                                                    {products?.map((p) => (
+                                                                    {products.length === 0 && <div className="px-2 py-1.5 text-sm text-muted-foreground">No active products. Enter a description and price manually.</div>}
+                                                                    {products.map((p) => (
                                                                         <SelectItem key={p.id} value={p.id.toString()}>
-                                                                            {p.sku}
+                                                                            {p.name}{p.sku ? ` (${p.sku})` : ''}
                                                                         </SelectItem>
                                                                     ))}
                                                                 </SelectContent>
