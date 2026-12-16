@@ -41,7 +41,7 @@ export default function Edit({ product, categories }: Props) {
         resolver: zodResolver(productSchema),
         defaultValues: {
             name: product.name,
-            product_category_id: product.product_category_id ? product.product_category_id.toString() : "", // Set default value for category
+            product_category_id: product.category_id ? product.category_id.toString() : "",
             sku: product.sku,
             type: product.type,
             retail_price: parseFloat(product.retail_price),

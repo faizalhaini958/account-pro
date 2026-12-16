@@ -96,8 +96,8 @@ interface IndexProps {
     }
     customers: Array<{ id: number; name: string; phone?: string | null }>
     suppliers: Array<{ id: number; name: string }>
-    products: Array<{ id: number; name: string; category_id: number | null; retail_price?: number; sst_applicable?: boolean }>
-    productCategories: Array<{ id: number; name: string }>
+    products: Array<{ id: number; name: string; category_id: number | null; retail_price?: number; sst_applicable?: boolean; track_inventory: boolean; current_stock: string | number }>
+    productCategories: Array<{ id: number; name: string; parent_id: number | null }>
     expenseCategories: Array<{ id: number; name: string }>
     bankAccounts: Array<{ id: number; bank_name: string; name: string; account_number: string }>
     sstRate: number
@@ -182,16 +182,25 @@ export default function Index({
 
     const isCredit = data.payment_method === "credit"
     const isProductSale = transactionType === "cash_sale" && !!data.product_id
-    const filteredProducts = products.filter((product) =>
-        productCategory === "all" ||
-        (productCategory === "uncategorized" ? product.category_id == null : product.category_id?.toString() === productCategory)
-    )
+    const productMatchesCategory = (product: IndexProps["products"][number], category: string) => {
+        if (category === "all") return true
+        if (category === "uncategorized") return product.category_id == null
+
+        let categoryId = product.category_id
+        const visited = new Set<number>()
+        while (categoryId != null && !visited.has(categoryId)) {
+            if (categoryId.toString() === category) return true
+            visited.add(categoryId)
+            categoryId = productCategories.find((item) => item.id === categoryId)?.parent_id ?? null
+        }
+        return false
+    }
+    const filteredProducts = products.filter((product) => productMatchesCategory(product, productCategory))
 
     const handleProductCategoryChange = (category: string) => {
         setProductCategory(category)
         const selectedProduct = products.find((product) => product.id.toString() === data.product_id)
-        if (selectedProduct && category !== "all" &&
-            (category === "uncategorized" ? selectedProduct.category_id != null : selectedProduct.category_id?.toString() !== category)) {
+        if (selectedProduct && !productMatchesCategory(selectedProduct, category)) {
             setUnitPrice(0)
             setData({ ...data, product_id: "", quantity: 1, description: "", amount: 0, tax_amount: 0 })
         }
@@ -493,9 +502,23 @@ export default function Index({
                                                                 <SelectValue placeholder={t("inventory.selectProduct", "Select product")} />
                                                             </SelectTrigger>
                                                             <SelectContent>
+                                                                {filteredProducts.length === 0 && (
+                                                                    <div className="px-2 py-1.5 text-sm text-muted-foreground">
+                                                                        {t("cashTransactions.noProductsInCategory", "No products in this category")}
+                                                                    </div>
+                                                                )}
                                                                 {filteredProducts.map((product) => (
                                                                     <SelectItem key={product.id} value={product.id.toString()}>
-                                                                        {product.name}
+                                                                        <span className="flex w-full items-center justify-between gap-4">
+                                                                            <span>{product.name}</span>
+                                                                            {product.track_inventory && (
+                                                                                <span className={cn("shrink-0 text-xs", Number(product.current_stock) <= 0 ? "text-destructive" : "text-muted-foreground")}>
+                                                                                    {Number(product.current_stock) <= 0
+                                                                                        ? t("cashTransactions.noStock", "No stock")
+                                                                                        : t("cashTransactions.stockLeft", "{{count}} left", { count: Number(product.current_stock) })}
+                                                                                </span>
+                                                                            )}
+                                                                        </span>
                                                                     </SelectItem>
                                                                 ))}
                                                             </SelectContent>
