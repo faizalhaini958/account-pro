@@ -1,8 +1,9 @@
 import DashboardLayout from "@/Layouts/DashboardLayout"
-import { Head, Link, router, useForm } from "@inertiajs/react"
+import { Head, router, useForm } from "@inertiajs/react"
 import { useTranslation } from "react-i18next"
 import { DataTable } from "@/Components/ui/data-table"
-import { columns } from "./columns"
+import { productColumns } from "./columns"
+import { EditProductModal } from "./EditProductModal"
 import { Button } from "@/Components/ui/button"
 import { Plus, Upload } from "lucide-react"
 import { useState } from "react"
@@ -21,11 +22,22 @@ import { Textarea } from "@/Components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/Components/ui/select"
 import { Checkbox } from "@/Components/ui/checkbox"
 import { usePermissions } from "@/hooks/use-permissions"
+import { formatCurrency } from "@/lib/format"
 
-export default function Index({ products, categories }: { products: any; categories: any }) {
+export default function Index({ products, categories, editingProductId = null }: { products: any; categories: any[]; editingProductId?: number | null }) {
     const { t } = useTranslation()
     const { can } = usePermissions()
     const [open, setOpen] = useState(false)
+    const [editingId, setEditingId] = useState<number | null>(editingProductId)
+    const [viewingId, setViewingId] = useState<number | null>(null)
+    const editingProduct = products.data.find((product: { id: number }) => product.id === editingId)
+    const viewingProduct = products.data.find((product: { id: number }) => product.id === viewingId)
+    const closeEdit = () => {
+        setEditingId(null)
+        if (editingProductId && window.location.pathname.endsWith(`/products/${editingProductId}/edit`)) {
+            router.get(route('master.products.index'))
+        }
+    }
     const [importOpen, setImportOpen] = useState(false)
     const [importFile, setImportFile] = useState<File | null>(null)
     const [importError, setImportError] = useState("")
@@ -203,37 +215,36 @@ export default function Index({ products, categories }: { products: any; categor
                                             <Label htmlFor="track_inventory">{t('products.trackInventory')}</Label>
                                         </div>}
 
-                                        {data.type === "product" && data.track_inventory && (
-                                            <>
-                                                <div>
-                                                    <Label htmlFor="product_category_id">{t('products.category')}</Label>
-                                                    <Select
-                                                        value={data.product_category_id}
-                                                        onValueChange={(val) => setData("product_category_id", val)}
-                                                    >
-                                                        <SelectTrigger>
-                                                            <SelectValue placeholder={t('products.selectCategory')} />
-                                                        </SelectTrigger>
-                                                        <SelectContent>
-                                                            {categories?.map((cat: any) => (
-                                                                <SelectItem key={cat.id} value={cat.id.toString()}>
-                                                                    {cat.name}
-                                                                </SelectItem>
-                                                            ))}
-                                                        </SelectContent>
-                                                    </Select>
-                                                </div>
+                                        <div>
+                                            <Label htmlFor="product_category_id">{t('products.category')}</Label>
+                                            <Select
+                                                value={data.product_category_id || "none"}
+                                                onValueChange={(val) => setData("product_category_id", val === "none" ? "" : val)}
+                                            >
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder={t('products.selectCategory')} />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="none">{t('inventoryValuation.uncategorized', 'Uncategorized')}</SelectItem>
+                                                    {categories?.map((cat: any) => (
+                                                        <SelectItem key={cat.id} value={cat.id.toString()}>
+                                                            {cat.name}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
 
-                                                <div>
-                                                    <Label htmlFor="current_stock">{t('products.currentStock')}</Label>
-                                                    <Input
-                                                        id="current_stock"
-                                                        type="number"
-                                                        value={data.current_stock}
-                                                        onChange={(e) => setData("current_stock", e.target.value)}
-                                                    />
-                                                </div>
-                                            </>
+                                        {data.type === "product" && data.track_inventory && (
+                                            <div>
+                                                <Label htmlFor="current_stock">{t('products.currentStock')}</Label>
+                                                <Input
+                                                    id="current_stock"
+                                                    type="number"
+                                                    value={data.current_stock}
+                                                    onChange={(e) => setData("current_stock", e.target.value)}
+                                                />
+                                            </div>
                                         )}
 
                                         <div className="flex items-center space-x-2">
@@ -262,11 +273,30 @@ export default function Index({ products, categories }: { products: any; categor
 
                 <div className="hidden h-full flex-1 flex-col space-y-8 md:flex">
                     <DataTable
-                        columns={columns}
+                        columns={productColumns(categories, (product) => setViewingId(product.id), (product) => setEditingId(product.id))}
                         data={products.data}
                         onBulkDelete={can('inventory.delete') ? handleBulkDelete : undefined}
                     />
                 </div>
+                {editingProduct && <EditProductModal key={editingProduct.id} product={editingProduct} categories={categories} onClose={closeEdit} />}
+                <Dialog open={!!viewingProduct} onOpenChange={(isOpen) => { if (!isOpen) setViewingId(null) }}>
+                    <DialogContent className="max-w-lg">
+                        <DialogHeader>
+                            <DialogTitle>{viewingProduct?.name}</DialogTitle>
+                            <DialogDescription>{t('products.details', 'Product Details')}</DialogDescription>
+                        </DialogHeader>
+                        {viewingProduct && <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+                            <div><dt className="text-muted-foreground">{t('products.category')}</dt><dd>{categories.find((category) => category.id === viewingProduct.category_id)?.name ?? t('inventoryValuation.uncategorized', 'Uncategorized')}</dd></div>
+                            <div><dt className="text-muted-foreground">{t('products.type')}</dt><dd>{t(`products.type.${viewingProduct.type}`)}</dd></div>
+                            <div><dt className="text-muted-foreground">{t('products.sku')}</dt><dd>{viewingProduct.sku || '—'}</dd></div>
+                            <div><dt className="text-muted-foreground">{t('master.status')}</dt><dd>{viewingProduct.is_active ? t('master.isActive') : t('master.inactive')}</dd></div>
+                            <div><dt className="text-muted-foreground">{t('products.retailPrice')}</dt><dd>{formatCurrency(Number(viewingProduct.retail_price))}</dd></div>
+                            <div><dt className="text-muted-foreground">{t('products.purchaseCost')}</dt><dd>{formatCurrency(Number(viewingProduct.purchase_cost))}</dd></div>
+                            {viewingProduct.type === 'product' && viewingProduct.track_inventory && <div><dt className="text-muted-foreground">{t('products.currentStock')}</dt><dd>{Number(viewingProduct.current_stock)}</dd></div>}
+                            {viewingProduct.description && <div className="col-span-2"><dt className="text-muted-foreground">{t('products.description')}</dt><dd className="whitespace-pre-wrap">{viewingProduct.description}</dd></div>}
+                        </dl>}
+                    </DialogContent>
+                </Dialog>
             </div>
         </DashboardLayout>
     )

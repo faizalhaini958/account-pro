@@ -1,19 +1,11 @@
-import { Link, useForm as useInertiaForm } from "@inertiajs/react"
+import { useForm as useInertiaForm } from "@inertiajs/react"
 import { useTranslation } from "react-i18next"
 import { ColumnDef } from "@tanstack/react-table"
 import { Badge } from "@/Components/ui/badge"
 import { Checkbox } from "@/Components/ui/checkbox"
 import { Button } from "@/Components/ui/button"
-import { MoreHorizontal, ArrowUpDown } from "lucide-react"
+import { Eye, Pencil, Trash2, ArrowUpDown } from "lucide-react"
 import { formatCurrency } from "@/lib/format"
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuLabel,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from "@/Components/ui/dropdown-menu"
 import { usePermissions } from "@/hooks/use-permissions"
 
 export type Product = {
@@ -25,9 +17,16 @@ export type Product = {
     purchase_cost: number
     current_stock: number
     is_active: boolean
+    category_id: number | null
+    description: string | null
+    track_inventory: boolean
 }
 
-export const columns: ColumnDef<Product>[] = [
+export const productColumns = (
+    categories: Array<{ id: number; name: string }>,
+    onView: (product: Product) => void,
+    onEdit: (product: Product) => void,
+): ColumnDef<Product>[] => [
     {
         accessorKey: "name",
         header: ({ column }) => {
@@ -62,6 +61,18 @@ export const columns: ColumnDef<Product>[] = [
             const type = row.getValue("type") as string
             return <span className="capitalize">{t(`products.type.${type}`)}</span>
         }
+    },
+    {
+        accessorKey: "category_id",
+        header: () => {
+            const { t } = useTranslation()
+            return t('products.category')
+        },
+        cell: ({ row }) => {
+            const { t } = useTranslation()
+            return categories.find((category) => category.id === row.original.category_id)?.name
+                ?? t('inventoryValuation.uncategorized', 'Uncategorized')
+        },
     },
     {
         accessorKey: "retail_price",
@@ -106,12 +117,12 @@ export const columns: ColumnDef<Product>[] = [
         cell: ({ row }) => {
             const product = row.original
 
-            return <ActionCell product={product} />
+            return <ActionCell product={product} onView={onView} onEdit={onEdit} />
         },
     },
 ]
 
-const ActionCell = ({ product }: { product: Product }) => {
+const ActionCell = ({ product, onView, onEdit }: { product: Product; onView: (product: Product) => void; onEdit: (product: Product) => void }) => {
     const { delete: destroy } = useInertiaForm({})
     const { t } = useTranslation()
     const { can } = usePermissions()
@@ -122,32 +133,17 @@ const ActionCell = ({ product }: { product: Product }) => {
         }
     }
 
-    if (!can('inventory.edit') && !can('inventory.delete')) return null
-
     return (
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="h-8 w-8 p-0">
-                    <span className="sr-only">Open menu</span>
-                    <MoreHorizontal className="h-4 w-4" />
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-                <DropdownMenuLabel>{t('master.actions')}</DropdownMenuLabel>
-                {can('inventory.edit') && (
-                <DropdownMenuItem asChild>
-                    <Link href={route('master.products.edit', product.id)}>{t('master.edit')}</Link>
-                </DropdownMenuItem>
-                )}
-                {can('inventory.delete') && (
-                    <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={handleDelete} className="text-red-600 focus:text-red-600">
-                            {t('master.delete')}
-                        </DropdownMenuItem>
-                    </>
-                )}
-            </DropdownMenuContent>
-        </DropdownMenu>
+        <div className="flex items-center justify-end gap-1 whitespace-nowrap">
+            <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={t('common.view')} title={t('common.view')} onClick={() => onView(product)}>
+                <Eye className="h-4 w-4" />
+            </Button>
+            {can('inventory.edit') && <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={t('master.edit')} title={t('master.edit')} onClick={() => onEdit(product)}>
+                <Pencil className="h-4 w-4" />
+            </Button>}
+            {can('inventory.delete') && <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" aria-label={t('master.delete')} title={t('master.delete')} onClick={handleDelete}>
+                <Trash2 className="h-4 w-4" />
+            </Button>}
+        </div>
     )
 }

@@ -15,16 +15,21 @@ class ProductController extends Controller
 {
     public function index()
     {
+        return Inertia::render('Master/Products/Index', $this->productListProps());
+    }
+
+    private function productListProps(): array
+    {
         $products = Product::orderBy('name')
             ->orderBy('id', 'desc')
             ->get();
 
         $categories = ProductCategory::where('is_active', true)->orderBy('name')->get();
 
-        return Inertia::render('Master/Products/Index', [
+        return [
             'products' => ['data' => $products],
             'categories' => $categories,
-        ]);
+        ];
     }
 
     public function store(Request $request)
@@ -89,13 +94,9 @@ class ProductController extends Controller
 
     public function edit(Product $product)
     {
-        $categories = \App\Models\ProductCategory::where('is_active', true)->orderBy('name')->get();
-        // $units = Unit::all();
-
-        return Inertia::render('Master/Products/Edit', [
-            'product' => $product,
-            'categories' => $categories,
-            // 'units' => $units,
+        return Inertia::render('Master/Products/Index', [
+            ...$this->productListProps(),
+            'editingProductId' => $product->id,
         ]);
     }
 
