@@ -45,7 +45,9 @@ echo "== PHP dependencies"
 $PHP "$(command -v composer)" install --no-dev --no-interaction --prefer-dist --optimize-autoloader
 
 echo "== Frontend"
-npm ci --no-audit --no-fund
+# Build tools and frontend imports live in devDependencies. RunCloud may set
+# NODE_ENV=production, which otherwise makes npm ci omit them.
+npm ci --include=dev --no-audit --no-fund
 npm run i18n:check
 npm run build
 
