@@ -3,7 +3,8 @@ import DashboardLayout from "@/Layouts/DashboardLayout"
 import { Head, Link, useForm } from "@inertiajs/react"
 import { useTranslation } from "react-i18next"
 import { DataTable } from "@/Components/ui/data-table"
-import { columns } from "./columns"
+import { customerColumns, type Customer } from "./columns"
+import { CustomerDetailsModal } from "./CustomerDetailsModal"
 import { Button } from "@/Components/ui/button"
 import { Plus } from "lucide-react"
 import { useState } from "react"
@@ -26,6 +27,8 @@ export default function Index({ customers }: { customers: any }) {
     const { t } = useTranslation()
     const { can } = usePermissions()
     const [open, setOpen] = useState(false)
+    const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null)
+    const [customerMode, setCustomerMode] = useState<'view' | 'edit'>('view')
     const { data, setData, post, processing, errors, reset } = useForm({
         name: "",
         code: "",
@@ -55,6 +58,13 @@ export default function Index({ customers }: { customers: any }) {
     return (
         <DashboardLayout header={t('customers.title')}>
             <Head title={t('customers.title')} />
+            {selectedCustomer && <CustomerDetailsModal
+                key={`${selectedCustomer.id}-${customerMode}`}
+                customer={selectedCustomer}
+                mode={customerMode}
+                onModeChange={setCustomerMode}
+                onClose={() => setSelectedCustomer(null)}
+            />}
 
             <div className="flex-1 space-y-4 p-8 pt-6">
                 <div className="flex items-center justify-between space-y-2">
@@ -227,7 +237,10 @@ export default function Index({ customers }: { customers: any }) {
 
                 <div className="hidden h-full flex-1 flex-col space-y-8 md:flex">
                     <DataTable
-                        columns={columns}
+                        columns={customerColumns(
+                            customer => { setSelectedCustomer(customer); setCustomerMode('view') },
+                            customer => { setSelectedCustomer(customer); setCustomerMode('edit') },
+                        )}
                         data={customers.data}
                     />
                 </div>

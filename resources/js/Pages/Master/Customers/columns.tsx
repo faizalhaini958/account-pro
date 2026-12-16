@@ -21,11 +21,19 @@ export type Customer = {
     code: string
     email: string
     phone: string
+    address?: string | null
+    city?: string | null
+    state?: string | null
+    postal_code?: string | null
+    country?: string | null
+    tax_identification_number?: string | null
+    credit_limit?: number | null
+    credit_days?: number | null
     is_active: boolean
     created_at: string
 }
 
-export const columns: ColumnDef<Customer>[] = [
+export const customerColumns = (onView: (customer: Customer) => void, onEdit: (customer: Customer) => void): ColumnDef<Customer>[] => [
     {
         id: "select",
         header: ({ table }) => (
@@ -106,12 +114,12 @@ export const columns: ColumnDef<Customer>[] = [
         cell: ({ row }) => {
             const customer = row.original
 
-            return <ActionCell customer={customer} />
+            return <ActionCell customer={customer} onView={onView} onEdit={onEdit} />
         },
     },
 ]
 
-const ActionCell = ({ customer }: { customer: Customer }) => {
+const ActionCell = ({ customer, onView, onEdit }: { customer: Customer; onView: (customer: Customer) => void; onEdit: (customer: Customer) => void }) => {
     const { delete: destroy } = useInertiaForm({})
     const { t } = useTranslation()
     const { can } = usePermissions()
@@ -134,15 +142,14 @@ const ActionCell = ({ customer }: { customer: Customer }) => {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
                 <DropdownMenuLabel>{t('master.actions')}</DropdownMenuLabel>
+                {can('sales.view') && <DropdownMenuItem onSelect={() => onView(customer)}>View</DropdownMenuItem>}
                 {can('sales.view') && (
                 <DropdownMenuItem asChild>
                     <Link href={route('sales.customers.statement', customer.id)}>{t('statement.menuItem')}</Link>
                 </DropdownMenuItem>
                 )}
                 {can('sales.edit') && (
-                <DropdownMenuItem asChild>
-                    <Link href={route('master.customers.edit', customer.id)}>{t('master.edit')}</Link>
-                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onEdit(customer)}>{t('master.edit')}</DropdownMenuItem>
                 )}
                 {can('sales.delete') && (
                     <>
