@@ -162,6 +162,14 @@ const resources = {
 
             // Master - Customers
             'customers.title': 'Customers',
+            'customers.importButton': 'Import CSV / Excel',
+            'customers.importTitle': 'Import customers',
+            'customers.importDescription': 'Download a template, enter one customer per row, then upload it. The whole file is checked before any customers are created. Remove the example row before importing.',
+            'customers.excelTemplate': 'Excel template',
+            'customers.csvTemplate': 'CSV template',
+            'customers.completedTemplate': 'Completed template',
+            'customers.importFailed': 'Import failed.',
+            'customers.importing': 'Importing…',
             'customers.deleteConfirm': 'Are you sure you want to delete this customer?',
             'customers.new': 'New Customer',
             'customers.editTitle': 'Edit Customer',
@@ -1834,6 +1842,14 @@ const resources = {
 
             // Master - Customers
             'customers.title': 'Pelanggan',
+            'customers.importButton': 'Import CSV / Excel',
+            'customers.importTitle': 'Import pelanggan',
+            'customers.importDescription': 'Muat turun templat, isi satu pelanggan bagi setiap baris, kemudian muat naik. Semua baris disemak sebelum pelanggan ditambah. Padam baris contoh sebelum mengimport.',
+            'customers.excelTemplate': 'Templat Excel',
+            'customers.csvTemplate': 'Templat CSV',
+            'customers.completedTemplate': 'Templat yang telah diisi',
+            'customers.importFailed': 'Import gagal.',
+            'customers.importing': 'Sedang mengimport…',
             'customers.deleteConfirm': 'Adakah anda pasti mahu memadam pelanggan ini?',
             'customers.new': 'Pelanggan Baharu',
             'customers.editTitle': 'Sunting Pelanggan',

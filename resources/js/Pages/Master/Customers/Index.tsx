@@ -1,12 +1,12 @@
 import { AddressSuggestions } from "@/Components/AddressSuggestions"
 import DashboardLayout from "@/Layouts/DashboardLayout"
-import { Head, Link, useForm } from "@inertiajs/react"
+import { Head, Link, router, useForm } from "@inertiajs/react"
 import { useTranslation } from "react-i18next"
 import { DataTable } from "@/Components/ui/data-table"
 import { customerColumns, type Customer } from "./columns"
 import { CustomerDetailsModal } from "./CustomerDetailsModal"
 import { Button } from "@/Components/ui/button"
-import { Plus } from "lucide-react"
+import { Plus, Upload } from "lucide-react"
 import { useState } from "react"
 import {
     Dialog,
@@ -27,6 +27,10 @@ export default function Index({ customers }: { customers: any }) {
     const { t } = useTranslation()
     const { can } = usePermissions()
     const [open, setOpen] = useState(false)
+    const [importOpen, setImportOpen] = useState(false)
+    const [importFile, setImportFile] = useState<File | null>(null)
+    const [importError, setImportError] = useState("")
+    const [importing, setImporting] = useState(false)
     const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null)
     const [customerMode, setCustomerMode] = useState<'view' | 'edit'>('view')
     const { data, setData, post, processing, errors, reset } = useForm({
@@ -55,6 +59,19 @@ export default function Index({ customers }: { customers: any }) {
         })
     }
 
+    const handleImport = (e: React.FormEvent) => {
+        e.preventDefault()
+        if (!importFile) return
+        setImportError("")
+        setImporting(true)
+        router.post(route('sales.customers.import'), { file: importFile }, {
+            forceFormData: true,
+            onError: (errors) => setImportError(errors.file || t('customers.importFailed')),
+            onSuccess: () => { setImportOpen(false); setImportFile(null) },
+            onFinish: () => setImporting(false),
+        })
+    }
+
     return (
         <DashboardLayout header={t('customers.title')}>
             <Head title={t('customers.title')} />
@@ -70,6 +87,21 @@ export default function Index({ customers }: { customers: any }) {
                 <div className="flex items-center justify-between space-y-2">
                     <h2 className="text-3xl font-bold tracking-tight">{t('customers.title')}</h2>
                     <div className="flex items-center space-x-2">
+                        {can('sales.create') && <Dialog open={importOpen} onOpenChange={setImportOpen}>
+                            <DialogTrigger asChild><Button variant="outline"><Upload className="mr-2 h-4 w-4" />{t('customers.importButton')}</Button></DialogTrigger>
+                            <DialogContent>
+                                <DialogHeader><DialogTitle>{t('customers.importTitle')}</DialogTitle><DialogDescription>{t('customers.importDescription')}</DialogDescription></DialogHeader>
+                                <div className="flex gap-4 text-sm">
+                                    <a className="underline" href={route('sales.customers.import-template', 'xlsx')}>{t('customers.excelTemplate')}</a>
+                                    <a className="underline" href={route('sales.customers.import-template', 'csv')}>{t('customers.csvTemplate')}</a>
+                                </div>
+                                <form onSubmit={handleImport} className="space-y-4">
+                                    <div><Label htmlFor="customer-import-file">{t('customers.completedTemplate')}</Label><Input id="customer-import-file" type="file" accept=".csv,.xls,.xlsx" required onChange={(e) => setImportFile(e.target.files?.[0] || null)} /></div>
+                                    {importError && <p className="text-sm text-red-500" role="alert">{importError}</p>}
+                                    <DialogFooter><Button type="submit" disabled={!importFile || importing}>{importing ? t('customers.importing') : t('customers.importTitle')}</Button></DialogFooter>
+                                </form>
+                            </DialogContent>
+                        </Dialog>}
                         <Dialog open={open} onOpenChange={setOpen}>
                             {can('sales.create') && (
                             <DialogTrigger asChild>

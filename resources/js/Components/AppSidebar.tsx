@@ -127,9 +127,14 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                     { title: t('sales.whatsappReminders'), url: "/sales/reminders", permission: 'sales.view' as Permission, module: 'whatsapp_reminders' },
                     { title: t('sales.creditNotes'), url: "/sales/credit-notes", permission: 'sales.view' as Permission, module: 'credit_notes' },
                     { title: t('sales.deliveryOrders'), url: "/sales/delivery-orders", permission: 'sales.view' as Permission },
-                    { title: t('sales.customers'), url: "/sales/customers", permission: 'sales.view' as Permission },
                     { title: t('demand.listTitle'), url: "/sales/demand-letters", permission: 'sales.view' as Permission, module: 'demand_letters' },
                 ],
+            },
+            {
+                title: t('sales.customers'),
+                url: "/sales/customers",
+                icon: Users,
+                permission: 'sales.view' as Permission,
             },
             {
                 title: t('nav.purchases'),
@@ -225,7 +230,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     const filteredMain = filterMenuItems(items.main);
     const filteredSystem = filterMenuItems(items.system);
     const isMainItemActive = (item: MenuItem) =>
-        url.startsWith(item.url) && !(item.url === '/accounting' && url.startsWith('/accounting/journals'));
+        url.startsWith(item.url) && !(item.url === '/accounting' && url.startsWith('/accounting/journals')) && !(item.url === '/sales' && url.startsWith('/sales/customers'));
 
     return (
         <Sidebar collapsible="icon" {...props}>

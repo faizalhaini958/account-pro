@@ -127,6 +127,8 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
             Route::resource('credit-notes', \App\Http\Controllers\Sales\CreditNoteController::class)->except(['create', 'show'])->permissions('sales');
         });
 
+        Route::get('customers/import-template/{format}', [\App\Http\Controllers\Master\CustomerImportController::class, 'template'])->middleware('permission:sales.create')->name('customers.import-template');
+        Route::post('customers/import', [\App\Http\Controllers\Master\CustomerImportController::class, 'store'])->middleware('permission:sales.create')->name('customers.import');
         Route::resource('customers', \App\Http\Controllers\Master\CustomerController::class)->except(['create', 'show'])->permissions('sales');
     });
 

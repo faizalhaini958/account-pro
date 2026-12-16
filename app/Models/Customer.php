@@ -14,6 +14,32 @@ class Customer extends Model
 
     protected $guarded = ['id'];
 
+    protected $appends = ['address', 'postal_code', 'tax_identification_number'];
+
+    protected function address(): \Illuminate\Database\Eloquent\Casts\Attribute
+    {
+        return \Illuminate\Database\Eloquent\Casts\Attribute::make(
+            get: fn () => $this->billing_address,
+            set: fn ($value) => ['billing_address' => $value, 'address_line_1' => $value ? explode("\n", $value)[0] : null],
+        );
+    }
+
+    protected function postalCode(): \Illuminate\Database\Eloquent\Casts\Attribute
+    {
+        return \Illuminate\Database\Eloquent\Casts\Attribute::make(
+            get: fn () => $this->postcode,
+            set: fn ($value) => ['postcode' => $value],
+        );
+    }
+
+    protected function taxIdentificationNumber(): \Illuminate\Database\Eloquent\Casts\Attribute
+    {
+        return \Illuminate\Database\Eloquent\Casts\Attribute::make(
+            get: fn () => $this->tin,
+            set: fn ($value) => ['tin' => $value],
+        );
+    }
+
     protected $casts = [
         'einvoice_data' => 'array',
         'is_active' => 'boolean',
@@ -25,7 +51,7 @@ class Customer extends Model
     protected function tin(): \Illuminate\Database\Eloquent\Casts\Attribute
     {
         return \Illuminate\Database\Eloquent\Casts\Attribute::make(
-            get: fn () => $this->einvoice_data['tin'] ?? null,
+            get: fn ($value) => $value ?: ($this->einvoice_data['tin'] ?? null),
         );
     }
 
