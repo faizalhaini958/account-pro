@@ -12,6 +12,7 @@ import { useForm as useReactHookForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
 import { useTranslation } from "react-i18next";
+import { AddressSuggestions } from "@/Components/AddressSuggestions"
 
 const supplierSchema = z.object({
     name: z.string().min(1, "Name is required"),
@@ -80,6 +81,7 @@ export default function Edit({ supplier }: Props) {
                                 <CardTitle>{t('suppliers.basicInfo')}</CardTitle>
                             </CardHeader>
                             <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <AddressSuggestions prefix="supplier-edit" country={form.watch('country')} state={form.watch('state')} />
                                 <FormField
                                     control={form.control}
                                     name="name"
@@ -180,7 +182,7 @@ export default function Edit({ supplier }: Props) {
                                         <FormItem>
                                             <FormLabel>{t('suppliers.city')}</FormLabel>
                                             <FormControl>
-                                                <Input {...field} value={field.value || ''} />
+                                                <Input {...field} value={field.value || ''} list="supplier-edit-cities" />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>
@@ -194,7 +196,7 @@ export default function Edit({ supplier }: Props) {
                                             <FormItem>
                                                 <FormLabel>{t('suppliers.state')}</FormLabel>
                                                 <FormControl>
-                                                    <Input {...field} value={field.value || ''} />
+                                                    <Input {...field} value={field.value || ''} list="supplier-edit-states" />
                                                 </FormControl>
                                                 <FormMessage />
                                             </FormItem>
@@ -221,7 +223,7 @@ export default function Edit({ supplier }: Props) {
                                         <FormItem>
                                             <FormLabel>{t('suppliers.country')}</FormLabel>
                                             <FormControl>
-                                                <Input {...field} value={field.value || ''} />
+                                                <Input {...field} value={field.value || ''} list="supplier-edit-countries" />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>

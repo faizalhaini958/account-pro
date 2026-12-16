@@ -20,12 +20,16 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
 import { Trash2, Plus } from "lucide-react"
 import { toYmd } from "@/lib/date"
+import { AddressSuggestions } from "@/Components/AddressSuggestions"
 
 const deliveryOrderSchema = z.object({
     customer_id: z.string().min(1, "Customer is required"),
     date: z.string().min(1, "Date is required"),
     delivered_at: z.string().optional().nullable(),
     delivery_address: z.string().optional().nullable(),
+    city: z.string().optional().nullable(),
+    state: z.string().optional().nullable(),
+    country: z.string().optional().nullable(),
     notes: z.string().optional().nullable(),
     items: z.array(z.object({
         product_id: z.string().min(1, "Product is required"),
@@ -50,6 +54,9 @@ interface DeliveryOrder {
     date: string
     delivered_at: string | null
     delivery_address: string | null
+    city: string | null
+    state: string | null
+    country: string | null
     notes: string | null
     status: 'draft' | 'sent' | 'delivered' | 'returned'
     items: DeliveryOrderItem[]
@@ -72,6 +79,9 @@ export default function Edit({ deliveryOrder, customers, products }: Props) {
             date: toYmd(deliveryOrder.date) ?? '',
             delivered_at: toYmd(deliveryOrder.delivered_at),
             delivery_address: deliveryOrder.delivery_address,
+            city: deliveryOrder.city || '',
+            state: deliveryOrder.state || '',
+            country: deliveryOrder.country || 'Malaysia',
             notes: deliveryOrder.notes,
             items: deliveryOrder.items.map(item => ({
                 product_id: item.product_id.toString(),
@@ -187,6 +197,10 @@ export default function Edit({ deliveryOrder, customers, products }: Props) {
                                             </FormItem>
                                         )}
                                     />
+                                    <AddressSuggestions prefix="delivery-edit" country={form.watch('country')} state={form.watch('state')} />
+                                    <div className="col-span-1 md:col-span-2 grid gap-4 md:grid-cols-3">
+                                        {(['country', 'state', 'city'] as const).map(part => <FormField key={part} control={form.control} name={part} render={({ field }) => <FormItem><FormLabel className="capitalize">{part}</FormLabel><FormControl><Input {...field} value={field.value || ''} list={`delivery-edit-${part === 'country' ? 'countries' : part === 'city' ? 'cities' : 'states'}`} /></FormControl><FormMessage /></FormItem>} />)}
+                                    </div>
                                 </CardContent>
                             </Card>
 
@@ -219,7 +233,7 @@ export default function Edit({ deliveryOrder, customers, products }: Props) {
                                                                 <SelectContent>
                                                                     {products.map((product) => (
                                                                         <SelectItem key={product.id} value={product.id.toString()}>
-                                                                            {product.sku} - {product.name}
+                                                                            {product.name}{product.sku ? ` (${product.sku})` : ''}
                                                                         </SelectItem>
                                                                     ))}
                                                                 </SelectContent>

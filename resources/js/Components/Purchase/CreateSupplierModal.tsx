@@ -15,6 +15,7 @@ import { useState } from "react"
 import axios from "axios"
 import { Loader2 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
+import { AddressSuggestions } from "@/Components/AddressSuggestions"
 
 export interface QuickSupplier {
     id: number
@@ -35,6 +36,9 @@ const emptySupplier = {
     email: "",
     phone: "",
     address: "",
+    city: "",
+    state: "",
+    country: "Malaysia",
     tax_id: "",
     payment_terms: "",
 }
@@ -154,6 +158,7 @@ export function CreateSupplierModal({ open, onOpenChange, onSuccess }: CreateSup
                         </div>
 
                         <div className="col-span-2 space-y-2">
+                            <AddressSuggestions prefix="quick-supplier" country={data.country} state={data.state} />
                             <Label htmlFor="quick_supplier_address">{t('suppliers.address')}</Label>
                             <Textarea
                                 id="quick_supplier_address"
@@ -162,6 +167,22 @@ export function CreateSupplierModal({ open, onOpenChange, onSuccess }: CreateSup
                                 rows={2}
                             />
                             {fieldError("address")}
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="quick_supplier_country">{t('suppliers.country')}</Label>
+                            <Input id="quick_supplier_country" list="quick-supplier-countries" value={data.country} onChange={(e) => handleChange("country", e.target.value)} />
+                            {fieldError("country")}
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="quick_supplier_state">{t('suppliers.state')}</Label>
+                            <Input id="quick_supplier_state" list="quick-supplier-states" value={data.state} onChange={(e) => handleChange("state", e.target.value)} />
+                            {fieldError("state")}
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="quick_supplier_city">{t('suppliers.city')}</Label>
+                            <Input id="quick_supplier_city" list="quick-supplier-cities" value={data.city} onChange={(e) => handleChange("city", e.target.value)} />
+                            {fieldError("city")}
                         </div>
 
                         <div className="space-y-2">

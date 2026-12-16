@@ -59,6 +59,12 @@
                         @elseif($deliveryOrder->customer->address)
                              {!! nl2br(e($deliveryOrder->customer->address)) !!}
                         @endif
+                        @php
+                            $location = $deliveryOrder->delivery_address ? $deliveryOrder : $deliveryOrder->customer;
+                        @endphp
+                        @if($location->city || $location->state || $location->country)
+                            <br>{{ implode(', ', array_filter([$location->city, $location->state, $location->country])) }}
+                        @endif
                         <br>
                         @if($deliveryOrder->customer->phone)
                             {{ $deliveryOrder->customer->phone }}<br>

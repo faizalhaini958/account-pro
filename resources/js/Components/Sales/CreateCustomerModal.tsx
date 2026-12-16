@@ -1,3 +1,4 @@
+import { AddressSuggestions } from "@/Components/AddressSuggestions"
 import {
     Dialog,
     DialogContent,
@@ -175,7 +176,8 @@ export function CreateCustomerModal({ open, onOpenChange, onSuccess }: CreateCus
                             </div>
 
                             <div className="col-span-2">
-                                <Label htmlFor="address">{t('customers.address')}</Label>
+                                <AddressSuggestions prefix="quick-customer" country={data.country} state={data.state} />
+                                                <Label htmlFor="address">{t('customers.address')}</Label>
                                 <Textarea
                                     id="address"
                                     value={data.address}
@@ -188,6 +190,7 @@ export function CreateCustomerModal({ open, onOpenChange, onSuccess }: CreateCus
                                 <Label htmlFor="city">{t('customers.city')}</Label>
                                 <Input
                                     id="city"
+                                                    list="quick-customer-cities"
                                     value={data.city}
                                     onChange={(e) => handleChange("city", e.target.value)}
                                 />
@@ -206,6 +209,7 @@ export function CreateCustomerModal({ open, onOpenChange, onSuccess }: CreateCus
                                 <Label htmlFor="state">{t('customers.state')}</Label>
                                 <Input
                                     id="state"
+                                                    list="quick-customer-states"
                                     value={data.state}
                                     onChange={(e) => handleChange("state", e.target.value)}
                                 />
@@ -215,6 +219,7 @@ export function CreateCustomerModal({ open, onOpenChange, onSuccess }: CreateCus
                                 <Label htmlFor="country">{t('customers.country')}</Label>
                                 <Input
                                     id="country"
+                                                    list="quick-customer-countries"
                                     value={data.country}
                                     onChange={(e) => handleChange("country", e.target.value)}
                                 />

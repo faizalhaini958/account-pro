@@ -1,3 +1,4 @@
+import { AddressSuggestions } from "@/Components/AddressSuggestions"
 import DashboardLayout from "@/Layouts/DashboardLayout"
 import { Head, Link, useForm } from "@inertiajs/react"
 import { useTranslation } from "react-i18next"
@@ -131,6 +132,7 @@ export default function Index({ suppliers }: { suppliers: any }) {
                                         <h3 className="text-lg font-medium">{t('suppliers.addressLocation')}</h3>
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                             <div className="col-span-1 md:col-span-2 space-y-2">
+                                                <AddressSuggestions prefix="supplier-create" country={data.country} state={data.state} />
                                                 <Label htmlFor="address">{t('suppliers.address')}</Label>
                                                 <Textarea
                                                     id="address"
@@ -144,6 +146,7 @@ export default function Index({ suppliers }: { suppliers: any }) {
                                                 <Label htmlFor="city">{t('suppliers.city')}</Label>
                                                 <Input
                                                     id="city"
+                                                    list="supplier-create-cities"
                                                     value={data.city}
                                                     onChange={(e) => setData("city", e.target.value)}
                                                 />
@@ -153,6 +156,7 @@ export default function Index({ suppliers }: { suppliers: any }) {
                                                     <Label htmlFor="state">{t('suppliers.state')}</Label>
                                                     <Input
                                                         id="state"
+                                                    list="supplier-create-states"
                                                         value={data.state}
                                                         onChange={(e) => setData("state", e.target.value)}
                                                     />
@@ -170,6 +174,7 @@ export default function Index({ suppliers }: { suppliers: any }) {
                                                 <Label htmlFor="country">{t('suppliers.country')}</Label>
                                                 <Input
                                                     id="country"
+                                                    list="supplier-create-countries"
                                                     value={data.country}
                                                     onChange={(e) => setData("country", e.target.value)}
                                                 />

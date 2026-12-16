@@ -1,3 +1,4 @@
+import { AddressSuggestions } from "@/Components/AddressSuggestions"
 import DashboardLayout from "@/Layouts/DashboardLayout"
 import { Head, Link, useForm } from "@inertiajs/react"
 import { useTranslation } from "react-i18next"
@@ -130,6 +131,7 @@ export default function Index({ customers }: { customers: any }) {
                                             </div>
 
                                             <div className="col-span-2">
+                                                <AddressSuggestions prefix="customer-create" country={data.country} state={data.state} />
                                                 <Label htmlFor="address">{t('customers.address')}</Label>
                                                 <Textarea
                                                     id="address"
@@ -143,6 +145,7 @@ export default function Index({ customers }: { customers: any }) {
                                                 <Label htmlFor="city">{t('customers.city')}</Label>
                                                 <Input
                                                     id="city"
+                                                    list="customer-create-cities"
                                                     value={data.city}
                                                     onChange={(e) => setData("city", e.target.value)}
                                                 />
@@ -161,6 +164,7 @@ export default function Index({ customers }: { customers: any }) {
                                                 <Label htmlFor="state">{t('customers.state')}</Label>
                                                 <Input
                                                     id="state"
+                                                    list="customer-create-states"
                                                     value={data.state}
                                                     onChange={(e) => setData("state", e.target.value)}
                                                 />
@@ -170,6 +174,7 @@ export default function Index({ customers }: { customers: any }) {
                                                 <Label htmlFor="country">{t('customers.country')}</Label>
                                                 <Input
                                                     id="country"
+                                                    list="customer-create-countries"
                                                     value={data.country}
                                                     onChange={(e) => setData("country", e.target.value)}
                                                 />

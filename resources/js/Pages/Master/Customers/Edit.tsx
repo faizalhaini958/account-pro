@@ -1,3 +1,4 @@
+import { AddressSuggestions } from "@/Components/AddressSuggestions"
 import DashboardLayout from "@/Layouts/DashboardLayout"
 import { Head, Link, useForm } from "@inertiajs/react"
 import { useTranslation } from "react-i18next"
@@ -117,7 +118,8 @@ export default function Edit({ customer }: { customer: Customer }) {
                             </div>
 
                             <div className="space-y-2">
-                                <Label htmlFor="address">{t('customers.address')}</Label>
+                                <AddressSuggestions prefix="customer-edit" country={data.country} state={data.state} />
+                                                <Label htmlFor="address">{t('customers.address')}</Label>
                                 <Textarea
                                     id="address"
                                     value={data.address}
@@ -131,6 +133,7 @@ export default function Edit({ customer }: { customer: Customer }) {
                                     <Label htmlFor="city">{t('customers.city')}</Label>
                                     <Input
                                         id="city"
+                                                    list="customer-edit-cities"
                                         value={data.city}
                                         onChange={(e) => setData("city", e.target.value)}
                                     />
@@ -147,6 +150,7 @@ export default function Edit({ customer }: { customer: Customer }) {
                                     <Label htmlFor="state">{t('customers.state')}</Label>
                                     <Input
                                         id="state"
+                                                    list="customer-edit-states"
                                         value={data.state}
                                         onChange={(e) => setData("state", e.target.value)}
                                     />
@@ -155,6 +159,7 @@ export default function Edit({ customer }: { customer: Customer }) {
                                     <Label htmlFor="country">{t('customers.country')}</Label>
                                     <Input
                                         id="country"
+                                                    list="customer-edit-countries"
                                         value={data.country}
                                         onChange={(e) => setData("country", e.target.value)}
                                     />

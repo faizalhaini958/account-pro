@@ -27,12 +27,16 @@ import {
 } from "@/Components/ui/dropdown-menu"
 import { useState } from "react"
 import { usePermissions } from "@/hooks/use-permissions"
+import { AddressSuggestions } from "@/Components/AddressSuggestions"
 
 interface Location {
     id: number
     code: string
     name: string
     address?: string
+    city?: string
+    state?: string
+    country?: string
     contact_person?: string
     contact_phone?: string
     is_active: boolean
@@ -53,6 +57,9 @@ export default function Index({ locations }: Props) {
         code: '',
         name: '',
         address: '',
+        city: '',
+        state: '',
+        country: 'Malaysia',
         contact_person: '',
         contact_phone: '',
         is_active: true,
@@ -84,6 +91,9 @@ export default function Index({ locations }: Props) {
             code: location.code,
             name: location.name,
             address: location.address || '',
+            city: location.city || '',
+            state: location.state || '',
+            country: location.country || 'Malaysia',
             contact_person: location.contact_person || '',
             contact_phone: location.contact_phone || '',
             is_active: location.is_active,
@@ -158,6 +168,7 @@ export default function Index({ locations }: Props) {
                                 </div>
 
                                 <div>
+                                    <AddressSuggestions prefix="asset-location" country={data.country} state={data.state} />
                                     <Label htmlFor="address">{t('assets.address')}</Label>
                                     <Textarea
                                         id="address"
@@ -165,6 +176,12 @@ export default function Index({ locations }: Props) {
                                         onChange={(e) => setData('address', e.target.value)}
                                         rows={2}
                                     />
+                                </div>
+
+                                <div className="grid gap-4 md:grid-cols-3">
+                                    <div><Label htmlFor="location_country">Country</Label><Input id="location_country" list="asset-location-countries" value={data.country} onChange={e => setData('country', e.target.value)} /></div>
+                                    <div><Label htmlFor="location_state">State</Label><Input id="location_state" list="asset-location-states" value={data.state} onChange={e => setData('state', e.target.value)} /></div>
+                                    <div><Label htmlFor="location_city">City</Label><Input id="location_city" list="asset-location-cities" value={data.city} onChange={e => setData('city', e.target.value)} /></div>
                                 </div>
 
                                 <div className="grid gap-4 md:grid-cols-2">
@@ -236,7 +253,7 @@ export default function Index({ locations }: Props) {
                                             <TableCell className="font-medium">{location.code}</TableCell>
                                             <TableCell>{location.name}</TableCell>
                                             <TableCell className="max-w-[200px] truncate">
-                                                {location.address || '-'}
+                                                {[location.address, location.city, location.state, location.country].filter(Boolean).join(', ') || '-'}
                                             </TableCell>
                                             <TableCell>
                                                 {location.contact_person && (
