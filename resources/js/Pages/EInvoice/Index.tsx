@@ -1,3 +1,4 @@
+import { TableRowAction } from '@/Components/TableRowAction'
 import DashboardLayout from "@/Layouts/DashboardLayout"
 import { Head, Link, router } from "@inertiajs/react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/Components/ui/card"
@@ -210,11 +211,7 @@ export default function EInvoiceIndex({ documents, stats, filters, isConfigured 
                                                 {doc.uuid ? doc.uuid.substring(0, 8) + '...' : '-'}
                                             </TableCell>
                                             <TableCell>
-                                                <Link href={route('einvoice.show', doc.id)}>
-                                                    <Button variant="ghost" size="sm">
-                                                        View
-                                                    </Button>
-                                                </Link>
+                                                <TableRowAction kind="view" label="View" href={route('einvoice.show', doc.id)} />
                                             </TableCell>
                                         </TableRow>
                                     ))

@@ -1,3 +1,4 @@
+import { TableRowAction } from '@/Components/TableRowAction'
 import { ColumnDef } from "@tanstack/react-table"
 import { Button } from "@/Components/ui/button"
 import { Badge } from "@/Components/ui/badge"
@@ -221,7 +222,7 @@ function ActionsCell({ tx, onViewDetails }: { tx: CashTransaction; onViewDetails
     }
 
     return (
-                <DropdownMenu>
+                <div className="flex items-center justify-end gap-1"><TableRowAction kind="view" label={t('cashTransactions.viewDetails', 'Lihat Butiran')} onClick={() => onViewDetails(tx.id)} />{tx.status === 'draft' && can('sales.delete') && <TableRowAction kind="delete" label={t('common.delete', 'Padam')} onClick={handleDelete} />}<DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button variant="ghost" className="h-8 w-8 p-0">
                             <span className="sr-only">{t("cashTransactions.openMenu", "Buka menu")}</span>
@@ -258,6 +259,6 @@ function ActionsCell({ tx, onViewDetails }: { tx: CashTransaction; onViewDetails
                             </DropdownMenuItem>
                         )}
                     </DropdownMenuContent>
-                </DropdownMenu>
+                </DropdownMenu></div>
     )
 }

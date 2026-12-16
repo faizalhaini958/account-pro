@@ -1,3 +1,4 @@
+import { TableRowAction } from '@/Components/TableRowAction'
 import DashboardLayout from "@/Layouts/DashboardLayout"
 import { Head, Link, useForm } from "@inertiajs/react"
 import { Button } from "@/Components/ui/button"
@@ -134,7 +135,7 @@ export default function BankAccountsIndex({ bankAccounts, chartOfAccounts }: Ban
                 const account = row.original
 
                 return (
-                    <DropdownMenu>
+                    <div className="flex items-center justify-end gap-1"><TableRowAction kind="view" label="Statement" href={route('accounting.bank-accounts.statement', account.id)} />{can('accounting.edit') && <TableRowAction kind="edit" label="Edit" href={route('accounting.bank-accounts.edit', account.id)} />}{can('accounting.delete') && <TableRowAction kind="delete" label="Delete" onClick={() => { if (confirm('Are you sure you want to delete this bank account?')) router.delete(route('accounting.bank-accounts.destroy', account.id)) }} />}<DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <Button variant="ghost" className="h-8 w-8 p-0">
                                 <MoreHorizontal className="h-4 w-4" />
@@ -175,7 +176,7 @@ export default function BankAccountsIndex({ bankAccounts, chartOfAccounts }: Ban
                             </DropdownMenuItem>
                             )}
                         </DropdownMenuContent>
-                    </DropdownMenu>
+                    </DropdownMenu></div>
                 )
             },
         },

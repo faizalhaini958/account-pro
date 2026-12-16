@@ -1,3 +1,4 @@
+import { TableRowAction } from '@/Components/TableRowAction'
 "use client"
 
 import { useState } from "react"
@@ -165,7 +166,7 @@ const ActionCell = ({ invoice }: { invoice: Invoice }) => {
 
     return (
         <>
-            <DropdownMenu>
+            <div className="flex items-center justify-end gap-1"><TableRowAction kind="view" label="View" href={route('sales.invoices.show', invoice.id)} />{invoice.status === 'draft' && can('sales.edit') && <TableRowAction kind="edit" label="Edit" href={route('sales.invoices.edit', invoice.id)} />}{invoice.status === 'draft' && can('sales.delete') && <TableRowAction kind="delete" label="Delete" onClick={handleDelete} />}<DropdownMenu>
                 <DropdownMenuTrigger asChild>
                     <Button variant="ghost" className="h-8 w-8 p-0">
                         <span className="sr-only">Open menu</span>
@@ -226,7 +227,7 @@ const ActionCell = ({ invoice }: { invoice: Invoice }) => {
                         </DropdownMenuItem>
                     )}
                 </DropdownMenuContent>
-            </DropdownMenu>
+            </DropdownMenu></div>
             {canSend && <WhatsAppSendDialog invoiceId={invoice.id} open={whatsAppOpen} onOpenChange={setWhatsAppOpen} />}
         </>
     )

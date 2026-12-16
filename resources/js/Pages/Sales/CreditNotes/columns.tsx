@@ -1,3 +1,4 @@
+import { TableRowAction } from '@/Components/TableRowAction'
 "use client"
 
 import { Link, useForm as useInertiaForm } from "@inertiajs/react"
@@ -170,7 +171,7 @@ const ActionCell = ({ creditNote }: { creditNote: CreditNote }) => {
     }
 
     return (
-        <DropdownMenu>
+        <div className="flex items-center justify-end gap-1">{creditNote.status === 'draft' && can('sales.edit') && <TableRowAction kind="edit" label="Edit" href={route('sales.credit-notes.edit', creditNote.id)} />}{creditNote.status === 'draft' && can('sales.delete') && <TableRowAction kind="delete" label="Delete" onClick={handleDelete} />}<DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="h-8 w-8 p-0">
                     <span className="sr-only">Open menu</span>
@@ -217,6 +218,6 @@ const ActionCell = ({ creditNote }: { creditNote: CreditNote }) => {
                     </DropdownMenuItem>
                 )}
             </DropdownMenuContent>
-        </DropdownMenu>
+        </DropdownMenu></div>
     )
 }

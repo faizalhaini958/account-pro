@@ -1,3 +1,4 @@
+import { TableRowAction } from '@/Components/TableRowAction'
 import { Link, useForm as useInertiaForm } from "@inertiajs/react"
 import { ColumnDef } from "@tanstack/react-table"
 import { Badge } from "@/Components/ui/badge"
@@ -152,27 +153,6 @@ const ActionCell = ({ payment }: { payment: SupplierPayment }) => {
     }
 
     return (
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="h-8 w-8 p-0">
-                    <span className="sr-only">Open menu</span>
-                    <MoreHorizontal className="h-4 w-4" />
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                <DropdownMenuItem asChild>
-                    <Link href={route('purchase.payments.show', payment.id)}>{t('common.viewDetails')}</Link>
-                </DropdownMenuItem>
-                {can('purchases.delete') && (
-                    <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={handleDelete} className="text-red-600 focus:text-red-600">
-                            {t('common.delete')}
-                        </DropdownMenuItem>
-                    </>
-                )}
-            </DropdownMenuContent>
-        </DropdownMenu>
+        <div className="flex items-center justify-end gap-1"><TableRowAction kind="view" label={t('common.viewDetails')} href={route('purchase.payments.show', payment.id)} />{can('purchases.delete') && <TableRowAction kind="delete" label={t('common.delete')} onClick={handleDelete} />}</div>
     )
 }

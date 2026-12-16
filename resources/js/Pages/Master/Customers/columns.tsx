@@ -1,3 +1,4 @@
+import { TableRowAction } from '@/Components/TableRowAction'
 import { Link, useForm as useInertiaForm } from "@inertiajs/react"
 import { useTranslation } from "react-i18next"
 import { ColumnDef } from "@tanstack/react-table"
@@ -133,7 +134,7 @@ const ActionCell = ({ customer, onView, onEdit }: { customer: Customer; onView: 
     if (!can('sales.view') && !can('sales.edit') && !can('sales.delete')) return null
 
     return (
-        <DropdownMenu>
+        <div className="flex items-center justify-end gap-1">{can('sales.view') && <TableRowAction kind="view" label="View" onClick={() => onView(customer)} />}{can('sales.edit') && <TableRowAction kind="edit" label={t('master.edit')} onClick={() => onEdit(customer)} />}{can('sales.delete') && <TableRowAction kind="delete" label={t('master.delete')} onClick={handleDelete} />}<DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="h-8 w-8 p-0">
                     <span className="sr-only">Open menu</span>
@@ -160,6 +161,6 @@ const ActionCell = ({ customer, onView, onEdit }: { customer: Customer; onView: 
                     </>
                 )}
             </DropdownMenuContent>
-        </DropdownMenu>
+        </DropdownMenu></div>
     )
 }

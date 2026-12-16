@@ -1,3 +1,4 @@
+import { TableRowAction } from '@/Components/TableRowAction'
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, Link, router } from '@inertiajs/react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card';
@@ -361,7 +362,7 @@ export default function UsersIndex({ users, plans, filters }: UsersIndexProps) {
                                             </TableCell>
                                             <TableCell>{formatDate(user.created_at)}</TableCell>
                                             <TableCell className="text-right">
-                                                <DropdownMenu>
+                                                <div className="flex items-center justify-end gap-1"><TableRowAction kind="view" label="View Details" href={route('admin.users.show', user.id)} /><TableRowAction kind="edit" label="Edit" href={route('admin.users.edit', user.id)} /><DropdownMenu>
                                                     <DropdownMenuTrigger asChild>
                                                         <Button variant="ghost" size="icon">
                                                             <MoreHorizontal className="h-4 w-4" />
@@ -443,7 +444,7 @@ export default function UsersIndex({ users, plans, filters }: UsersIndexProps) {
                                                             </>
                                                         )}
                                                     </DropdownMenuContent>
-                                                </DropdownMenu>
+                                                </DropdownMenu></div>
                                             </TableCell>
                                         </TableRow>
                                     ))

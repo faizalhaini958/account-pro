@@ -1,3 +1,4 @@
+import { TableRowAction } from '@/Components/TableRowAction'
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import { Head, Link, router } from '@inertiajs/react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card';
@@ -145,7 +146,7 @@ export default function CompaniesIndex({ companies }: CompaniesIndexProps) {
                                             </TableCell>
                                             <TableCell>{company.created_at}</TableCell>
                                             <TableCell className="text-right">
-                                                <DropdownMenu>
+                                                <div className="flex items-center justify-end gap-1">{company.can_edit && <TableRowAction kind="edit" label="Edit" href={route('companies.edit', company.id)} />}{company.can_delete && !company.is_current && companies.length > 1 && <TableRowAction kind="delete" label="Delete" onClick={() => setCompanyToDelete(company)} />}<DropdownMenu>
                                                     <DropdownMenuTrigger asChild>
                                                         <Button variant="ghost" className="h-8 w-8 p-0">
                                                             <span className="sr-only">Open menu</span>
@@ -179,7 +180,7 @@ export default function CompaniesIndex({ companies }: CompaniesIndexProps) {
                                                             <DropdownMenuItem disabled>No actions available</DropdownMenuItem>
                                                         )}
                                                     </DropdownMenuContent>
-                                                </DropdownMenu>
+                                                </DropdownMenu></div>
                                             </TableCell>
                                         </TableRow>
                                     ))

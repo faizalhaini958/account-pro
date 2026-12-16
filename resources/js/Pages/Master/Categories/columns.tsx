@@ -1,3 +1,4 @@
+import { TableRowAction } from '@/Components/TableRowAction'
 import { Link, useForm as useInertiaForm } from "@inertiajs/react"
 import { useTranslation } from "react-i18next"
 import { ColumnDef } from "@tanstack/react-table"
@@ -96,29 +97,6 @@ const ActionCell = ({ category }: { category: Category }) => {
     if (!can('inventory.edit') && !can('inventory.delete')) return null
 
     return (
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="h-8 w-8 p-0">
-                    <span className="sr-only">Open menu</span>
-                    <MoreHorizontal className="h-4 w-4" />
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-                <DropdownMenuLabel>{t('master.actions')}</DropdownMenuLabel>
-                {can('inventory.edit') && (
-                <DropdownMenuItem asChild>
-                    <Link href={route('master.categories.edit', category.id)}>{t('master.edit')}</Link>
-                </DropdownMenuItem>
-                )}
-                {can('inventory.delete') && (
-                    <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={handleDelete} className="text-red-600 focus:text-red-600">
-                            {t('master.delete')}
-                        </DropdownMenuItem>
-                    </>
-                )}
-            </DropdownMenuContent>
-        </DropdownMenu>
+        <div className="flex items-center justify-end gap-1">{can('inventory.edit') && <TableRowAction kind="edit" label={t('master.edit')} href={route('master.categories.edit', category.id)} />}{can('inventory.delete') && <TableRowAction kind="delete" label={t('master.delete')} onClick={handleDelete} />}</div>
     )
 }

@@ -1,3 +1,4 @@
+import { TableRowAction } from '@/Components/TableRowAction'
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, Link, router } from '@inertiajs/react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card';
@@ -180,31 +181,7 @@ export default function SubscriptionPlansIndex({ plans }: SubscriptionPlansIndex
                                                 </div>
                                             </TableCell>
                                             <TableCell className="text-right">
-                                                <DropdownMenu>
-                                                    <DropdownMenuTrigger asChild>
-                                                        <Button variant="ghost" size="icon">
-                                                            <MoreHorizontal className="h-4 w-4" />
-                                                        </Button>
-                                                    </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end">
-                                                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                                        <DropdownMenuItem asChild>
-                                                            <Link href={route('admin.subscription-plans.edit', plan.id)}>
-                                                                <Pencil className="mr-2 h-4 w-4" />
-                                                                Edit
-                                                            </Link>
-                                                        </DropdownMenuItem>
-                                                        <DropdownMenuSeparator />
-                                                        <DropdownMenuItem
-                                                            onClick={() => handleDelete(plan)}
-                                                            className="text-destructive"
-                                                            disabled={plan.active_subscriptions_count > 0}
-                                                        >
-                                                            <Trash2 className="mr-2 h-4 w-4" />
-                                                            Delete
-                                                        </DropdownMenuItem>
-                                                    </DropdownMenuContent>
-                                                </DropdownMenu>
+                                                <TableRowAction kind="edit" label="Edit" href={route('admin.subscription-plans.edit', plan.id)} />{plan.active_subscriptions_count === 0 && <TableRowAction kind="delete" label="Delete" onClick={() => handleDelete(plan)} />}
                                             </TableCell>
                                         </TableRow>
                                     ))}

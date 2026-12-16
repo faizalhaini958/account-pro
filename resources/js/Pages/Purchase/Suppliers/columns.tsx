@@ -1,3 +1,4 @@
+import { TableRowAction } from '@/Components/TableRowAction'
 "use client"
 
 import { Link, useForm as useInertiaForm } from "@inertiajs/react"
@@ -115,29 +116,6 @@ const ActionCell = ({ supplier }: { supplier: Supplier }) => {
     if (!can('purchases.edit') && !can('purchases.delete')) return null
 
     return (
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="h-8 w-8 p-0">
-                    <span className="sr-only">Open menu</span>
-                    <MoreHorizontal className="h-4 w-4" />
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                {can('purchases.edit') && (
-                <DropdownMenuItem asChild>
-                    <Link href={route('purchase.suppliers.edit', supplier.id)}>{t('common.edit')}</Link>
-                </DropdownMenuItem>
-                )}
-                {can('purchases.delete') && (
-                    <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={handleDelete} className="text-red-600 focus:text-red-600">
-                            {t('common.delete')}
-                        </DropdownMenuItem>
-                    </>
-                )}
-            </DropdownMenuContent>
-        </DropdownMenu>
+        <div className="flex items-center justify-end gap-1">{can('purchases.edit') && <TableRowAction kind="edit" label={t('common.edit')} href={route('purchase.suppliers.edit', supplier.id)} />}{can('purchases.delete') && <TableRowAction kind="delete" label={t('common.delete')} onClick={handleDelete} />}</div>
     )
 }

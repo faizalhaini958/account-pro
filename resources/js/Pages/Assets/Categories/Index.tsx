@@ -1,3 +1,4 @@
+import { TableRowAction } from '@/Components/TableRowAction'
 import DashboardLayout from "@/Layouts/DashboardLayout"
 import { Head, router, useForm } from "@inertiajs/react"
 import { useTranslation } from "react-i18next"
@@ -299,31 +300,7 @@ export default function Index({ categories }: Props) {
                                             </TableCell>
                                             <TableCell>
                                                 {(can('assets.edit') || can('assets.delete')) && (
-                                                <DropdownMenu>
-                                                    <DropdownMenuTrigger asChild>
-                                                        <Button variant="ghost" className="h-8 w-8 p-0">
-                                                            <MoreHorizontal className="h-4 w-4" />
-                                                        </Button>
-                                                    </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end">
-                                                        {can('assets.edit') && (
-                                                        <DropdownMenuItem onClick={() => handleEdit(category)}>
-                                                            <Pencil className="mr-2 h-4 w-4" />
-                                                            {t('common.edit')}
-                                                        </DropdownMenuItem>
-                                                        )}
-                                                        {can('assets.delete') && (
-                                                        <DropdownMenuItem
-                                                            onClick={() => handleDelete(category)}
-                                                            className="text-red-600"
-                                                            disabled={category.assets_count > 0}
-                                                        >
-                                                            <Trash2 className="mr-2 h-4 w-4" />
-                                                            {t('common.delete')}
-                                                        </DropdownMenuItem>
-                                                        )}
-                                                    </DropdownMenuContent>
-                                                </DropdownMenu>
+                                                <div className="flex justify-end gap-1">{can('assets.edit') && <TableRowAction kind="edit" label={t('common.edit')} onClick={() => handleEdit(category)} />}{can('assets.delete') && <TableRowAction kind="delete" label={t('common.delete')} onClick={() => handleDelete(category)} />}</div>
                                                 )}
                                             </TableCell>
                                         </TableRow>

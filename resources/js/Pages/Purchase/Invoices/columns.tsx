@@ -1,3 +1,4 @@
+import { TableRowAction } from '@/Components/TableRowAction'
 "use client"
 
 import { Link, useForm as useInertiaForm } from "@inertiajs/react"
@@ -188,7 +189,7 @@ const ActionCell = ({ invoice }: { invoice: PurchaseInvoice }) => {
                 <Link href={route('purchase.payments.index', { invoice: invoice.id })}>{t('purchaseInvoices.pay')}</Link>
             </Button>
         )}
-        {hasActions && <DropdownMenu>
+        {hasActions && <div className="flex items-center justify-end gap-1">{invoice.status === 'draft' && can('purchases.edit') && <TableRowAction kind="edit" label={t('common.edit')} href={route('purchase.invoices.edit', invoice.id)} />}{invoice.status === 'draft' && can('purchases.delete') && <TableRowAction kind="delete" label={t('common.delete')} onClick={handleDelete} />}<DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="h-8 w-8 p-0">
                     <span className="sr-only">Open menu</span>
@@ -227,7 +228,7 @@ const ActionCell = ({ invoice }: { invoice: PurchaseInvoice }) => {
                     </>
                 )}
             </DropdownMenuContent>
-        </DropdownMenu>}
+        </DropdownMenu></div>}
         </div>
     )
 }

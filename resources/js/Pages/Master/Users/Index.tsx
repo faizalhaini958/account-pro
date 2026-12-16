@@ -1,3 +1,4 @@
+import { TableRowAction } from '@/Components/TableRowAction'
 import DashboardLayout from "@/Layouts/DashboardLayout"
 import { Head, Link, router, useForm } from "@inertiajs/react"
 import { useTranslation } from "react-i18next"
@@ -161,28 +162,7 @@ export default function Index({ users, roles }: Props) {
                                     </TableCell>
                                     <TableCell className="text-right">
                                         {user.can_manage && (can('users.edit') || can('users.delete')) && (
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                                <Button variant="ghost" className="h-8 w-8 p-0">
-                                                    <span className="sr-only">Open menu</span>
-                                                    <MoreHorizontal className="h-4 w-4" />
-                                                </Button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end">
-                                                {can('users.edit') && (
-                                                <DropdownMenuItem asChild>
-                                                    <Link href={route('master.users.edit', user.id)}>
-                                                        <Pencil className="mr-2 h-4 w-4" /> {t('users.editRole')}
-                                                    </Link>
-                                                </DropdownMenuItem>
-                                                )}
-                                                {can('users.delete') && (
-                                                <DropdownMenuItem onClick={() => handleDelete(user.id)} className="text-red-600">
-                                                    <Trash2 className="mr-2 h-4 w-4" /> {t('users.remove')}
-                                                </DropdownMenuItem>
-                                                )}
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
+                                        <div className="flex justify-end gap-1">{can('users.edit') && <TableRowAction kind="edit" label={t('users.editRole')} href={route('master.users.edit', user.id)} />}{can('users.delete') && <TableRowAction kind="delete" label={t('users.remove')} onClick={() => handleDelete(user.id)} />}</div>
                                         )}
                                     </TableCell>
                                 </TableRow>

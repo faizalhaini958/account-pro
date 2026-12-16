@@ -1,3 +1,4 @@
+import { TableRowAction } from '@/Components/TableRowAction'
 import DashboardLayout from "@/Layouts/DashboardLayout"
 import { Head, Link, router, useForm } from "@inertiajs/react"
 import { Button } from "@/Components/ui/button"
@@ -413,7 +414,7 @@ export default function Index({ accounts, parents, types }: Props) {
                                                     </TableCell>
                                                     <TableCell className="text-right pr-6">
                                                         {(can('accounting.edit') || (!account.is_system && can('accounting.delete'))) && (
-                                                        <DropdownMenu>
+                                                        <div className="flex items-center justify-end gap-1">{can('accounting.edit') && <TableRowAction kind="edit" label="Edit Details" href={route('accounting.coa.edit', account.id)} />}{!account.is_system && can('accounting.delete') && <TableRowAction kind="delete" label="Delete" onClick={() => handleDelete(account.id)} />}<DropdownMenu>
                                                             <DropdownMenuTrigger asChild>
                                                                 <Button variant="ghost" className="h-8 w-8 p-0">
                                                                     <span className="sr-only">Open menu</span>
@@ -448,7 +449,7 @@ export default function Index({ accounts, parents, types }: Props) {
                                                                     </>
                                                                 )}
                                                             </DropdownMenuContent>
-                                                        </DropdownMenu>
+                                                        </DropdownMenu></div>
                                                         )}
                                                     </TableCell>
                                                 </TableRow>

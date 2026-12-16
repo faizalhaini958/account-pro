@@ -1,3 +1,4 @@
+import { TableRowAction } from '@/Components/TableRowAction'
 "use client"
 
 import { Link, router } from "@inertiajs/react"
@@ -137,7 +138,7 @@ const ActionCell = ({ receipt }: { receipt: Receipt }) => {
     }
 
     return (
-        <DropdownMenu>
+        <div className="flex items-center justify-end gap-1"><TableRowAction kind="view" label="View" href={route('sales.receipts.show', receipt.id)} />{receipt.status !== 'void' && can('sales.approve') && <TableRowAction kind="delete" label="Void" onClick={handleVoid} />}<DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="h-8 w-8 p-0">
                     <span className="sr-only">Open menu</span>
@@ -164,6 +165,6 @@ const ActionCell = ({ receipt }: { receipt: Receipt }) => {
                     </>
                 )}
             </DropdownMenuContent>
-        </DropdownMenu>
+        </DropdownMenu></div>
     )
 }

@@ -1,3 +1,4 @@
+import { TableRowAction } from '@/Components/TableRowAction'
 import { ColumnDef } from "@tanstack/react-table"
 import { Badge } from "@/Components/ui/badge"
 import { Button } from "@/Components/ui/button"
@@ -140,39 +141,6 @@ function AssetRowActions({ asset }: { asset: Asset }) {
     }
 
     return (
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="h-8 w-8 p-0">
-                    <span className="sr-only">Open menu</span>
-                    <MoreHorizontal className="h-4 w-4" />
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                <DropdownMenuItem asChild>
-                    <Link href={route('assets.show', asset.id)}>
-                        <Eye className="mr-2 h-4 w-4" />
-                        View
-                    </Link>
-                </DropdownMenuItem>
-                {can('assets.edit') && (
-                <DropdownMenuItem asChild>
-                    <Link href={route('assets.edit', asset.id)}>
-                        <Pencil className="mr-2 h-4 w-4" />
-                        Edit
-                    </Link>
-                </DropdownMenuItem>
-                )}
-                {can('assets.delete') && (
-                    <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={handleDelete} className="text-red-600">
-                            <Trash2 className="mr-2 h-4 w-4" />
-                            Delete
-                        </DropdownMenuItem>
-                    </>
-                )}
-            </DropdownMenuContent>
-        </DropdownMenu>
+        <div className="flex items-center justify-end gap-1"><TableRowAction kind="view" label="View" href={route('assets.show', asset.id)} />{can('assets.edit') && <TableRowAction kind="edit" label="Edit" href={route('assets.edit', asset.id)} />}{can('assets.delete') && <TableRowAction kind="delete" label="Delete" onClick={handleDelete} />}</div>
     )
 }
