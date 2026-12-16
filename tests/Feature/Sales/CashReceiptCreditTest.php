@@ -84,6 +84,20 @@ class CashReceiptCreditTest extends TestCase
         $this->assertEquals(50, $sale->fresh()->balance_due);
     }
 
+    public function test_receipt_form_shows_credit_sales_separately_from_invoices(): void
+    {
+        $sale = $this->confirmedCreditSale(100);
+        $this->recordPayment($sale, ['amount' => 40, 'payment_method' => 'cash'])->assertSessionHas('success');
+
+        $this->getJson(route('sales.customers.outstanding-invoices', $this->customer))
+            ->assertOk()->assertExactJson([]);
+        $this->getJson(route('sales.customers.outstanding-credit-sales', $this->customer))
+            ->assertOk()
+            ->assertJsonCount(1)
+            ->assertJsonPath('0.number', $sale->number)
+            ->assertJsonPath('0.balance_due', 60);
+    }
+
     public function test_voiding_a_payment_makes_the_amount_owed_again(): void
     {
         $sale = $this->confirmedCreditSale(80);

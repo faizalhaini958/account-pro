@@ -133,6 +133,7 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
     // Sales Module
     Route::prefix('sales')->name('sales.')->middleware('permission:sales.view')->group(function () {
         Route::get('customers/{customer}/outstanding-invoices', [\App\Http\Controllers\Sales\ReceiptController::class, 'getOutstandingInvoices'])->name('customers.outstanding-invoices');
+        Route::get('customers/{customer}/outstanding-credit-sales', [\App\Http\Controllers\Sales\ReceiptController::class, 'getOutstandingCreditSales'])->name('customers.outstanding-credit-sales');
         // G3-02: Statement of Account
         Route::get('customers/{customer}/statement', [\App\Http\Controllers\Sales\CustomerStatementController::class, 'show'])->name('customers.statement');
         Route::get('customers/{customer}/statement/pdf', [\App\Http\Controllers\Sales\CustomerStatementController::class, 'pdf'])->name('customers.statement.pdf');

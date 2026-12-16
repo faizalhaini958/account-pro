@@ -867,6 +867,9 @@ const resources = {
             'receipts.evidence': 'Payment evidence (optional)',
             'receipts.fileHelp': 'JPG, PNG or PDF, up to 5 MB.',
             'receipts.requiredFields': '* Required fields',
+            'receipts.creditSalesHeading': 'Outstanding credit sales (Hutang)',
+            'receipts.creditSalesHelp': 'This receipt only pays invoices. To reduce a credit sale balance, open that sale and use Record payment.',
+            'receipts.openCreditSale': 'Open credit sale',
             'creditNotes.reasonPlaceholder': 'Reason for credit/return...',
 
             // Sales - Delivery Orders
@@ -2605,6 +2608,9 @@ const resources = {
             'receipts.evidence': 'Bukti bayaran (pilihan)',
             'receipts.fileHelp': 'JPG, PNG atau PDF, sehingga 5 MB.',
             'receipts.requiredFields': '* Medan wajib',
+            'receipts.creditSalesHeading': 'Jualan kredit tertunggak (Hutang)',
+            'receipts.creditSalesHelp': 'Resit ini hanya membayar invois. Untuk mengurangkan baki jualan kredit, buka jualan tersebut dan pilih Rekod bayaran.',
+            'receipts.openCreditSale': 'Buka jualan kredit',
             'expenses.selectMethod': 'Pilih kaedah',
             'expenses.pickDate': 'Pilih tarikh',
 

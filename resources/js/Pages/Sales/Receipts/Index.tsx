@@ -38,6 +38,12 @@ type Invoice = {
     outstanding_amount: number
 }
 
+type CreditSale = {
+    id: number
+    number: string
+    balance_due: number
+}
+
 interface IndexProps {
     receipts: any
     customers: Array<{ id: number, name: string }>
@@ -50,6 +56,7 @@ export default function Index({ receipts, customers, bankAccounts }: IndexProps)
     const [open, setOpen] = useState(false)
     const [dateOpen, setDateOpen] = useState(false)
     const [outstandingInvoices, setOutstandingInvoices] = useState<Invoice[]>([])
+    const [outstandingCreditSales, setOutstandingCreditSales] = useState<CreditSale[]>([])
     const [allocations, setAllocations] = useState<Record<number, string>>({})
     const [isLoadingInvoices, setIsLoadingInvoices] = useState(false)
     const [invoiceLoadError, setInvoiceLoadError] = useState(false)
@@ -74,12 +81,17 @@ export default function Index({ receipts, customers, bankAccounts }: IndexProps)
         const controller = new AbortController()
         setAllocations({})
         setOutstandingInvoices([])
+        setOutstandingCreditSales([])
         setInvoiceLoadError(false)
         if (selectedCustomerId && open) {
             setIsLoadingInvoices(true)
-            axios.get(route('sales.customers.outstanding-invoices', selectedCustomerId), { signal: controller.signal })
-                .then(response => {
-                    setOutstandingInvoices(response.data)
+            Promise.all([
+                axios.get<Invoice[]>(route('sales.customers.outstanding-invoices', selectedCustomerId), { signal: controller.signal }),
+                axios.get<CreditSale[]>(route('sales.customers.outstanding-credit-sales', selectedCustomerId), { signal: controller.signal }),
+            ])
+                .then(([invoices, creditSales]) => {
+                    setOutstandingInvoices(invoices.data)
+                    setOutstandingCreditSales(creditSales.data)
                 })
                 .catch(error => {
                     if (error.code !== 'ERR_CANCELED') {
@@ -331,7 +343,7 @@ export default function Index({ receipts, customers, bankAccounts }: IndexProps)
                                                     <Button type="button" variant="outline" size="sm" onClick={() => setInvoiceLoadAttempt(attempt => attempt + 1)}>{t('receipts.retry')}</Button>
                                                 </div>
                                             ) : outstandingInvoices.length === 0 ? (
-                                                <div className="rounded-md border border-dashed px-4 py-5 text-sm text-muted-foreground">{t('receipts.noInvoices')}. {t('receipts.customerCredit')}</div>
+                                                <div className="rounded-md border border-dashed px-4 py-5 text-sm text-muted-foreground">{t('receipts.noInvoices')}. {!outstandingCreditSales.length && t('receipts.customerCredit')}</div>
                                             ) : (
                                                 <div className="space-y-4">
                                                     <div className="overflow-x-auto rounded-md border"><Table>
@@ -390,6 +402,22 @@ export default function Index({ receipts, customers, bankAccounts }: IndexProps)
                                                     {unallocated < 0 && <p role="alert" className="text-sm text-destructive">{t('receipts.exceedsReceipt')}</p>}
                                                 </div>
                                             )}
+                                        {outstandingCreditSales.length > 0 && (
+                                            <div className="space-y-3 rounded-md border border-amber-500/40 bg-amber-500/5 p-4">
+                                                <p className="text-sm font-semibold">{t('receipts.creditSalesHeading')}</p>
+                                                <p className="text-sm text-muted-foreground">{t('receipts.creditSalesHelp')}</p>
+                                                <ul className="space-y-2">
+                                                    {outstandingCreditSales.map(sale => (
+                                                        <li key={sale.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                                                            <span>{sale.number} · {t('cashTransactions.balanceDue')}: {formatCurrency(Number(sale.balance_due))}</span>
+                                                            <Link className="font-medium text-primary underline underline-offset-2" href={route('sales.cash-transactions.index', { type: 'credit', search: sale.number })}>
+                                                                {t('receipts.openCreditSale')}
+                                                            </Link>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            </div>
+                                        )}
                                     </section>
 
                                     <section className="grid gap-4 border-t pt-6 sm:grid-cols-2" aria-label="Additional details">

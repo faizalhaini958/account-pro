@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Sales;
 
 use App\Http\Controllers\Controller;
 use App\Models\BankAccount;
+use App\Models\CashTransaction;
 use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\Receipt;
@@ -164,5 +165,13 @@ class ReceiptController extends Controller
             ->get();
 
         return response()->json($invoices);
+    }
+
+    public function getOutstandingCreditSales(Customer $customer)
+    {
+        return response()->json(CashTransaction::outstandingCredit()
+            ->where('customer_id', $customer->id)
+            ->orderBy('date')
+            ->get(['id', 'number', 'date', 'total', 'amount_paid', 'payment_method', 'status']));
     }
 }
