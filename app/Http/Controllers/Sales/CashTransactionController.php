@@ -9,6 +9,7 @@ use App\Models\CashTransactionPayment;
 use App\Models\Customer;
 use App\Models\ExpenseCategory;
 use App\Models\Product;
+use App\Models\ProductCategory;
 use App\Models\Supplier;
 use App\Services\ExpenseCategoryDefaults;
 use App\Services\Posting\Rules\CashTransactionPaymentPostingRule;
@@ -70,7 +71,8 @@ class CashTransactionController extends Controller
             'filters' => $request->only(['type', 'search']),
             'customers' => Customer::where('is_active', true)->orderBy('name')->get(['id', 'name', 'phone']),
             'suppliers' => Supplier::where('is_active', true)->orderBy('name')->get(['id', 'name']),
-            'products' => Product::where('is_active', true)->orderBy('name')->get(['id', 'name', 'retail_price', 'sst_applicable']),
+            'products' => Product::where('is_active', true)->orderBy('name')->get(['id', 'name', 'category_id', 'retail_price', 'sst_applicable']),
+            'productCategories' => ProductCategory::where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'expenseCategories' => ExpenseCategory::where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'bankAccounts' => BankAccount::where('is_active', true)->orderBy('bank_name')->get(['id', 'bank_name', 'name', 'account_number']),
             // The company's SST rate (Settings), applied to products marked SST-applicable.

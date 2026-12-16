@@ -96,7 +96,8 @@ interface IndexProps {
     }
     customers: Array<{ id: number; name: string; phone?: string | null }>
     suppliers: Array<{ id: number; name: string }>
-    products: Array<{ id: number; name: string; retail_price?: number; sst_applicable?: boolean }>
+    products: Array<{ id: number; name: string; category_id: number | null; retail_price?: number; sst_applicable?: boolean }>
+    productCategories: Array<{ id: number; name: string }>
     expenseCategories: Array<{ id: number; name: string }>
     bankAccounts: Array<{ id: number; bank_name: string; name: string; account_number: string }>
     sstRate: number
@@ -112,6 +113,7 @@ export default function Index({
     customers,
     suppliers,
     products,
+    productCategories,
     expenseCategories,
     bankAccounts,
     sstRate,
@@ -158,6 +160,7 @@ export default function Index({
     const [receiptFile, setReceiptFile] = useState<File | null>(null)
     const [moreDetailsOpen, setMoreDetailsOpen] = useState(false)
     const [unitPrice, setUnitPrice] = useState(0)
+    const [productCategory, setProductCategory] = useState("all")
 
     const { data, setData, post, processing, errors, reset, progress, transform } = useForm({
         type: "cash_sale" as "cash_sale" | "cash_expense",
@@ -179,6 +182,20 @@ export default function Index({
 
     const isCredit = data.payment_method === "credit"
     const isProductSale = transactionType === "cash_sale" && !!data.product_id
+    const filteredProducts = products.filter((product) =>
+        productCategory === "all" ||
+        (productCategory === "uncategorized" ? product.category_id == null : product.category_id?.toString() === productCategory)
+    )
+
+    const handleProductCategoryChange = (category: string) => {
+        setProductCategory(category)
+        const selectedProduct = products.find((product) => product.id.toString() === data.product_id)
+        if (selectedProduct && category !== "all" &&
+            (category === "uncategorized" ? selectedProduct.category_id != null : selectedProduct.category_id?.toString() !== category)) {
+            setUnitPrice(0)
+            setData({ ...data, product_id: "", quantity: 1, description: "", amount: 0, tax_amount: 0 })
+        }
+    }
 
     const productAmounts = (price: number, quantity: number, hasSst: boolean) => {
         const amount = Math.round(price * quantity * 100) / 100
@@ -267,6 +284,7 @@ export default function Index({
                 setReceiptFile(null)
                 setMoreDetailsOpen(false)
                 setUnitPrice(0)
+                setProductCategory("all")
             },
         })
     }
@@ -452,13 +470,30 @@ export default function Index({
                                             {transactionType === "cash_sale" ? (
                                                 <>
                                                     <div className="space-y-2">
+                                                        <Label>{t("products.category", "Category")}</Label>
+                                                        <Select value={productCategory} onValueChange={handleProductCategoryChange}>
+                                                            <SelectTrigger>
+                                                                <SelectValue />
+                                                            </SelectTrigger>
+                                                            <SelectContent>
+                                                                <SelectItem value="all">{t("inventoryValuation.showAll", "Show all")}</SelectItem>
+                                                                {productCategories.map((category) => (
+                                                                    <SelectItem key={category.id} value={category.id.toString()}>{category.name}</SelectItem>
+                                                                ))}
+                                                                {products.some((product) => product.category_id == null) && (
+                                                                    <SelectItem value="uncategorized">{t("inventoryValuation.uncategorized", "Uncategorized")}</SelectItem>
+                                                                )}
+                                                            </SelectContent>
+                                                        </Select>
+                                                    </div>
+                                                    <div className="space-y-2">
                                                         <Label>{t("inventory.product", "Product")} ({t("common.optional", "Optional")})</Label>
                                                         <Select value={data.product_id} onValueChange={handleProductChange}>
                                                             <SelectTrigger>
                                                                 <SelectValue placeholder={t("inventory.selectProduct", "Select product")} />
                                                             </SelectTrigger>
                                                             <SelectContent>
-                                                                {products.map((product) => (
+                                                                {filteredProducts.map((product) => (
                                                                     <SelectItem key={product.id} value={product.id.toString()}>
                                                                         {product.name}
                                                                     </SelectItem>
