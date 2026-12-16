@@ -33,7 +33,7 @@ class ReceiptController extends Controller
             ->paginate(10);
 
         $customers = Customer::where('is_active', true)->orderBy('name')->get();
-        $bankAccounts = BankAccount::where('is_active', true)->orderBy('bank_name')->get();
+        $bankAccounts = BankAccount::where('is_active', true)->whereNotNull('account_id')->orderBy('bank_name')->get();
 
         return Inertia::render('Sales/Receipts/Index', [
             'receipts' => $receipts,
@@ -158,7 +158,7 @@ class ReceiptController extends Controller
     public function getOutstandingInvoices(Customer $customer)
     {
         $invoices = Invoice::where('customer_id', $customer->id)
-            ->whereIn('status', ['posted', 'partial', 'overdue'])
+            ->whereIn('status', ['posted', 'partial'])
             ->where('outstanding_amount', '>', 0)
             ->orderBy('due_date')
             ->get();
