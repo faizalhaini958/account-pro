@@ -47,7 +47,7 @@ interface Props {
         grand_total: number
     }
     filters: { as_of: string; customer_id: number | null }
-    customers: { id: number; name: string }[]
+    customers: { id: number; name: string; phone?: string | null }[]
     demandLetters: Record<number, { id: number; number: string; issued_on: string; deadline_on: string }>
 }
 
@@ -112,7 +112,7 @@ export default function ARAging({ report, filters, customers, demandLetters }: P
                                     <SelectItem value={ALL}>{t("arAging.allCustomers")}</SelectItem>
                                     {customers.map((c) => (
                                         <SelectItem key={c.id} value={String(c.id)}>
-                                            {c.name}
+                                            {c.phone ? `${c.phone} · ` : ""}{c.name}
                                         </SelectItem>
                                     ))}
                                 </SelectContent>

@@ -17,7 +17,7 @@ class DeliveryOrderController extends Controller
             ->latest()
             ->paginate(10);
 
-        $customers = \App\Models\Customer::orderBy('name')->select('id', 'name', 'company_name')->get();
+        $customers = \App\Models\Customer::orderBy('name')->select('id', 'name', 'phone', 'company_name')->get();
         $products = \App\Models\Product::where('is_active', true)->orderBy('name')->select('id', 'name', 'sku')->get();
 
         return Inertia::render('Sales/DeliveryOrders/Index', [
@@ -76,7 +76,7 @@ class DeliveryOrderController extends Controller
 
         $deliveryOrder->load('items');
 
-        $customers = \App\Models\Customer::orderBy('name')->select('id', 'name', 'company_name')->get();
+        $customers = \App\Models\Customer::orderBy('name')->select('id', 'name', 'phone', 'company_name')->get();
         $products = \App\Models\Product::where('is_active', true)->orderBy('name')->select('id', 'name', 'sku')->get();
 
         return Inertia::render('Sales/DeliveryOrders/Edit', [

@@ -46,6 +46,7 @@ import { toYmd, parseYmd } from "@/lib/date"
 interface Customer {
     id: number
     name: string
+    phone?: string | null
     company_name: string | null
     email: string | null
 }
@@ -243,7 +244,7 @@ export default function Edit({ quotation, customers, products }: EditProps) {
                                                     <SelectContent>
                                                         {customers.map((customer) => (
                                                             <SelectItem key={customer.id} value={customer.id.toString()}>
-                                                                {customer.name} {customer.company_name ? `(${customer.company_name})` : ''}
+                                                                {customer.phone ? `${customer.phone} · ` : ''}{customer.name} {customer.company_name ? `(${customer.company_name})` : ''}
                                                             </SelectItem>
                                                         ))}
                                                     </SelectContent>

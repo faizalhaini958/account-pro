@@ -24,7 +24,7 @@ class CreditNoteController extends Controller
             ->latest()
             ->paginate(10);
 
-        $customers = \App\Models\Customer::orderBy('name')->select('id', 'name', 'company_name')->get();
+        $customers = \App\Models\Customer::orderBy('name')->select('id', 'name', 'phone', 'company_name')->get();
         $products = \App\Models\Product::where('is_active', true)->orderBy('name')->select('id', 'name', 'sku', 'retail_price', 'unit_id')->get();
 
         $invoices = \App\Models\Invoice::whereIn('status', ['posted', 'partial', 'paid', 'overdue'])
@@ -123,7 +123,7 @@ class CreditNoteController extends Controller
 
         $creditNote->load('items');
 
-        $customers = \App\Models\Customer::orderBy('name')->select('id', 'name', 'company_name')->get();
+        $customers = \App\Models\Customer::orderBy('name')->select('id', 'name', 'phone', 'company_name')->get();
         $products = \App\Models\Product::where('is_active', true)->orderBy('name')->select('id', 'name', 'sku', 'retail_price')->get();
 
         $invoices = \App\Models\Invoice::whereIn('status', ['posted', 'partial', 'paid', 'overdue'])

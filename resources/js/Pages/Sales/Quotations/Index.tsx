@@ -32,7 +32,7 @@ interface IndexProps {
         data: Quotation[]
         links: any[]
     }
-    customers: Array<{ id: number, name: string, company_name?: string }>
+    customers: Array<{ id: number, name: string, phone?: string | null, company_name?: string }>
     products: Array<{ id: number, name: string, sku: string, retail_price: string }>
     tenant: {
         id: number
@@ -227,7 +227,7 @@ export default function Index({ quotations, customers, products, tenant }: Index
                                                     </SelectItem>
                                                     {customersList?.map((customer) => (
                                                         <SelectItem key={customer.id} value={customer.id.toString()}>
-                                                            {customer.name} {customer.company_name ? `(${customer.company_name})` : ''}
+                                                            {customer.phone ? `${customer.phone} · ` : ''}{customer.name} {customer.company_name ? `(${customer.company_name})` : ''}
                                                         </SelectItem>
                                                     ))}
                                                 </SelectContent>

@@ -125,6 +125,18 @@ export function CreateCustomerModal({ open, onOpenChange, onSuccess }: CreateCus
                     <div className="space-y-4">
                         <div className="grid grid-cols-2 gap-4">
                             <div className="col-span-2">
+                                <Label htmlFor="phone">{t('customers.phone')} *</Label>
+                                <Input
+                                    id="phone"
+                                                    type="tel"
+                                                    required
+                                    value={data.phone}
+                                    onChange={(e) => handleChange("phone", e.target.value)}
+                                />
+                                {errors.phone && <p className="text-sm text-red-500">{errors.phone[0]}</p>}
+                            </div>
+
+                            <div className="col-span-2">
                                 <Label htmlFor="name">{t('customers.name')} *</Label>
                                 <Input
                                     id="name"
@@ -166,14 +178,6 @@ export function CreateCustomerModal({ open, onOpenChange, onSuccess }: CreateCus
                                 {errors.email && <p className="text-sm text-red-500">{errors.email[0]}</p>}
                             </div>
 
-                            <div>
-                                <Label htmlFor="phone">{t('customers.phone')}</Label>
-                                <Input
-                                    id="phone"
-                                    value={data.phone}
-                                    onChange={(e) => handleChange("phone", e.target.value)}
-                                />
-                            </div>
 
                             <div className="col-span-2">
                                 <AddressSuggestions prefix="quick-customer" country={data.country} state={data.state} />

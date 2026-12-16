@@ -46,7 +46,7 @@ type CreditSale = {
 
 interface IndexProps {
     receipts: any
-    customers: Array<{ id: number, name: string }>
+    customers: Array<{ id: number, name: string; phone?: string | null }>
     bankAccounts: Array<{ id: number, bank_name: string, account_number: string, name: string }>
 }
 
@@ -194,7 +194,7 @@ export default function Index({ receipts, customers, bankAccounts }: IndexProps)
                                                 <option value="" disabled>{t('receipts.selectCustomer')}</option>
                                                 {customers?.map((customer) => (
                                                     <option key={customer.id} value={customer.id.toString()}>
-                                                        {customer.name}
+                                                        {customer.phone ? `${customer.phone} · ` : ''}{customer.name}
                                                     </option>
                                                 ))}
                                             </select>

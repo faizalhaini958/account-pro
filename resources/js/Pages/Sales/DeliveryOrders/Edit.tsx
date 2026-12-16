@@ -145,7 +145,7 @@ export default function Edit({ deliveryOrder, customers, products }: Props) {
                                                     <SelectContent>
                                                         {customers.map((customer) => (
                                                             <SelectItem key={customer.id} value={customer.id.toString()}>
-                                                                {customer.name} {customer.company_name ? `(${customer.company_name})` : ''}
+                                                                {customer.phone ? `${customer.phone} · ` : ''}{customer.name} {customer.company_name ? `(${customer.company_name})` : ''}
                                                             </SelectItem>
                                                         ))}
                                                     </SelectContent>

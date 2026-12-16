@@ -18,7 +18,7 @@ class QuotationController extends Controller
             ->latest()
             ->paginate(10);
 
-        $customers = \App\Models\Customer::orderBy('name')->select('id', 'name', 'company_name', 'email')->get();
+        $customers = \App\Models\Customer::orderBy('name')->select('id', 'name', 'phone', 'company_name', 'email')->get();
         $products = \App\Models\Product::where('is_active', true)->orderBy('name')->select('id', 'name', 'sku', 'retail_price', 'unit_id')->get();
 
         $tenant = auth()->user()->currentTenant;
@@ -145,7 +145,7 @@ class QuotationController extends Controller
 
         $quotation->load('items');
 
-        $customers = \App\Models\Customer::orderBy('name')->select('id', 'name', 'company_name', 'email')->get();
+        $customers = \App\Models\Customer::orderBy('name')->select('id', 'name', 'phone', 'company_name', 'email')->get();
         $products = \App\Models\Product::where('is_active', true)->orderBy('name')->select('id', 'name', 'sku', 'retail_price', 'unit_id')->get();
 
         return Inertia::render('Sales/Quotations/Edit', [

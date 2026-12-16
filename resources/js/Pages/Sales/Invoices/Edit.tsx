@@ -40,7 +40,7 @@ type InvoiceFormValues = z.infer<typeof invoiceSchema>
 
 interface Props {
     invoice: any
-    customers: Array<{ id: number, name: string }>
+    customers: Array<{ id: number, name: string; phone?: string | null }>
     products: Array<{ id: number, name: string, retail_price: number }>
 }
 
@@ -133,7 +133,7 @@ export default function Edit({ invoice, customers, products }: Props) {
                                     <SelectContent>
                                         {customers.map(customer => (
                                             <SelectItem key={customer.id} value={customer.id.toString()}>
-                                                {customer.name}
+                                                {customer.phone ? `${customer.phone} · ` : ''}{customer.name}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>

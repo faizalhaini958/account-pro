@@ -31,7 +31,7 @@ import { AddressSuggestions } from "@/Components/AddressSuggestions"
 
 interface IndexProps {
     deliveryOrders: any
-    customers: Array<{ id: number, name: string, company_name?: string }>
+    customers: Array<{ id: number, name: string, phone?: string | null, company_name?: string }>
     products: Array<{ id: number, name: string, sku: string }>
 }
 
@@ -161,7 +161,7 @@ export default function Index({ deliveryOrders, customers, products }: IndexProp
                                                     {can('sales.create') && <SelectItem value="_new_">+ New Customer</SelectItem>}
                                                     {customersList.map((customer) => (
                                                         <SelectItem key={customer.id} value={customer.id.toString()}>
-                                                            {customer.name} {customer.company_name ? `(${customer.company_name})` : ''}
+                                                            {customer.phone ? `${customer.phone} · ` : ''}{customer.name} {customer.company_name ? `(${customer.company_name})` : ''}
                                                         </SelectItem>
                                                     ))}
                                                 </SelectContent>

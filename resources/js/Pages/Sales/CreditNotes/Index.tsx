@@ -40,7 +40,7 @@ import { CreateCustomerModal } from "@/Components/Sales/CreateCustomerModal"
 
 interface IndexProps {
     creditNotes: any
-    customers: Array<{ id: number, name: string, company_name?: string }>
+    customers: Array<{ id: number, name: string, phone?: string | null, company_name?: string }>
     products: Array<{ id: number, name: string, sku: string, retail_price: string }>
     invoices: Array<{ id: number, number: string, date: string, total: number, outstanding_amount: number, customer_id: number }>
 }
@@ -205,7 +205,7 @@ export default function Index({ creditNotes, customers, products, invoices = [] 
                                                     {can('sales.create') && <SelectItem value="_new_">+ New Customer</SelectItem>}
                                                     {customersList.map((customer) => (
                                                         <SelectItem key={customer.id} value={customer.id.toString()}>
-                                                            {customer.name} {customer.company_name ? `(${customer.company_name})` : ''}
+                                                            {customer.phone ? `${customer.phone} · ` : ''}{customer.name} {customer.company_name ? `(${customer.company_name})` : ''}
                                                         </SelectItem>
                                                     ))}
                                                 </SelectContent>

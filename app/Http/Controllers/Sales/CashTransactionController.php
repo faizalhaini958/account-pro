@@ -68,7 +68,7 @@ class CashTransactionController extends Controller
             'transactions' => $transactions,
             'summary' => $summary,
             'filters' => $request->only(['type', 'search']),
-            'customers' => Customer::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'customers' => Customer::where('is_active', true)->orderBy('name')->get(['id', 'name', 'phone']),
             'suppliers' => Supplier::where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'products' => Product::where('is_active', true)->orderBy('name')->get(['id', 'name', 'retail_price', 'sst_applicable']),
             'expenseCategories' => ExpenseCategory::where('is_active', true)->orderBy('name')->get(['id', 'name']),

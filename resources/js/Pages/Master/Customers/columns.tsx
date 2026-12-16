@@ -57,6 +57,13 @@ export const customerColumns = (onView: (customer: Customer) => void, onEdit: (c
         enableHiding: false,
     },
     {
+        accessorKey: "phone",
+        header: () => {
+            const { t } = useTranslation()
+            return t('customers.phone')
+        },
+    },
+    {
         accessorKey: "code",
         header: () => {
             const { t } = useTranslation()
@@ -84,13 +91,6 @@ export const customerColumns = (onView: (customer: Customer) => void, onEdit: (c
         header: () => {
             const { t } = useTranslation()
             return t('customers.email')
-        },
-    },
-    {
-        accessorKey: "phone",
-        header: () => {
-            const { t } = useTranslation()
-            return t('customers.phone')
         },
     },
     {

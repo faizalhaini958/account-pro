@@ -83,7 +83,7 @@ class CustomerImportController extends Controller
             $row['is_active'] = $row['is_active'] === null || $row['is_active'] === '' ? 1 : $row['is_active'];
             $validator = Validator::make($row, [
                 'name' => 'required|string|max:255', 'code' => 'nullable|string|max:50',
-                'email' => 'nullable|email|max:255', 'phone' => 'nullable|string|max:20',
+                'email' => 'nullable|email|max:255', 'phone' => 'required|string|max:20',
                 'address' => 'nullable|string', 'city' => 'nullable|string|max:100',
                 'state' => 'nullable|string|max:100', 'postal_code' => 'nullable|string|max:20',
                 'country' => 'required|string|max:100',

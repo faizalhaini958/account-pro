@@ -23,10 +23,11 @@ import { Textarea } from "@/Components/ui/textarea"
 import { Switch } from "@/Components/ui/switch"
 import { usePermissions } from "@/hooks/use-permissions"
 
-export default function Index({ customers }: { customers: any }) {
+export default function Index({ customers, filters }: { customers: any; filters: { search: string } }) {
     const { t } = useTranslation()
     const { can } = usePermissions()
     const [open, setOpen] = useState(false)
+    const [search, setSearch] = useState(filters.search ?? '')
     const [importOpen, setImportOpen] = useState(false)
     const [importFile, setImportFile] = useState<File | null>(null)
     const [importError, setImportError] = useState("")
@@ -122,6 +123,18 @@ export default function Index({ customers }: { customers: any }) {
                                     <div className="space-y-4">
                                         <div className="grid grid-cols-2 gap-4">
                                             <div className="col-span-2">
+                                                <Label htmlFor="phone">{t('customers.phone')} *</Label>
+                                                <Input
+                                                    id="phone"
+                                                    type="tel"
+                                                    required
+                                                    value={data.phone}
+                                                    onChange={(e) => setData("phone", e.target.value)}
+                                                />
+                                                {errors.phone && <p className="text-sm text-red-500">{errors.phone}</p>}
+                                            </div>
+
+                                            <div className="col-span-2">
                                                 <Label htmlFor="name">{t('customers.name')} *</Label>
                                                 <Input
                                                     id="name"
@@ -163,14 +176,6 @@ export default function Index({ customers }: { customers: any }) {
                                                 {errors.email && <p className="text-sm text-red-500">{errors.email}</p>}
                                             </div>
 
-                                            <div>
-                                                <Label htmlFor="phone">{t('customers.phone')}</Label>
-                                                <Input
-                                                    id="phone"
-                                                    value={data.phone}
-                                                    onChange={(e) => setData("phone", e.target.value)}
-                                                />
-                                            </div>
 
                                             <div className="col-span-2">
                                                 <AddressSuggestions prefix="customer-create" country={data.country} state={data.state} />
@@ -267,7 +272,14 @@ export default function Index({ customers }: { customers: any }) {
                     </div>
                 </div>
 
-                <div className="hidden h-full flex-1 flex-col space-y-8 md:flex">
+                <form className="flex gap-2" onSubmit={(e) => {
+                    e.preventDefault()
+                    router.get(route('master.customers.index'), search.trim() ? { search: search.trim() } : {}, { preserveState: true })
+                }}>
+                    <Input aria-label="Search customers by phone or name" placeholder="Search phone number or name" value={search} onChange={(e) => setSearch(e.target.value)} />
+                    <Button type="submit">Search</Button>
+                </form>
+                <div className="h-full flex-1 flex-col space-y-8">
                     <DataTable
                         columns={customerColumns(
                             customer => { setSelectedCustomer(customer); setCustomerMode('view') },
@@ -275,6 +287,13 @@ export default function Index({ customers }: { customers: any }) {
                         )}
                         data={customers.data}
                     />
+                    <div className="flex items-center justify-between text-sm text-muted-foreground">
+                        <span>{customers.total} customers</span>
+                        <div className="flex gap-2">
+                            {customers.prev_page_url && <Link href={customers.prev_page_url} preserveState><Button variant="outline">Previous</Button></Link>}
+                            {customers.next_page_url && <Link href={customers.next_page_url} preserveState><Button variant="outline">Next</Button></Link>}
+                        </div>
+                    </div>
                 </div>
             </div>
         </DashboardLayout>

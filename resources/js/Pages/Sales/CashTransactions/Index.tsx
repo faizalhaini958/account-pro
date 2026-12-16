@@ -67,7 +67,7 @@ interface CashTransaction {
     receipt_filename: string | null
     balance_due: number
     payment_status: "unpaid" | "partial" | "paid" | null
-    customer?: { id: number; name: string }
+    customer?: { id: number; name: string; phone?: string | null }
     supplier?: { id: number; name: string }
     expense_category?: { id: number; name: string }
     product?: { id: number; name: string }
@@ -94,7 +94,7 @@ interface IndexProps {
         type?: string
         search?: string
     }
-    customers: Array<{ id: number; name: string }>
+    customers: Array<{ id: number; name: string; phone?: string | null }>
     suppliers: Array<{ id: number; name: string }>
     products: Array<{ id: number; name: string; retail_price?: number; sst_applicable?: boolean }>
     expenseCategories: Array<{ id: number; name: string }>
@@ -290,7 +290,7 @@ export default function Index({
                 onOpenChange={setShowCreateCustomerModal}
                 onSuccess={(newCustomer) => {
                     setCustomersList((prev) =>
-                        [...prev, { id: newCustomer.id, name: newCustomer.name }].sort((a, b) => a.name.localeCompare(b.name)),
+                        [...prev, { id: newCustomer.id, name: newCustomer.name, phone: newCustomer.phone }].sort((a, b) => a.name.localeCompare(b.name)),
                     )
                     setData("customer_id", newCustomer.id.toString())
                     setShowCreateCustomerModal(false)
@@ -419,7 +419,7 @@ export default function Index({
                                                             </SelectItem>
                                                             {customersList.map((customer) => (
                                                                 <SelectItem key={customer.id} value={customer.id.toString()}>
-                                                                    {customer.name}
+                                                                    {customer.phone ? `${customer.phone} · ` : ''}{customer.name}
                                                                 </SelectItem>
                                                             ))}
                                                         </SelectContent>

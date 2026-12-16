@@ -208,7 +208,7 @@ class FinancialReportController extends Controller
         return Inertia::render('Reports/ARAging', [
             'report' => $report,
             'filters' => ['as_of' => $stamp, 'customer_id' => $customer?->id],
-            'customers' => \App\Models\Customer::orderBy('name')->get(['id', 'name']),
+            'customers' => \App\Models\Customer::orderBy('name')->get(['id', 'name', 'phone']),
             // G3-03: "LOD issued …, deadline …" per customer.
             'demandLetters' => \App\Support\Modules::enabled('demand_letters')
                 ? \App\Services\Sales\DemandLetterService::openLettersByCustomer(array_column($report['customers'], 'id'))

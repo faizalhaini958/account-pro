@@ -33,7 +33,7 @@ import { usePermissions } from "@/hooks/use-permissions"
 
 interface IndexProps {
     invoices: any
-    customers: Array<{ id: number, name: string }>
+    customers: Array<{ id: number, name: string; phone?: string | null }>
     products: Array<{ id: number, name: string, retail_price: number }>
     tenant: {
         id: number
@@ -228,7 +228,7 @@ export default function Index({ invoices, customers, products, tenant }: IndexPr
                                                     </SelectItem>
                                                     {customersList?.map((customer) => (
                                                         <SelectItem key={customer.id} value={customer.id.toString()}>
-                                                            {customer.name}
+                                                            {customer.phone ? `${customer.phone} · ` : ''}{customer.name}
                                                         </SelectItem>
                                                     ))}
                                                 </SelectContent>
