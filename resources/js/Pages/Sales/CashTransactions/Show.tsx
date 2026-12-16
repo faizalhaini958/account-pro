@@ -47,7 +47,7 @@ import { useState } from "react"
 import { usePermissions } from "@/hooks/use-permissions"
 import { ReceiptPreviewDialog } from "./ReceiptPreviewDialog"
 
-interface CashTransaction {
+export interface CashTransaction {
     id: number
     number: string
     type: "cash_sale" | "cash_expense"
@@ -85,7 +85,7 @@ interface CashTransaction {
     }
 }
 
-interface BankAccount {
+export interface BankAccount {
     id: number
     bank_name: string
     name: string
@@ -103,7 +103,7 @@ interface CreditPayment {
     bank_account?: BankAccount | null
 }
 
-interface ShowProps {
+export interface ShowProps {
     transaction: CashTransaction
     bankAccounts: BankAccount[]
 }
@@ -131,6 +131,17 @@ const formatPaymentMethod = (method: string) => {
 
 export default function Show({ transaction, bankAccounts }: ShowProps) {
     const { t } = useTranslation()
+
+    return (
+        <DashboardLayout header={t("cashTransactions.details", "Transaction Details")}>
+            <Head title={`${transaction.number} - ${t("cashTransactions.title", "Cash Transaction")}`} />
+            <TransactionDetails transaction={transaction} bankAccounts={bankAccounts} />
+        </DashboardLayout>
+    )
+}
+
+export function TransactionDetails({ transaction, bankAccounts, onClose, onRefresh }: ShowProps & { onClose?: () => void; onRefresh?: () => void }) {
+    const { t } = useTranslation()
     const { can } = usePermissions()
     const [uploading, setUploading] = useState(false)
     const isSale = transaction.type === "cash_sale"
@@ -139,18 +150,18 @@ export default function Show({ transaction, bankAccounts }: ShowProps) {
         method === "credit" ? t("paymentMethods.credit", "Credit (Hutang)") : formatPaymentMethod(method)
 
     const handlePost = () => {
-        router.post(route("sales.cash-transactions.post", transaction.id))
+        router.post(route("sales.cash-transactions.post", transaction.id), {}, { onSuccess: onRefresh })
     }
 
     const handleVoid = () => {
         if (confirm("Are you sure you want to void this transaction?")) {
-            router.post(route("sales.cash-transactions.void", transaction.id))
+            router.post(route("sales.cash-transactions.void", transaction.id), {}, { onSuccess: onRefresh })
         }
     }
 
     const handleDelete = () => {
         if (confirm("Are you sure you want to delete this transaction?")) {
-            router.delete(route("sales.cash-transactions.destroy", transaction.id))
+            router.delete(route("sales.cash-transactions.destroy", transaction.id), { onSuccess: onClose })
         }
     }
 
@@ -164,32 +175,30 @@ export default function Show({ transaction, bankAccounts }: ShowProps) {
 
         router.post(route("sales.cash-transactions.upload-receipt", transaction.id), formData, {
             forceFormData: true,
+            onSuccess: onRefresh,
             onFinish: () => setUploading(false),
         })
     }
 
     const handleRemoveReceipt = () => {
         if (confirm("Are you sure you want to remove this receipt?")) {
-            router.delete(route("sales.cash-transactions.remove-receipt", transaction.id))
+            router.delete(route("sales.cash-transactions.remove-receipt", transaction.id), { onSuccess: onRefresh })
         }
     }
 
     return (
-        <DashboardLayout header={t("cashTransactions.details", "Transaction Details")}>
-            <Head title={`${transaction.number} - ${t("cashTransactions.title", "Cash Transaction")}`} />
-
-            <div className="flex-1 space-y-6 p-8 pt-6">
+            <div className="flex-1 space-y-6 p-4 sm:p-6">
                 {/* Header */}
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-4">
                     <div className="flex items-center gap-4">
-                        <Link href={route("sales.cash-transactions.index")}>
+                        {onClose ? <Button variant="outline" size="icon" onClick={onClose} aria-label={t("common.close", "Close")}><ArrowLeft className="h-4 w-4" /></Button> : <Link href={route("sales.cash-transactions.index")}>
                             <Button variant="outline" size="icon">
                                 <ArrowLeft className="h-4 w-4" />
                             </Button>
-                        </Link>
+                        </Link>}
                         <div>
-                            <div className="flex items-center gap-3">
-                                <h2 className="text-3xl font-bold tracking-tight">{transaction.number}</h2>
+                            <div className="flex flex-wrap items-center gap-3">
+                                <h2 className="text-xl font-bold tracking-tight sm:text-2xl">{transaction.number}</h2>
                                 {getStatusBadge(transaction.status, t)}
                                 {isSale ? (
                                     <Badge className="bg-green-100 text-green-800 hover:bg-green-100">
@@ -342,7 +351,7 @@ export default function Show({ transaction, bankAccounts }: ShowProps) {
 
                     {/* Amount Summary */}
                     <div className="space-y-6">
-                        {isCredit && <CreditPaymentsCard transaction={transaction} bankAccounts={bankAccounts} />}
+                        {isCredit && <CreditPaymentsCard transaction={transaction} bankAccounts={bankAccounts} onRefresh={onRefresh} />}
                         <Card>
                             <CardHeader>
                                 <CardTitle>{t("common.amount", "Amount")}</CardTitle>
@@ -471,12 +480,11 @@ export default function Show({ transaction, bankAccounts }: ShowProps) {
                     </Card>
                 )}
             </div>
-        </DashboardLayout>
     )
 }
 
 // Credit sale (hutang): what is owed, what was collected, and a way to record the next payment.
-function CreditPaymentsCard({ transaction, bankAccounts }: { transaction: CashTransaction; bankAccounts: BankAccount[] }) {
+function CreditPaymentsCard({ transaction, bankAccounts, onRefresh }: { transaction: CashTransaction; bankAccounts: BankAccount[]; onRefresh?: () => void }) {
     const { t } = useTranslation()
     const { can } = usePermissions()
     const [open, setOpen] = useState(false)
@@ -524,13 +532,13 @@ function CreditPaymentsCard({ transaction, bankAccounts }: { transaction: CashTr
         })
         post(route("sales.cash-transactions.payments.store", transaction.id), {
             preserveScroll: true,
-            onSuccess: () => setOpen(false),
+            onSuccess: () => { setOpen(false); onRefresh?.() },
         })
     }
 
     const voidPayment = (payment: CreditPayment) => {
         if (confirm(t("cashTransactions.voidPaymentConfirm", "Void this payment? The amount will be owed again."))) {
-            router.post(route("sales.cash-transactions.payments.void", [transaction.id, payment.id]), {}, { preserveScroll: true })
+            router.post(route("sales.cash-transactions.payments.void", [transaction.id, payment.id]), {}, { preserveScroll: true, onSuccess: onRefresh })
         }
     }
 

@@ -174,19 +174,25 @@ class CashTransactionController extends Controller
     /**
      * Display the specified cash transaction.
      */
-    public function show(CashTransaction $cashTransaction)
+    public function show(Request $request, CashTransaction $cashTransaction)
     {
         $this->authorize('sales.view');
 
         $cashTransaction->load(['customer', 'supplier', 'expenseCategory', 'bankAccount', 'product', 'journalEntry.lines.account', 'payments.bankAccount']);
 
-        return Inertia::render('Sales/CashTransactions/Show', [
+        $details = [
             'transaction' => $cashTransaction,
             // For recording a payment against a credit sale.
             'bankAccounts' => $cashTransaction->isCredit()
                 ? BankAccount::where('is_active', true)->orderBy('bank_name')->get(['id', 'bank_name', 'name', 'account_number'])
                 : [],
-        ]);
+        ];
+
+        if ($request->wantsJson()) {
+            return response()->json($details);
+        }
+
+        return Inertia::render('Sales/CashTransactions/Show', $details);
     }
 
     /**

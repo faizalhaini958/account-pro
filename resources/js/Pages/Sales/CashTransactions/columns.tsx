@@ -1,7 +1,7 @@
 import { ColumnDef } from "@tanstack/react-table"
 import { Button } from "@/Components/ui/button"
 import { Badge } from "@/Components/ui/badge"
-import { Link, router } from "@inertiajs/react"
+import { router } from "@inertiajs/react"
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -123,17 +123,18 @@ const formatPaymentMethod = (method: string) => {
         .join(" ")
 }
 
-export const columns: ColumnDef<CashTransaction>[] = [
+export const columns = (onViewDetails: (id: number) => void): ColumnDef<CashTransaction>[] => [
     {
         accessorKey: "number",
         header: "Number",
         cell: ({ row }) => (
-            <Link
-                href={route("sales.cash-transactions.show", row.original.id)}
+            <button
+                type="button"
+                onClick={() => onViewDetails(row.original.id)}
                 className="font-medium text-primary hover:underline"
             >
                 {row.getValue("number")}
-            </Link>
+            </button>
         ),
     },
     {
@@ -200,11 +201,11 @@ export const columns: ColumnDef<CashTransaction>[] = [
     },
     {
         id: "actions",
-        cell: ({ row }) => <ActionsCell tx={row.original} />,
+        cell: ({ row }) => <ActionsCell tx={row.original} onViewDetails={onViewDetails} />,
     },
 ]
 
-function ActionsCell({ tx }: { tx: CashTransaction }) {
+function ActionsCell({ tx, onViewDetails }: { tx: CashTransaction; onViewDetails: (id: number) => void }) {
     const { t } = useTranslation()
     const { can } = usePermissions()
     const handleDelete = () => {
@@ -229,11 +230,9 @@ function ActionsCell({ tx }: { tx: CashTransaction }) {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                         <DropdownMenuLabel>{t("cashTransactions.actions", "Tindakan")}</DropdownMenuLabel>
-                        <DropdownMenuItem asChild>
-                            <Link href={route("sales.cash-transactions.show", tx.id)}>
+                        <DropdownMenuItem onSelect={() => onViewDetails(tx.id)}>
                                 <Eye className="mr-2 h-4 w-4" />
                                 {t("cashTransactions.viewDetails", "Lihat Butiran")}
-                            </Link>
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         {tx.status === "draft" && (

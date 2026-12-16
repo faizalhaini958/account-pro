@@ -19,7 +19,8 @@ import {
     ChevronDown,
 } from "lucide-react"
 import { CreateCustomerModal } from "@/Components/Sales/CreateCustomerModal"
-import { useState } from "react"
+import { useRef, useState } from "react"
+import { TransactionDetails, type ShowProps } from "./Show"
 import {
     Dialog,
     DialogContent,
@@ -118,6 +119,38 @@ export default function Index({
     const { t } = useTranslation()
     const { can } = usePermissions()
     const [open, setOpen] = useState(false)
+    const [detailsId, setDetailsId] = useState<number | null>(null)
+    const [details, setDetails] = useState<ShowProps | null>(null)
+    const [detailsError, setDetailsError] = useState(false)
+    const detailsRequest = useRef(0)
+
+    const loadDetails = async (id: number) => {
+        const request = ++detailsRequest.current
+        setDetailsError(false)
+        try {
+            const response = await fetch(route("sales.cash-transactions.show", id), {
+                headers: { Accept: "application/json" },
+                credentials: "same-origin",
+            })
+            if (!response.ok) throw new Error(`Unable to load transaction: ${response.status}`)
+            const result: ShowProps = await response.json()
+            if (request === detailsRequest.current) setDetails(result)
+        } catch {
+            if (request === detailsRequest.current) setDetailsError(true)
+        }
+    }
+
+    const openDetails = (id: number) => {
+        setDetailsId(id)
+        setDetails(null)
+        void loadDetails(id)
+    }
+
+    const closeDetails = () => {
+        ++detailsRequest.current
+        setDetailsId(null)
+        setDetails(null)
+    }
     // New customers added from the form join the list without reloading the page.
     const [customersList, setCustomersList] = useState(customers)
     const [showCreateCustomerModal, setShowCreateCustomerModal] = useState(false)
@@ -780,7 +813,32 @@ export default function Index({
                 </Tabs>
 
                 {/* Transactions Table */}
-                <DataTable columns={columns} data={transactions.data} />
+                <DataTable columns={columns(openDetails)} data={transactions.data} />
+                <Dialog open={detailsId !== null} onOpenChange={(isOpen) => { if (!isOpen) closeDetails() }}>
+                    <DialogContent className="flex max-h-[90vh] w-[calc(100vw-2rem)] max-w-6xl flex-col gap-0 overflow-hidden p-0">
+                        <DialogHeader className="border-b px-6 py-4">
+                            <DialogTitle>{t("cashTransactions.details", "Transaction Details")}</DialogTitle>
+                        </DialogHeader>
+                        <div className="min-h-0 overflow-y-auto">
+                            {details && details.transaction.id === detailsId ? (
+                                <TransactionDetails
+                                    {...details}
+                                    onClose={closeDetails}
+                                    onRefresh={() => { if (detailsId !== null) void loadDetails(detailsId) }}
+                                />
+                            ) : detailsError ? (
+                                <div className="space-y-3 p-6 text-sm">
+                                    <p className="text-destructive">{t("cashTransactions.detailsLoadError", "Could not load transaction details. Please try again.")}</p>
+                                    <Button variant="outline" onClick={() => { if (detailsId !== null) void loadDetails(detailsId) }}>
+                                        {t("common.retry", "Try again")}
+                                    </Button>
+                                </div>
+                            ) : (
+                                <div className="flex items-center justify-center p-12"><Loader2 className="h-6 w-6 animate-spin" /></div>
+                            )}
+                        </div>
+                    </DialogContent>
+                </Dialog>
             </div>
         </DashboardLayout>
     )
