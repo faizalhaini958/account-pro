@@ -71,6 +71,7 @@ class RouteSmokeTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        \App\Support\Modules::save(['whatsapp_reminders' => true]);
         config(['features.online_payments' => true]); // G4-01: visit the page behind the flag too
         $this->seedRoles();
         $this->seed(\Database\Seeders\SubscriptionPlanSeeder::class);

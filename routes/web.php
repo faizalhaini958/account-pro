@@ -175,9 +175,11 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
         Route::get('invoices/{invoice}/send/whatsapp', [\App\Http\Controllers\Sales\InvoiceSendController::class, 'whatsappDraft'])->middleware('permission:sales.create')->name('invoices.send.whatsapp.draft');
         Route::post('invoices/{invoice}/send/whatsapp', [\App\Http\Controllers\Sales\InvoiceSendController::class, 'whatsapp'])->middleware(['permission:sales.create', 'throttle:30,1'])->name('invoices.send.whatsapp');
         // G2-03: WhatsApp reminders waiting to be sent
-        Route::get('reminders', [\App\Http\Controllers\Sales\ReminderTaskController::class, 'index'])->name('reminders.index');
-        Route::post('reminders/{task}/send', [\App\Http\Controllers\Sales\ReminderTaskController::class, 'send'])->middleware(['permission:sales.create', 'throttle:60,1'])->name('reminders.send');
-        Route::post('reminders/{task}/skip', [\App\Http\Controllers\Sales\ReminderTaskController::class, 'skip'])->middleware('permission:sales.create')->name('reminders.skip');
+        Route::middleware('module:whatsapp_reminders')->group(function () {
+            Route::get('reminders', [\App\Http\Controllers\Sales\ReminderTaskController::class, 'index'])->name('reminders.index');
+            Route::post('reminders/{task}/send', [\App\Http\Controllers\Sales\ReminderTaskController::class, 'send'])->middleware(['permission:sales.create', 'throttle:60,1'])->name('reminders.send');
+            Route::post('reminders/{task}/skip', [\App\Http\Controllers\Sales\ReminderTaskController::class, 'skip'])->middleware('permission:sales.create')->name('reminders.skip');
+        });
 
         // G4-06: settle an online payment held for review (DG-4)
         Route::post('invoices/{invoice}/payment-requests/{paymentRequest}/record', [\App\Http\Controllers\Sales\InvoicePaymentRequestController::class, 'record'])->middleware('permission:sales.approve')->name('invoices.payment-requests.record');

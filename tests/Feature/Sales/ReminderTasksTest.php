@@ -16,6 +16,7 @@ use App\Notifications\WhatsAppRemindersWaitingNotification;
 use App\Services\Sharing\DocumentShareService;
 use App\Services\SubscriptionLimitService;
 use App\Services\TenantContext;
+use App\Support\Modules;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
@@ -36,6 +37,7 @@ class ReminderTasksTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Modules::save(['whatsapp_reminders' => true]);
         $this->seedRoles();
         $this->seed(\Database\Seeders\SubscriptionPlanSeeder::class);
         $this->travelTo(now()->setTime(10, 0));
@@ -46,6 +48,24 @@ class ReminderTasksTest extends TestCase
     }
 
     // ---- daily run ------------------------------------------------------------------------------
+
+    public function test_disabled_module_hides_queue_and_keeps_email_reminders(): void
+    {
+        Mail::fake();
+        Notification::fake();
+        Modules::save(['whatsapp_reminders' => false]);
+
+        $invoice = $this->invoice($this->tenant, 8, ['reminder_channel' => 'both']);
+        $this->artisan('invoices:payment-reminders')->assertSuccessful();
+
+        Mail::assertQueued(InvoiceMail::class, fn (InvoiceMail $mail) => $mail->invoice->is($invoice));
+        $this->assertSame(0, ReminderTask::count());
+        Notification::assertNothingSent();
+        $this->get(route('sales.reminders.index'))->assertRedirect(route('dashboard'));
+        $task = $this->task($invoice);
+        $this->postJson(route('sales.reminders.send', $task))->assertForbidden();
+        $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->where('whatsappReminders', null));
+    }
 
     public function test_paid_plans_get_tasks_free_plans_get_email_only(): void
     {

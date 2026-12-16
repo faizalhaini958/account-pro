@@ -5,6 +5,7 @@ namespace App\Services\Messaging;
 use App\Models\Customer;
 use App\Models\Tenant;
 use App\Services\SubscriptionLimitService;
+use App\Support\Modules;
 
 /**
  * G2-02: who gets payment reminders, when, and how.
@@ -64,7 +65,8 @@ final class ReminderPolicy
     /** G2-03 / DG-11: the WhatsApp reminder queue is for paid plans. Without it, reminders go by email only. */
     public static function whatsappQueueAvailable(Tenant $tenant): bool
     {
-        return app(SubscriptionLimitService::class)->onPaidPlan($tenant);
+        return Modules::enabled('whatsapp_reminders')
+            && app(SubscriptionLimitService::class)->onPaidPlan($tenant);
     }
 
     /** @return list<int> */

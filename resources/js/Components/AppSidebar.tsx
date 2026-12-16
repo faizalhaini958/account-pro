@@ -124,7 +124,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                     { title: t('sales.invoices'), url: "/sales/invoices", permission: 'sales.view' as Permission },
                     { title: t('cashTransactions.cashSales'), url: "/sales/cash-transactions?type=cash_sale", permission: 'sales.view' as Permission },
                     { title: t('sales.receipts'), url: "/sales/receipts", permission: 'sales.view' as Permission },
-                    { title: t('sales.whatsappReminders'), url: "/sales/reminders", permission: 'sales.view' as Permission },
+                    { title: t('sales.whatsappReminders'), url: "/sales/reminders", permission: 'sales.view' as Permission, module: 'whatsapp_reminders' },
                     { title: t('sales.creditNotes'), url: "/sales/credit-notes", permission: 'sales.view' as Permission, module: 'credit_notes' },
                     { title: t('sales.deliveryOrders'), url: "/sales/delivery-orders", permission: 'sales.view' as Permission },
                     { title: t('sales.customers'), url: "/sales/customers", permission: 'sales.view' as Permission },

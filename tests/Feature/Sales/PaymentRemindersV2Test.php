@@ -12,6 +12,7 @@ use App\Models\ReminderTask;
 use App\Models\Tenant;
 use App\Services\Messaging\ReminderPolicy;
 use App\Services\TenantContext;
+use App\Support\Modules;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Symfony\Component\Mime\Email;
@@ -25,6 +26,7 @@ class PaymentRemindersV2Test extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Modules::save(['whatsapp_reminders' => true]);
         $this->travelTo(now()->setTime(10, 0));
     }
 

@@ -9,6 +9,7 @@ import { Switch } from "@/Components/ui/switch"
 import { Badge } from "@/Components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/Components/ui/select"
 import { usePermissions } from "@/hooks/use-permissions"
+import { useModules } from "@/hooks/use-modules"
 import { ArrowLeft, Plus, X } from "lucide-react"
 
 // G2-02: Settings → Reminders. Schedule of offsets from the due date, PDF attachment and the language
@@ -31,6 +32,7 @@ function describeOffset(offset: number): string {
 
 export default function Reminders({ settings, defaultSchedule, limits, channelCounts, openTasks, whatsappAvailable }: Props) {
     const { can } = usePermissions()
+    const { moduleEnabled } = useModules()
     const canEdit = can("settings.edit")
     const [newOffset, setNewOffset] = useState("")
 
@@ -89,8 +91,8 @@ export default function Reminders({ settings, defaultSchedule, limits, channelCo
                         <CardTitle>Peringatan automatik (Automatic reminders)</CardTitle>
                         <CardDescription>
                             Setiap hari jam 10 pagi, pelanggan dengan invois belum dibayar menerima peringatan mengikut jadual di bawah. E-mel dihantar
-                            terus; WhatsApp masuk ke senarai untuk anda hantar. (Every day at 10 am, customers with unpaid invoices are reminded on the
-                            schedule below. Emails go out directly; WhatsApp reminders wait in a list for you to send.)
+                            terus. (Every day at 10 am, customers with unpaid invoices are reminded on the schedule below. Emails are sent directly.)
+                            {moduleEnabled('whatsapp_reminders') && ' WhatsApp masuk ke senarai untuk anda hantar. (WhatsApp reminders wait in a list for you to send.)'}
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
@@ -112,12 +114,14 @@ export default function Reminders({ settings, defaultSchedule, limits, channelCo
                                 <div className="text-muted-foreground">Tiada (None)</div>
                                 <div className="text-lg font-semibold">{counts.none}</div>
                             </div>
-                            <Link href={route("sales.reminders.index")} className="rounded-md border p-3 hover:bg-muted/50">
-                                <div className="text-muted-foreground">WhatsApp belum hantar (unsent)</div>
-                                <div className="text-lg font-semibold">{openTasks}</div>
-                            </Link>
+                            {moduleEnabled('whatsapp_reminders') && (
+                                <Link href={route("sales.reminders.index")} className="rounded-md border p-3 hover:bg-muted/50">
+                                    <div className="text-muted-foreground">WhatsApp belum hantar (unsent)</div>
+                                    <div className="text-lg font-semibold">{openTasks}</div>
+                                </Link>
+                            )}
                         </div>
-                        {!whatsappAvailable && (
+                        {moduleEnabled('whatsapp_reminders') && !whatsappAvailable && (
                             <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                                 Peringatan WhatsApp untuk pelan berbayar. Pada pelan anda, pelanggan WhatsApp sahaja tidak menerima peringatan dan
                                 "E-mel + WhatsApp" menerima e-mel sahaja. (WhatsApp reminders are on paid plans. On your plan, WhatsApp-only customers

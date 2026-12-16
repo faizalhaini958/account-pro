@@ -37,15 +37,20 @@ class ModuleSettingsTest extends TestCase
         'payments' => 'purchase.payments.index',
         'assets' => 'assets.index',
         'einvoice' => 'einvoice.index',
+        'whatsapp_reminders' => 'sales.reminders.index',
     ];
 
-    public function test_every_module_is_on_by_default_except_letters_of_demand(): void
+    public function test_modules_with_disabled_defaults_start_off(): void
     {
         // DG-10: Letters of Demand stay off until a lawyer has reviewed the wording.
         $expected = array_fill_keys(array_keys(Modules::ALL), true);
         $expected['demand_letters'] = false;
+        $expected['whatsapp_reminders'] = false;
         $this->assertSame($expected, Modules::states());
         $this->assertFalse(Modules::enabled('demand_letters'));
+        $this->assertFalse(Modules::enabled('whatsapp_reminders'));
+
+        Modules::save(['whatsapp_reminders' => true]);
 
         foreach (self::PAGES as $route) {
             $this->actingAs($this->owner)->get(route($route))->assertOk();
@@ -99,12 +104,13 @@ class ModuleSettingsTest extends TestCase
                 ->has('modules', count(Modules::ALL)));
 
         $this->actingAs($admin)->post(route('admin.settings.modules.update'), [
-            'modules' => ['credit_notes' => true, 'bills' => true, 'payments' => true, 'assets' => false, 'einvoice' => false, 'demand_letters' => true, 'online_payments' => true],
+            'modules' => ['credit_notes' => true, 'bills' => true, 'payments' => true, 'assets' => false, 'einvoice' => false, 'demand_letters' => true, 'online_payments' => true, 'whatsapp_reminders' => false],
         ])->assertSessionHas('success')->assertSessionHasNoErrors();
 
         $this->assertFalse(Modules::enabled('assets'));
         $this->assertFalse(Modules::enabled('einvoice'));
         $this->assertTrue(Modules::enabled('bills'));
+        $this->assertFalse(Modules::enabled('whatsapp_reminders'));
     }
 
     public function test_save_requires_every_module(): void

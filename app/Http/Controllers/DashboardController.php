@@ -79,7 +79,7 @@ class DashboardController extends Controller
             'chartData' => $chartData,
             'recentInvoices' => $recentInvoices,
             // G2-03: WhatsApp reminders waiting (null = not on this plan or not allowed to send).
-            'whatsappReminders' => auth()->user()?->can('sales.create')
+            'whatsappReminders' => \App\Support\Modules::enabled('whatsapp_reminders') && auth()->user()?->can('sales.create')
                 ? \App\Http\Controllers\Sales\ReminderTaskController::openCount()
                 : null,
         ]);

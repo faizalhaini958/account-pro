@@ -50,6 +50,11 @@ class Modules
             'label' => 'Online Payments',
             'description' => 'Companies connect their own CHIP account so customers can pay invoices online.',
         ],
+        'whatsapp_reminders' => [
+            'label' => 'WhatsApp Reminders',
+            'description' => 'The WhatsApp reminder queue under Sales. Email payment reminders remain available.',
+            'default' => false,
+        ],
     ];
 
     public static function enabled(string $key): bool
