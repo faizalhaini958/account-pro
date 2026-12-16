@@ -283,8 +283,12 @@ class FinancialReportController extends Controller
         // Handle export formats
         if ($request->input('format') === 'csv') {
             return $this->exportService->toCSV(
-                $report['products'],
-                ['Product ID', 'Product Name', 'SKU', 'Quantity', 'Average Cost', 'Total Value'],
+                array_map(fn ($product) => [
+                    $product['product_id'], $product['product_name'], $product['sku'],
+                    $product['category_name'] ?? 'Uncategorized', $product['quantity'],
+                    $product['average_cost'], $product['total_value'],
+                ], $report['products']),
+                ['Product ID', 'Product Name', 'SKU', 'Category', 'Quantity', 'Average Cost', 'Total Value'],
                 'inventory-valuation-'.now()->format('Y-m-d').'.csv'
             );
         }

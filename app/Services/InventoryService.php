@@ -284,9 +284,7 @@ class InventoryService
      */
     public function getTotalValuation(): array
     {
-        $tenant = TenantContext::getTenant();
-
-        $products = Product::where('type', 'product')
+        $products = Product::with('category')->where('type', 'product')
             ->where('track_inventory', true)
             ->where('current_stock', '>', 0)
             ->get();
@@ -305,6 +303,8 @@ class InventoryService
                 'product_id' => $product->id,
                 'product_name' => $product->name,
                 'sku' => $product->sku,
+                'category_id' => $product->category_id,
+                'category_name' => $product->category?->name,
                 'quantity' => $valuation['quantity'],
                 'average_cost' => $valuation['average_cost'],
                 'total_value' => $valuation['value'],

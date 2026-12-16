@@ -293,6 +293,8 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
     // Inventory Module
     Route::prefix('inventory')->name('inventory.')->middleware('permission:inventory.view')->group(function () {
         // D10: store is decided in the controller (inventory.create, or sales.create for non-stock items).
+        Route::get('products/import-template/{format}', [\App\Http\Controllers\Master\ProductImportController::class, 'template'])->middleware('permission:inventory.create')->name('products.import-template');
+        Route::post('products/import', [\App\Http\Controllers\Master\ProductImportController::class, 'store'])->middleware('permission:inventory.create')->name('products.import');
         Route::resource('products', \App\Http\Controllers\Master\ProductController::class)->except(['create', 'show'])->permissions('inventory', ['store' => null]);
         Route::resource('categories', \App\Http\Controllers\Master\ProductCategoryController::class)->parameters(['categories' => 'category'])->except(['create', 'show'])->permissions('inventory');
         Route::get('movements', [\App\Http\Controllers\Inventory\StockMovementController::class, 'index'])->name('movements.index');
@@ -368,6 +370,8 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
         Route::put('customers/{customer}/messaging', [\App\Http\Controllers\Master\CustomerMessagingController::class, 'update'])->middleware('permission:sales.edit')->name('customers.messaging.update');
         Route::post('products/{product}/adjust-stock', [\App\Http\Controllers\Master\ProductController::class, 'adjustStock'])->name('products.adjust-stock')->middleware('permission:inventory.edit');
         // D10: store is decided in the controller (inventory.create, or sales.create for non-stock items).
+        Route::get('products/import-template/{format}', [\App\Http\Controllers\Master\ProductImportController::class, 'template'])->middleware('permission:inventory.create')->name('products.import-template');
+        Route::post('products/import', [\App\Http\Controllers\Master\ProductImportController::class, 'store'])->middleware('permission:inventory.create')->name('products.import');
         Route::resource('products', \App\Http\Controllers\Master\ProductController::class)->except(['create', 'show'])->permissions('inventory', ['store' => null]);
         Route::resource('categories', \App\Http\Controllers\Master\ProductCategoryController::class)->parameters(['categories' => 'category'])->except(['create', 'show'])->permissions('inventory');
     });

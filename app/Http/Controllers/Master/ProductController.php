@@ -46,6 +46,7 @@ class ProductController extends Controller
             'retail_price' => 'required|numeric|min:0',
             'purchase_cost' => 'required|numeric|min:0',
             'description' => 'nullable|string',
+            'product_category_id' => 'nullable|tenant_exists:product_categories,id',
             'track_inventory' => 'boolean',
             'current_stock' => 'nullable|numeric|min:0',
             'is_active' => 'boolean',
@@ -59,6 +60,7 @@ class ProductController extends Controller
             'retail_price' => $validated['retail_price'],
             'purchase_cost' => $validated['purchase_cost'],
             'description' => $validated['description'] ?? null,
+            'category_id' => $validated['product_category_id'] ?? null,
             'track_inventory' => $validated['type'] === 'product' && ($validated['track_inventory'] ?? false),
             'current_stock' => 0,
             'is_active' => $validated['is_active'] ?? true,
@@ -106,6 +108,7 @@ class ProductController extends Controller
             'retail_price' => 'required|numeric|min:0',
             'purchase_cost' => 'required|numeric|min:0',
             'description' => 'nullable|string',
+            'product_category_id' => 'nullable|tenant_exists:product_categories,id',
             'track_inventory' => 'boolean',
             'current_stock' => 'nullable|numeric|min:0',
             'is_active' => 'boolean',
@@ -118,6 +121,7 @@ class ProductController extends Controller
             'retail_price' => $validated['retail_price'],
             'purchase_cost' => $validated['purchase_cost'],
             'description' => $validated['description'] ?? null,
+            'category_id' => $validated['product_category_id'] ?? null,
             'track_inventory' => $validated['type'] === 'product' && ($validated['track_inventory'] ?? false),
             // P2-12: stock never changes from this form; use "Adjust stock" (a movement + GL entry).
             // Services cannot hold stock, so converting to a service clears it.

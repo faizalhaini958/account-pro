@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next"
 import { DataTable } from "@/Components/ui/data-table"
 import { columns } from "./columns"
 import { Button } from "@/Components/ui/button"
-import { Plus } from "lucide-react"
+import { Plus, Upload } from "lucide-react"
 import { useState } from "react"
 import {
     Dialog,
@@ -26,6 +26,10 @@ export default function Index({ products, categories }: { products: any; categor
     const { t } = useTranslation()
     const { can } = usePermissions()
     const [open, setOpen] = useState(false)
+    const [importOpen, setImportOpen] = useState(false)
+    const [importFile, setImportFile] = useState<File | null>(null)
+    const [importError, setImportError] = useState("")
+    const [importing, setImporting] = useState(false)
     const { data, setData, post, processing, errors, reset } = useForm({
         name: "",
         sku: "",
@@ -59,6 +63,19 @@ export default function Index({ products, categories }: { products: any; categor
         })
     }
 
+    const handleImport = (e: React.FormEvent) => {
+        e.preventDefault()
+        if (!importFile) return
+        setImportError("")
+        setImporting(true)
+        router.post(route('inventory.products.import'), { file: importFile }, {
+            forceFormData: true,
+            onError: (errors) => setImportError(errors.file || "Import failed."),
+            onSuccess: () => { setImportOpen(false); setImportFile(null) },
+            onFinish: () => setImporting(false),
+        })
+    }
+
     return (
         <DashboardLayout header={t('products.title')}>
             <Head title={t('products.title')} />
@@ -67,6 +84,21 @@ export default function Index({ products, categories }: { products: any; categor
                 <div className="flex items-center justify-between space-y-2">
                     <h2 className="text-3xl font-bold tracking-tight">{t('products.title')}</h2>
                     <div className="flex items-center space-x-2">
+                        {can('inventory.create') && <Dialog open={importOpen} onOpenChange={setImportOpen}>
+                            <DialogTrigger asChild><Button variant="outline"><Upload className="mr-2 h-4 w-4" />Import CSV / Excel</Button></DialogTrigger>
+                            <DialogContent>
+                                <DialogHeader><DialogTitle>Import inventory</DialogTitle><DialogDescription>Download a template, fill one item per row, then upload it. Existing SKUs and invalid rows stop the whole import. Opening stock creates stock and ledger entries.</DialogDescription></DialogHeader>
+                                <div className="flex gap-4 text-sm">
+                                    <a className="underline" href={route('inventory.products.import-template', 'xlsx')}>Excel template</a>
+                                    <a className="underline" href={route('inventory.products.import-template', 'csv')}>CSV template</a>
+                                </div>
+                                <form onSubmit={handleImport} className="space-y-4">
+                                    <div><Label htmlFor="inventory-file">Completed template</Label><Input id="inventory-file" type="file" accept=".csv,.xls,.xlsx" required onChange={(e) => setImportFile(e.target.files?.[0] || null)} /></div>
+                                    {importError && <p className="text-sm text-red-500" role="alert">{importError}</p>}
+                                    <DialogFooter><Button type="submit" disabled={!importFile || importing}>{importing ? 'Importing…' : 'Import items'}</Button></DialogFooter>
+                                </form>
+                            </DialogContent>
+                        </Dialog>}
                         <Dialog open={open} onOpenChange={setOpen}>
                             {can('inventory.create') && (
                             <DialogTrigger asChild>
