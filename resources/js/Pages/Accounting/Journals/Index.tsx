@@ -38,7 +38,10 @@ interface JournalLine {
 interface Props {
     entries: {
         data: JournalEntry[]
-        links: any[]
+        links: { url: string | null; label: string; active: boolean }[]
+        current_page: number
+        last_page: number
+        total: number
     }
     accounts: any[]
 }
@@ -324,7 +327,30 @@ export default function Index({ entries, accounts }: Props) {
                         columns={journalColumns(setViewingEntry, editEntry, voidEntry, can('accounting.edit'), can('accounting.delete'))}
                         data={entries.data}
                         enableSelection={false}
+                        pageSize={15}
                     />
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <p className="text-sm text-muted-foreground">
+                            {entries.total} journal entries · Server page {entries.current_page} of {entries.last_page}
+                        </p>
+                        {entries.last_page > 1 && (
+                            <nav aria-label="Journal pages" className="flex flex-wrap gap-1">
+                                {entries.links.map((link, index) => (
+                                    <Button
+                                        key={index}
+                                        type="button"
+                                        size="sm"
+                                        variant={link.active ? "secondary" : "outline"}
+                                        disabled={!link.url}
+                                        aria-current={link.active ? "page" : undefined}
+                                        onClick={() => link.url && router.get(link.url)}
+                                    >
+                                        <span dangerouslySetInnerHTML={{ __html: link.label }} />
+                                    </Button>
+                                ))}
+                            </nav>
+                        )}
+                    </div>
                 </div>
             </div>
         </DashboardLayout>

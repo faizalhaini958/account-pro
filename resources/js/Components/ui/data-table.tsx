@@ -31,6 +31,7 @@ interface DataTableProps<TData, TValue> {
     data: TData[]
     onBulkDelete?: (selectedRows: TData[]) => void
     enableSelection?: boolean
+    pageSize?: number
 }
 
 export function DataTable<TData, TValue>({
@@ -38,6 +39,7 @@ export function DataTable<TData, TValue>({
     data,
     onBulkDelete,
     enableSelection = true,
+    pageSize = 10,
 }: DataTableProps<TData, TValue>) {
     const [sorting, setSorting] = React.useState<SortingState>([])
     const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
@@ -80,6 +82,7 @@ export function DataTable<TData, TValue>({
     const table = useReactTable({
         data,
         columns: columnsWithSelection,
+        initialState: { pagination: { pageIndex: 0, pageSize } },
         getCoreRowModel: getCoreRowModel(),
         getPaginationRowModel: getPaginationRowModel(),
         onSortingChange: setSorting,
